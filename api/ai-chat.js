@@ -45,6 +45,12 @@ module.exports = async (request, response) => {
   if (typeof message !== 'string' || !message.trim()) {
     return response.status(400).json({ error: 'Pesan tidak boleh kosong.' });
   }
+  if (/<\s*\/?\s*(?:script|iframe|object|embed|svg|math)\b|\bjavascript\s*:|data\s*:\s*text\/html|<\s*\?php/i.test(message)) {
+    return response.status(400).json({ error: 'Permintaan ditolak demi keamanan. Hapus skrip atau kode aktif dari pesan.' });
+  }
+  if (message.length > 4000) {
+    return response.status(400).json({ error: 'Pesan terlalu panjang. Batasnya 4.000 karakter.' });
+  }
 
   const safeHistory = Array.isArray(history)
     ? history

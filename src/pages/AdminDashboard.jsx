@@ -32,6 +32,7 @@ import { normalizeCompetitionSettings, isCompetitionVisible } from '../utils/com
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { formatRupiah } from '../utils/formatIdNumber';
 import ImageWithFallback from '../components/ImageWithFallback';
+import SecurityAssistant from '../components/SecurityAssistant';
 
 ChartJS.register(
   CategoryScale,
@@ -2079,6 +2080,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     { id: 'images', label: 'Manajemen Gambar', icon: <ImageIcon size={20} /> },
     { id: 'chat', label: 'Pesan Pelanggan', icon: <MessageCircle size={20} />, badge: stats.unreadMessages },
     { id: 'ai-agent', label: 'Niaga AI Manager', icon: <Brain size={20} /> },
+    { id: 'security-ai', label: 'Keamanan AI', icon: <Shield size={20} /> },
     { id: 'settings', label: 'Pengaturan', icon: <Settings size={20} /> },
     { id: 'sharing', label: 'Sobat Berbagi', icon: <HeartHandshake size={20} /> },
   ];
@@ -2805,6 +2807,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
               </div>
             </div>
           )}
+
+          {activeTab === 'security-ai' && <SecurityAssistant isDarkMode={isDarkMode} />}
 
           {/* --- PESAN PELANGGAN (CHAT) --- */}
           {activeTab === 'chat' && (

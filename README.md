@@ -28,6 +28,10 @@ API secret Cloudinary lama pernah tertanam di source code frontend. Rotasi API s
 
 Untuk menguji endpoint lokal, jalankan aplikasi melalui `vercel dev` dengan environment variable di atas; `npm start` saja tidak menjalankan fungsi `/api`.
 
+### AI keamanan admin
+
+Panel **Keamanan AI** di dashboard admin menggunakan `/api/security-chat`. Konfigurasikan `GEMINI_API_KEY`, `GEMINI_MODEL` (opsional), dan `FIREBASE_WEB_API_KEY` sebagai environment variable server Vercel, lalu deploy ulang. Endpoint memverifikasi ID token Firebase dan hanya mengizinkan akun admin `pushmate.id@gmail.com`; Gemini key tidak dikirim ke browser. Panel ini memberi analisis dan rekomendasi saja. Ia tidak memiliki akses ke source code, tidak memantau situs secara langsung, dan tidak menerapkan perbaikan otomatis. Pola skrip aktif umum ditolak di kolom pencarian dan endpoint chat AI sebagai lapisan tambahan; validasi server dan Firebase Rules tetap perlu melindungi setiap jalur tulis.
+
 ### Chat dan tarif NiagaGo
 
 Jarak perjalanan dan estimasi waktu dihitung dari rute jalan melalui endpoint OSRM publik; koordinat pickup dan tujuan dikirim ke endpoint tersebut. Tarif membulatkan jarak ke kilometer penuh berikutnya, lalu memakai tabel NiagaGo sampai 30 km. Rute yang lebih jauh tidak diberi tarif otomatis dan tetap memerlukan penawaran driver yang disetujui penumpang.

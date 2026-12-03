@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Search, X, Frown, TrendingUp, ArrowUpLeft } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { findUnsafeInput, UNSAFE_INPUT_MESSAGE } from '../utils/inputGuard';
 
 const SearchPage = ({ onBack, products = [], onProductClick, onSearch }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [query, setQuery] = useState('');
+  const isBlockedQuery = findUnsafeInput(query);
   const inputRef = useRef(null);
 
   // Auto-focus on mount
@@ -17,7 +19,7 @@ const SearchPage = ({ onBack, products = [], onProductClick, onSearch }) => {
   const trendingProducts = products.slice(0, 6);
 
   // Filter products based on the query
-  const filteredProducts = query.trim() === ''
+  const filteredProducts = query.trim() === '' || isBlockedQuery
     ? [] // Don't show anything if input is empty
     : products.filter(p =>
         (p.name || "").toLowerCase().includes(query.toLowerCase())
@@ -35,7 +37,7 @@ const SearchPage = ({ onBack, products = [], onProductClick, onSearch }) => {
             className="relative flex-1"
             onSubmit={(e) => {
               e.preventDefault();
-              if (query.trim()) onSearch(query);
+              if (query.trim() && !isBlockedQuery) onSearch(query);
             }}
           >
             <Search size={18} className={`absolute left-4 top-1/2 -translate-y-1/2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
@@ -81,7 +83,8 @@ const SearchPage = ({ onBack, products = [], onProductClick, onSearch }) => {
           )}
 
           {/* 2. Search Suggestions (Muncul pas ngetik) */}
-          {query.trim() !== '' && filteredProducts.length === 0 && (
+          {isBlockedQuery && <div role="alert" className="mx-4 mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-center text-sm font-semibold text-red-700">{UNSAFE_INPUT_MESSAGE}</div>}
+          {!isBlockedQuery && query.trim() !== '' && filteredProducts.length === 0 && (
             <div className={`text-center py-20 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
               <Frown size={48} className="mx-auto mb-4 text-gray-400" />
               <h3 className="text-lg font-bold">Produk tidak ditemukan</h3>
@@ -89,7 +92,7 @@ const SearchPage = ({ onBack, products = [], onProductClick, onSearch }) => {
             </div>
           )}
 
-          {query.trim() !== '' && (
+          {!isBlockedQuery && query.trim() !== '' && (
             <div className="py-2">
               {filteredProducts.map((product) => (
                 <div
