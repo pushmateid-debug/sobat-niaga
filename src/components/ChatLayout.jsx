@@ -970,6 +970,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                   await update(ref(db, `private_ai_keys/${user.uid}`), { apiKey: cleanKey });
                   localStorage.setItem(getAIStorageKey(), cleanKey);
                   setApiKeyInput(cleanKey);
+                  setApiKeyVisible(false);
                   Swal.fire({ icon: 'success', title: 'API key tersimpan', text: user?.email?.toLowerCase() === 'pushmate.id@gmail.com' ? 'Niaga AI dan AI Console Admin memakai key akun ini.' : 'Niaga AI siap digunakan.', timer: 1800, showConfirmButton: false });
                 } catch {
                   Swal.fire({ icon: 'error', title: 'Key belum tersimpan', text: 'Periksa koneksi lalu coba lagi.' });
