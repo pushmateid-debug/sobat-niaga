@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, Send, ShieldCheck, User } from 'lucide-react';
-import { auth } from '../config/firebase';
+import { auth, db } from '../config/firebase';
+import { get, ref, update } from 'firebase/database';
 
 const SecurityAssistant = ({ isDarkMode }) => {
   const [messages, setMessages] = useState([]);
@@ -19,9 +20,21 @@ const SecurityAssistant = ({ isDarkMode }) => {
     try {
       const token = await auth.currentUser?.getIdToken();
       if (!token) throw new Error('Sesi admin sudah berakhir. Silakan masuk kembali.');
+      const uid = auth.currentUser.uid;
+      const [settings, privateKey] = await Promise.all([
+        get(ref(db, `users/${uid}/aiSettings`)).catch(() => null),
+        get(ref(db, `private_ai_keys/${uid}`)).catch(() => null),
+      ]);
+      const legacyKey = settings?.val()?.apiKey || '';
+      const apiKey = privateKey?.val()?.apiKey || localStorage.getItem(`sobatniaga_gemini_${uid}`) || legacyKey;
+      if (legacyKey) {
+        await update(ref(db, `private_ai_keys/${uid}`), { apiKey }).catch(() => {});
+        await update(ref(db, `users/${uid}/aiSettings`), { apiKey: null }).catch(() => {});
+      }
+      if (!apiKey) throw new Error('Simpan API key Gemini melalui Niaga AI Assistant di akun admin terlebih dahulu.');
       const response = await fetch('/api/security-chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ message, history: messages.slice(-12).map(({ role, text }) => ({ role: role === 'assistant' ? 'model' : 'user', text })) }),
+        body: JSON.stringify({ message, apiKey, history: messages.slice(-12).map(({ role, text }) => ({ role: role === 'assistant' ? 'model' : 'user', text })) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'AI keamanan belum dapat menjawab.');

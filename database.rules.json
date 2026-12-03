@@ -56,6 +56,14 @@
       ".write": "auth != null && auth.token.email == 'pushmate.id@gmail.com'"
     },
 
+    "private_ai_keys": {
+      "$uid": {
+        ".read": "auth != null && ($uid == auth.uid || auth.token.email == 'pushmate.id@gmail.com')",
+        ".write": "auth != null && ($uid == auth.uid || auth.token.email == 'pushmate.id@gmail.com')",
+        ".validate": "newData.hasChildren(['apiKey']) && newData.child('apiKey').isString() && newData.child('apiKey').val().length <= 256"
+      }
+    },
+
     "aiKnowledge": {
       ".read": "auth != null",
       ".write": "auth != null && auth.token.email == 'pushmate.id@gmail.com'",

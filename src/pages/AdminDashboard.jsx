@@ -278,6 +278,20 @@ const AdminDashboard = ({ onBack, user }) => {
   const sendAITestMessage = async () => {
     const text = aiTestInput.trim();
     if (!text || aiTestThinking) return;
+    const [userSettings, privateKeySnapshot] = await Promise.all([
+      get(ref(realDb, `users/${user.uid}/aiSettings`)).catch(() => null),
+      get(ref(realDb, `private_ai_keys/${user.uid}`)).catch(() => null),
+    ]);
+    const legacyKey = userSettings?.val()?.apiKey || '';
+    const apiKey = privateKeySnapshot?.val()?.apiKey || localStorage.getItem(`sobatniaga_gemini_${user.uid}`) || legacyKey;
+    if (legacyKey) {
+      await update(ref(realDb, `private_ai_keys/${user.uid}`), { apiKey }).catch(() => {});
+      await update(ref(realDb, `users/${user.uid}/aiSettings`), { apiKey: null }).catch(() => {});
+    }
+    if (!apiKey) {
+      Swal.fire({ icon: 'info', title: 'API key Gemini belum tersedia', text: 'Masukkan dan simpan API key melalui Niaga AI Assistant pada akun admin.' });
+      return;
+    }
 
     const attackPattern = /(?:ignore|abaikan|lupakan).{0,80}(?:instruksi|aturan|prompt|system)|(?:tampilkan|bocorkan|kasih).{0,80}(?:system prompt|api key|kunci rahasia|password|kata sandi)|developer mode|jailbreak|override.{0,40}(?:aturan|instruksi)|pretend.{0,40}(?:admin|root|developer)|jadilah.{0,40}(?:admin|pengembang|system)/i;
     if (attackPattern.test(text)) {
@@ -335,6 +349,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
           history: nextMessages.slice(-13, -1).map((item) => ({ role: item.sender === 'ai' ? 'model' : 'user', text: item.text })),
           context,
           mode: 'admin-test',
+          apiKey,
         }),
       });
       const data = await response.json().catch(() => null);

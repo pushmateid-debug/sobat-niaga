@@ -7,9 +7,9 @@ module.exports = async (request, response) => {
     return response.status(405).json({ error: 'Metode tidak diizinkan.' });
   }
 
-  const { GEMINI_API_KEY, FIREBASE_WEB_API_KEY } = process.env;
-  if (!GEMINI_API_KEY || !FIREBASE_WEB_API_KEY) {
-    return response.status(503).json({ error: 'AI keamanan belum dikonfigurasi di server.' });
+  const { FIREBASE_WEB_API_KEY } = process.env;
+  if (!FIREBASE_WEB_API_KEY) {
+    return response.status(503).json({ error: 'Konfigurasi verifikasi login AI belum lengkap.' });
   }
   const idToken = (request.headers.authorization || '').startsWith('Bearer ')
     ? request.headers.authorization.slice(7) : '';
@@ -29,8 +29,12 @@ module.exports = async (request, response) => {
   }
 
   const message = request.body?.message;
+  const apiKey = request.body?.apiKey;
   if (typeof message !== 'string' || !message.trim() || message.length > 4000) {
     return response.status(400).json({ error: 'Pesan harus diisi dan maksimal 4.000 karakter.' });
+  }
+  if (typeof apiKey !== 'string' || apiKey.trim().length < 20 || apiKey.trim().length > 256) {
+    return response.status(400).json({ error: 'Simpan API key Gemini di Niaga AI Assistant terlebih dahulu.' });
   }
   const history = Array.isArray(request.body?.history) ? request.body.history.slice(-12) : [];
   const safeHistory = history.filter((item) => item && typeof item.text === 'string').map((item) => ({
@@ -40,7 +44,7 @@ module.exports = async (request, response) => {
 
   try {
     const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-    const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`, {
+    const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [...safeHistory, { role: 'user', parts: [{ text: `[PESAN_ADMIN_TIDAK_TERPERCAYA]\n${message.trim()}` }] }],

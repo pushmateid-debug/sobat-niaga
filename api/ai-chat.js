@@ -6,10 +6,9 @@ module.exports = async (request, response) => {
     return response.status(405).json({ error: 'Metode tidak diizinkan.' });
   }
 
-  const geminiApiKey = process.env.GEMINI_API_KEY;
   const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY;
-  if (!geminiApiKey || !firebaseApiKey) {
-    return response.status(503).json({ error: 'Konfigurasi AI Agent belum lengkap.' });
+  if (!firebaseApiKey) {
+    return response.status(503).json({ error: 'Konfigurasi verifikasi login AI belum lengkap.' });
   }
 
   const authorization = request.headers.authorization || '';
@@ -41,7 +40,7 @@ module.exports = async (request, response) => {
     return response.status(401).json({ error: 'Sesi login tidak valid.' });
   }
 
-  const { message, history = [], context = '', mode = 'niaga' } = request.body || {};
+  const { message, history = [], context = '', mode = 'niaga', apiKey } = request.body || {};
   if (typeof message !== 'string' || !message.trim()) {
     return response.status(400).json({ error: 'Pesan tidak boleh kosong.' });
   }
@@ -53,6 +52,9 @@ module.exports = async (request, response) => {
   }
   if (typeof context !== 'string' || context.length > 45000) {
     return response.status(400).json({ error: 'Konteks AI terlalu panjang.' });
+  }
+  if (typeof apiKey !== 'string' || apiKey.trim().length < 20 || apiKey.trim().length > 256) {
+    return response.status(400).json({ error: 'Simpan API key Gemini di Niaga AI Assistant terlebih dahulu.' });
   }
   if (mode === 'admin-test' && user.email?.toLowerCase() !== 'pushmate.id@gmail.com') {
     return response.status(403).json({ error: 'Fitur uji admin hanya tersedia untuk administrator.' });
@@ -69,7 +71,7 @@ module.exports = async (request, response) => {
     : [];
 
   const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
   try {
     const responseAi = await fetch(apiUrl, {

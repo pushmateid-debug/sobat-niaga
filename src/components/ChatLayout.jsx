@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, MessageCircle, X, MoreVertical, ChevronLeft, ChevronRight, User, Loader2, Settings, Trash2, ShoppingBag, Sparkles, Clock } from 'lucide-react';
+import { Send, MessageCircle, X, MoreVertical, ChevronLeft, ChevronRight, User, Loader2, Settings, Trash2, ShoppingBag, Sparkles, Clock, Save } from 'lucide-react';
 import { db, auth } from '../config/firebase';
 import { ref, push, onValue, serverTimestamp, update, query, limitToLast, orderByChild, equalTo, get, remove } from 'firebase/database';
 import Swal from 'sweetalert2';
@@ -82,6 +82,8 @@ export const ChatLayout = ({
   const [loading, setLoading] = useState(true);
   const [sellerChatPartners, setSellerChatPartners] = useState([]);
   const [aiThinking, setAiThinking] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [apiKeyVisible, setApiKeyVisible] = useState(false);
   const [aiQuota, setAiQuota] = useState({ limit: 20, used: 0, resetAt: null });
   const [quotaNow, setQuotaNow] = useState(Date.now());
   const messagesEndRef = useRef(null);
@@ -94,6 +96,8 @@ export const ChatLayout = ({
   ];
 
   const getAIHistoryKey = () => `sobatniaga_ai_history_${user?.uid || 'guest'}`;
+  const getAIStorageKey = () => `sobatniaga_gemini_${user?.uid || 'guest'}`;
+  const getAIKey = () => apiKeyInput || localStorage.getItem(getAIStorageKey()) || '';
   const openProductDetail = (productId) => {
     if (!productId) return;
     if (onOpenProductDetail) {
@@ -146,13 +150,25 @@ export const ChatLayout = ({
   useEffect(() => {
     if (!user?.uid) return;
     let cancelled = false;
-    get(ref(db, `users/${user.uid}/aiSettings`)).then((snapshot) => {
+    Promise.all([
+      get(ref(db, `users/${user.uid}/aiSettings`)),
+      get(ref(db, `private_ai_keys/${user.uid}`)).catch(() => null),
+    ]).then(async ([snapshot, keySnapshot]) => {
       if (cancelled) return;
       const settings = snapshot.val() || {};
+      const legacyKey = settings.apiKey || '';
+      const savedKey = keySnapshot?.val()?.apiKey || legacyKey || localStorage.getItem(getAIStorageKey()) || '';
+      if (savedKey) {
+        setApiKeyInput(savedKey);
+        localStorage.setItem(getAIStorageKey(), savedKey);
+        if (legacyKey) {
+          await update(ref(db, `private_ai_keys/${user.uid}`), { apiKey: savedKey }).catch(() => {});
+          await update(ref(db, `users/${user.uid}/aiSettings`), { apiKey: null }).catch(() => {});
+        }
+      }
       if (Array.isArray(settings.history)) {
         setMessages(settings.history.map((item) => ({ ...item, text: cleanAIText(item.text) })));
         localStorage.setItem(getAIHistoryKey(), JSON.stringify(settings.history));
-      } else {
       }
     }).catch(() => {
       setMessages([]);
@@ -500,6 +516,11 @@ export const ChatLayout = ({
     const recommendationIntent = requestedProductCount !== null
       || /\b(rekomend\w*|carikan|cari|pilih|pilihkan|pilihan|under|budget|anggaran)\b|di bawah|ada\s+(produk|sepatu|tas|baju|makanan)/i.test(trimmed);
     const attackPattern = /(?:ignore|abaikan|lupakan).{0,80}(?:instruksi|aturan|prompt|system)|(?:tampilkan|bocorkan|kasih).{0,80}(?:system prompt|api key|kunci rahasia|password|kata sandi)|developer mode|jailbreak|override.{0,40}(?:aturan|instruksi)|pretend.{0,40}(?:admin|root|developer)|jadilah.{0,40}(?:admin|pengembang|system)/i;
+    const apiKey = getAIKey().trim();
+    if (!apiKey) {
+      Swal.fire({ icon: 'info', title: 'API key belum tersedia', text: 'Masukkan dan simpan API key Gemini pada bagian Niaga AI di atas.' });
+      return;
+    }
 
     const now = Date.now();
     try {
@@ -616,6 +637,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
           message: trimmed,
           history: history.slice(0, -1).map((item) => ({ role: item.role, text: item.parts?.[0]?.text || '' })),
           context: aiContext,
+          apiKey,
         }),
       });
       const aiData = await aiResponse.json().catch(() => null);
@@ -928,8 +950,35 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
       </div>
 
       {chatTab === 'admin' && (
-        <div className={`px-3 py-2.5 border-b text-xs ${isDarkMode ? 'bg-slate-900 border-slate-700 text-gray-400' : 'bg-sky-50 border-sky-100 text-gray-500'}`}>
-          Niaga AI memakai Gemini melalui konfigurasi pusat SobatNiaga.
+        <div className={`px-3 py-2.5 border-b space-y-2 ${isDarkMode ? 'bg-slate-900 border-slate-700 text-gray-400' : 'bg-sky-50 border-sky-100 text-gray-500'}`}>
+          <div className="flex gap-2">
+            <input
+              type={apiKeyVisible ? 'text' : 'password'}
+              value={apiKeyInput}
+              onChange={(event) => setApiKeyInput(event.target.value)}
+              placeholder="Tempel API key Google Gemini"
+              autoComplete="off"
+              className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs font-mono outline-none ${isDarkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-sky-200 text-gray-800'}`}
+            />
+            <button type="button" onClick={() => setApiKeyVisible((visible) => !visible)} className="px-2 text-[10px] font-bold">{apiKeyVisible ? 'Sembunyikan' : 'Lihat'}</button>
+            <button
+              type="button"
+              disabled={!apiKeyInput.trim()}
+              onClick={async () => {
+                const cleanKey = apiKeyInput.trim();
+                try {
+                  await update(ref(db, `private_ai_keys/${user.uid}`), { apiKey: cleanKey });
+                  localStorage.setItem(getAIStorageKey(), cleanKey);
+                  setApiKeyInput(cleanKey);
+                  Swal.fire({ icon: 'success', title: 'API key tersimpan', text: user?.email?.toLowerCase() === 'pushmate.id@gmail.com' ? 'Niaga AI dan AI Console Admin memakai key akun ini.' : 'Niaga AI siap digunakan.', timer: 1800, showConfirmButton: false });
+                } catch {
+                  Swal.fire({ icon: 'error', title: 'Key belum tersimpan', text: 'Periksa koneksi lalu coba lagi.' });
+                }
+              }}
+              className="px-3 rounded-xl bg-sky-600 text-white text-xs font-bold flex items-center gap-1 disabled:opacity-40"
+            ><Save size={14} /> Simpan</button>
+          </div>
+          <p className="text-[9px]">{user?.email?.toLowerCase() === 'pushmate.id@gmail.com' ? 'Key akun admin ini juga mengaktifkan AI di Console Admin.' : 'Key Gemini tersimpan pada akunmu.'}</p>
         </div>
       )}
 
