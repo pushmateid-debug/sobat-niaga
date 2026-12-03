@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Search, X, Frown, TrendingUp, ArrowUpLeft } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { findUnsafeInput, UNSAFE_INPUT_MESSAGE } from '../utils/inputGuard';
+import { reportClientSecurityEvent } from '../utils/securityTelemetry';
 
 const SearchPage = ({ onBack, products = [], onProductClick, onSearch }) => {
   const { theme } = useTheme();
@@ -9,6 +10,20 @@ const SearchPage = ({ onBack, products = [], onProductClick, onSearch }) => {
   const [query, setQuery] = useState('');
   const isBlockedQuery = findUnsafeInput(query);
   const inputRef = useRef(null);
+  const lastReportedQueryRef = useRef('');
+
+  useEffect(() => {
+    if (isBlockedQuery && query && lastReportedQueryRef.current !== query) {
+      lastReportedQueryRef.current = query;
+      reportClientSecurityEvent({
+        type: 'unsafe_search_input_blocked',
+        severity: 'High',
+        endpoint: '/search',
+        evidence: query,
+        actionTaken: 'Diblokir oleh inputGuard SearchPage',
+      });
+    }
+  }, [isBlockedQuery, query]);
 
   // Auto-focus on mount
   useEffect(() => {

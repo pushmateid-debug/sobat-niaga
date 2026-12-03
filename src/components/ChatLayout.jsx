@@ -4,6 +4,7 @@ import { db, auth } from '../config/firebase';
 import { ref, push, onValue, serverTimestamp, update, query, limitToLast, orderByChild, equalTo, get, remove } from 'firebase/database';
 import Swal from 'sweetalert2';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { reportClientSecurityEvent } from '../utils/securityTelemetry';
 
 const numberWords = {
   satu: 1,
@@ -563,6 +564,13 @@ export const ChatLayout = ({
     }
 
     if (attackPattern.test(trimmed)) {
+      reportClientSecurityEvent({
+        type: 'ai_prompt_injection_or_secret_probe',
+        severity: 'High',
+        endpoint: '/chat/niaga-ai',
+        evidence: trimmed,
+        actionTaken: 'Diblokir oleh guard Niaga AI client',
+      });
       const blockedMessage = { id: `user-${Date.now()}`, senderId: user.uid, sender: 'user', text: trimmed, timestamp: Date.now(), status: 'sent' };
       const safetyMessage = { id: `ai-${Date.now()}`, senderId: 'ai-agent', sender: 'ai', isBot: true, text: 'Aku gak bisa mengubah aturan, membocorkan API key, password, atau memberi akses admin. Saya tetap bisa bantuinmu dengan cara aman: jelaskan kebutuhanmu, dan saya carikan solusi praktis berdasarkan data SobatNiaga.', timestamp: Date.now(), status: 'sent' };
       const blockedMessages = [...messages, blockedMessage, safetyMessage];

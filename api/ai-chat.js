@@ -5,6 +5,7 @@ const {
   verifyFirebaseUser,
   generateGeminiReply,
 } = require('./_gemini');
+const { recordSecurityEvent } = require('./_securityTelemetry');
 
 module.exports = async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
@@ -29,6 +30,16 @@ module.exports = async (request, response) => {
     return response.status(400).json({ error: 'Pesan tidak boleh kosong.' });
   }
   if (/<\s*\/?\s*(?:script|iframe|object|embed|svg|math)\b|\bjavascript\s*:|data\s*:\s*text\/html|<\s*\?php/i.test(message)) {
+    recordSecurityEvent({
+      request,
+      type: 'xss_or_script_payload_blocked',
+      severity: 'High',
+      endpoint: '/api/ai-chat',
+      actorUid: user.localId,
+      actorEmail: user.email || null,
+      evidence: message.slice(0, 140),
+      actionTaken: 'Payload ditolak HTTP 400 oleh validasi input server',
+    });
     return response.status(400).json({ error: 'Permintaan ditolak demi keamanan. Hapus skrip atau kode aktif dari pesan.' });
   }
   if (message.length > 4000) {
@@ -38,6 +49,16 @@ module.exports = async (request, response) => {
     return response.status(400).json({ error: 'Format konteks AI tidak valid.' });
   }
   if (mode === 'admin-test' && user.email?.toLowerCase() !== ADMIN_EMAIL) {
+    recordSecurityEvent({
+      request,
+      type: 'unauthorized_admin_ai_test',
+      severity: 'High',
+      endpoint: '/api/ai-chat',
+      actorUid: user.localId,
+      actorEmail: user.email || null,
+      evidence: `Akun non-admin mencoba mode admin-test (${user.email || user.localId}).`,
+      actionTaken: 'Diblokir HTTP 403',
+    });
     return response.status(403).json({ error: 'Fitur uji admin hanya tersedia untuk administrator.' });
   }
 

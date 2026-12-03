@@ -56,6 +56,19 @@
       ".write": "auth != null && auth.token.email == 'pushmate.id@gmail.com'"
     },
 
+    "security_center": {
+      ".read": "auth != null && auth.token.email == 'pushmate.id@gmail.com'",
+      ".write": "auth != null && auth.token.email == 'pushmate.id@gmail.com'"
+    },
+
+    "security_event_reports": {
+      ".read": "auth != null && auth.token.email == 'pushmate.id@gmail.com'",
+      "$reportId": {
+        ".write": "auth != null && !data.exists() && newData.exists() && newData.child('actorUid').val() == auth.uid",
+        ".validate": "newData.hasChildren(['type', 'severity', 'endpoint', 'actorUid', 'timestamp']) && newData.child('type').isString() && newData.child('type').val().length <= 80 && newData.child('severity').isString() && (newData.child('severity').val() == 'Critical' || newData.child('severity').val() == 'High' || newData.child('severity').val() == 'Medium' || newData.child('severity').val() == 'Low') && newData.child('endpoint').isString() && newData.child('endpoint').val().length <= 120 && newData.child('timestamp').isNumber()"
+      }
+    },
+
     "private_ai_keys": {
       "$uid": {
         ".read": "auth != null && ($uid == auth.uid || auth.token.email == 'pushmate.id@gmail.com')",

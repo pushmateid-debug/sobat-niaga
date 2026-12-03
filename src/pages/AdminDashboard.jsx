@@ -254,6 +254,35 @@ const AdminDashboard = ({ onBack, user }) => {
   const [aiTestInput, setAiTestInput] = useState('');
   const [aiTestMessages, setAiTestMessages] = useState([]);
   const [aiTestThinking, setAiTestThinking] = useState(false);
+  const [securityAlertCount, setSecurityAlertCount] = useState(0);
+
+  useEffect(() => {
+    if (!user?.uid || user?.email?.toLowerCase() !== 'pushmate.id@gmail.com') return;
+    const reportsRef = ref(realDb, 'security_event_reports');
+    const resolvedRef = ref(realDb, 'security_center/resolvedEvents');
+    let latestReports = {};
+    let latestResolved = {};
+    const recalc = () => {
+      const count = Object.keys(latestReports).filter((id) => {
+        if (latestResolved[id]?.resolved) return false;
+        const sev = latestReports[id]?.severity;
+        return sev === 'Critical' || sev === 'High';
+      }).length;
+      setSecurityAlertCount(count);
+    };
+    const unsubReports = onValue(reportsRef, (snap) => {
+      latestReports = snap.val() || {};
+      recalc();
+    }, () => {});
+    const unsubResolved = onValue(resolvedRef, (snap) => {
+      latestResolved = snap.val() || {};
+      recalc();
+    }, () => {});
+    return () => {
+      unsubReports();
+      unsubResolved();
+    };
+  }, [user?.uid, user?.email]);
 
   useEffect(() => {
     if (activeTab !== 'ai-agent') return;
@@ -2090,7 +2119,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     { id: 'images', label: 'Manajemen Gambar', icon: <ImageIcon size={20} /> },
     { id: 'chat', label: 'Pesan Pelanggan', icon: <MessageCircle size={20} />, badge: stats.unreadMessages },
     { id: 'ai-agent', label: 'Niaga AI Manager', icon: <Brain size={20} /> },
-    { id: 'security-ai', label: 'Keamanan AI', icon: <Shield size={20} /> },
+    { id: 'security-ai', label: 'Keamanan AI', icon: <Shield size={20} />, badge: securityAlertCount },
     { id: 'settings', label: 'Pengaturan', icon: <Settings size={20} /> },
     { id: 'sharing', label: 'Sobat Berbagi', icon: <HeartHandshake size={20} /> },
   ];

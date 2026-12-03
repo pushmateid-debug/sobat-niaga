@@ -1,13 +1,28 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, Frown } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import ProductCard from '../components/ProductCard';
 import { findUnsafeInput, UNSAFE_INPUT_MESSAGE } from '../utils/inputGuard';
+import { reportClientSecurityEvent } from '../utils/securityTelemetry';
 
 const SearchResults = ({ onBack, products = [], query, onProductClick }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isBlockedQuery = findUnsafeInput(query || '');
+  const lastReportedRef = useRef('');
+
+  useEffect(() => {
+    if (isBlockedQuery && query && lastReportedRef.current !== query) {
+      lastReportedRef.current = query;
+      reportClientSecurityEvent({
+        type: 'unsafe_search_results_query_blocked',
+        severity: 'High',
+        endpoint: '/search-results',
+        evidence: query,
+        actionTaken: 'Diblokir oleh inputGuard SearchResults',
+      });
+    }
+  }, [isBlockedQuery, query]);
 
   // Filter products based on the query (case-insensitive, OR logic for multiple words)
   const searchTerms = (query || "").toLowerCase().split(' ').filter(term => term);

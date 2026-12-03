@@ -1,5 +1,10 @@
 {
   "cleanUrls": true,
+  "functions": {
+    "api/security-chat.js": {
+      "includeFiles": "{api/**,src/**,functions/index.js,functions/package.json,database.rules.json,firestore.rules,storage.rules,vercel.json,package.json}"
+    }
+  },
   "rewrites": [
     {
       "source": "/product/:id",
