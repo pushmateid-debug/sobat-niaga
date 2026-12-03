@@ -30,7 +30,7 @@ Untuk menguji endpoint lokal, jalankan aplikasi melalui `vercel dev` dengan envi
 
 ### AI keamanan admin
 
-Panel **Keamanan AI** di dashboard admin menggunakan `/api/security-chat`. Konfigurasikan `GEMINI_API_KEY`, `GEMINI_MODEL` (opsional), dan `FIREBASE_WEB_API_KEY` sebagai environment variable server Vercel, lalu deploy ulang. Endpoint memverifikasi ID token Firebase dan hanya mengizinkan akun admin `pushmate.id@gmail.com`; Gemini key tidak dikirim ke browser. Panel ini memberi analisis dan rekomendasi saja. Ia tidak memiliki akses ke source code, tidak memantau situs secara langsung, dan tidak menerapkan perbaikan otomatis. Pola skrip aktif umum ditolak di kolom pencarian dan endpoint chat AI sebagai lapisan tambahan; validasi server dan Firebase Rules tetap perlu melindungi setiap jalur tulis.
+Niaga AI, uji AI di Console Admin, dan **SobatNiaga Security Assistant** memakai satu `GEMINI_API_KEY` pusat dari environment variable server Vercel. `GEMINI_MODEL` opsional dan `FIREBASE_WEB_API_KEY` dipakai untuk verifikasi login. Jangan tempel key ke browser atau database pengguna. Setelah mengatur key pusat, deploy ulang agar semua AI tersambung; endpoint memverifikasi ID token Firebase dan hanya fitur uji admin/keamanan yang dibatasi ke akun `pushmate.id@gmail.com`. Security Assistant memberi analisis dan rekomendasi saja. Ia tidak memiliki akses ke source code, tidak memantau situs secara langsung, dan tidak menerapkan perbaikan otomatis. Pola skrip aktif umum ditolak di kolom pencarian dan endpoint chat AI sebagai lapisan tambahan; validasi server dan Firebase Rules tetap perlu melindungi setiap jalur tulis.
 
 ### Chat dan tarif NiagaGo
 
