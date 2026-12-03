@@ -26,21 +26,27 @@ const SecurityAssistant = ({ isDarkMode }) => {
         get(ref(db, `private_ai_keys/${uid}`)).catch(() => null),
       ]);
       const legacyKey = settings?.val()?.apiKey || '';
-      const apiKey = privateKey?.val()?.apiKey || localStorage.getItem(`sobatniaga_gemini_${uid}`) || legacyKey;
+      const apiKey = (privateKey?.val()?.apiKey || localStorage.getItem(`sobatniaga_gemini_${uid}`) || legacyKey || '').trim();
       if (legacyKey) {
         await update(ref(db, `private_ai_keys/${uid}`), { apiKey }).catch(() => {});
         await update(ref(db, `users/${uid}/aiSettings`), { apiKey: null }).catch(() => {});
       }
-      if (!apiKey) throw new Error('Simpan API key Gemini melalui Niaga AI Assistant di akun admin terlebih dahulu.');
       const response = await fetch('/api/security-chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ message, apiKey, history: messages.slice(-12).map(({ role, text }) => ({ role: role === 'assistant' ? 'model' : 'user', text })) }),
+        body: JSON.stringify({
+          message,
+          apiKey,
+          history: messages
+            .filter((item) => !item.isError)
+            .slice(-12)
+            .map(({ role, text }) => ({ role: role === 'assistant' ? 'model' : 'user', text })),
+        }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'AI keamanan belum dapat menjawab.');
       setMessages([...next, { role: 'assistant', text: data.reply }]);
     } catch (error) {
-      setMessages([...next, { role: 'assistant', text: error.message || 'AI keamanan belum dapat menjawab.' }]);
+      setMessages([...next, { role: 'assistant', isError: true, text: error.message || 'AI keamanan belum dapat menjawab.' }]);
     } finally { setLoading(false); }
   };
 
