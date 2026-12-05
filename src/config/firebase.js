@@ -31,4 +31,19 @@ export const googleProvider = new GoogleAuthProvider();
 export const db = getDatabase(app);
 export const dbFirestore = getFirestore(app);
 export const storage = getStorage(app);
-export const messaging = getMessaging(app);
+
+const canUseMessaging = typeof window !== "undefined"
+  && "Notification" in window
+  && "serviceWorker" in navigator
+  && "PushManager" in window;
+
+let messagingInstance = null;
+if (canUseMessaging) {
+  try {
+    messagingInstance = getMessaging(app);
+  } catch (error) {
+    console.warn("Firebase Messaging tidak tersedia di browser ini:", error);
+  }
+}
+
+export const messaging = messagingInstance;

@@ -28,7 +28,7 @@ module.exports = async (request, response) => {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
-  const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY;
+  const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY || process.env.REACT_APP_FIREBASE_API_KEY;
   if (!cloudName || !apiKey || !apiSecret || !firebaseApiKey) {
     return response.status(503).json({ error: 'Konfigurasi upload server belum lengkap.' });
   }
@@ -47,6 +47,7 @@ module.exports = async (request, response) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(8000),
       }
     );
     const verificationData = await verificationResponse.json();

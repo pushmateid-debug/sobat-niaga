@@ -1,17 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { auth, db } from '../config/firebase';
+import { auth, db, googleProvider } from '../config/firebase';
 import { 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
   signInWithPopup, 
-  GoogleAuthProvider, 
   updateProfile,
   onAuthStateChanged
 } from 'firebase/auth';
 import { ref, set, get, onValue, serverTimestamp } from 'firebase/database';
 import { Mail, Lock, User, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
+
+const resolveSafeRedirect = (from) => {
+  if (typeof from !== 'string') return '/';
+  if (!from.startsWith('/') || from.startsWith('//') || from.includes('\\') || from.startsWith('/login')) {
+    return '/';
+  }
+  return from;
+};
 
 const getLoginErrorMessage = (error) => {
   switch (error?.code) {
@@ -23,8 +30,21 @@ const getLoginErrorMessage = (error) => {
       return 'Konfigurasi Firebase untuk situs ini tidak valid. Hubungi administrator.';
     case 'auth/operation-not-allowed':
       return 'Metode login ini belum diaktifkan di Firebase. Hubungi administrator.';
+    case 'auth/unauthorized-domain':
+      return 'Domain situs ini belum terdaftar di Authorized Domains Firebase Authentication.';
+    case 'auth/popup-blocked':
+      return 'Popup login Google diblokir oleh browser. Izinkan popup lalu coba lagi.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Jendela login Google ditutup sebelum selesai.';
     case 'auth/too-many-requests':
       return 'Terlalu banyak percobaan login. Tunggu sebentar lalu coba lagi.';
+    case 'auth/email-already-in-use':
+      return 'Email ini sudah terdaftar. Silakan masuk atau gunakan email lain.';
+    case 'auth/invalid-email':
+      return 'Format email tidak valid.';
+    case 'auth/weak-password':
+      return 'Password terlalu lemah. Gunakan minimal 6 karakter.';
     case 'auth/invalid-credential':
     case 'auth/invalid-login-credentials':
     case 'auth/user-not-found':
@@ -41,6 +61,7 @@ const Login = () => {
   const [searchParams] = useSearchParams();
   const [isSignUp, setIsSignUp] = useState(searchParams.get('mode') === 'register');
   const [isLoading, setIsLoading] = useState(false);
+  const isAuthFlowActiveRef = useRef(false);
   
   // Form States
   const [email, setEmail] = useState('');
@@ -62,9 +83,8 @@ const Login = () => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (currentUser) {
-        const from = location.state?.from;
-        navigate(typeof from === 'string' && from.startsWith('/') ? from : '/', { replace: true });
+      if (currentUser && !isAuthFlowActiveRef.current) {
+        navigate(resolveSafeRedirect(location.state?.from), { replace: true });
       }
     });
     return () => unsubscribe();
@@ -81,9 +101,9 @@ const Login = () => {
 
   const handleGoogleLogin = async () => {
     setIsLoading(true);
+    isAuthFlowActiveRef.current = true;
     try {
-      const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
 
       // Cek apakah user baru di Realtime Database
@@ -101,8 +121,7 @@ const Login = () => {
         });
       }
 
-      const from = location.state?.from;
-      navigate(typeof from === 'string' && from.startsWith('/') ? from : '/', { replace: true });
+      navigate(resolveSafeRedirect(location.state?.from), { replace: true });
       
       Swal.fire({
         icon: 'success',
@@ -119,6 +138,7 @@ const Login = () => {
         text: getLoginErrorMessage(error),
       });
     } finally {
+      isAuthFlowActiveRef.current = false;
       setIsLoading(false);
     }
   };
@@ -126,10 +146,10 @@ const Login = () => {
   const handleEmailLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
+    isAuthFlowActiveRef.current = true;
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      const from = location.state?.from;
-      navigate(typeof from === 'string' && from.startsWith('/') ? from : '/', { replace: true });
+      navigate(resolveSafeRedirect(location.state?.from), { replace: true });
       Swal.fire({
         icon: 'success',
         title: 'Login Berhasil',
@@ -144,6 +164,7 @@ const Login = () => {
         text: getLoginErrorMessage(error),
       });
     } finally {
+      isAuthFlowActiveRef.current = false;
       setIsLoading(false);
     }
   };
@@ -151,6 +172,7 @@ const Login = () => {
   const handleRegister = async (e) => {
     e.preventDefault();
     setIsLoading(true);
+    isAuthFlowActiveRef.current = true;
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
@@ -165,6 +187,8 @@ const Login = () => {
         createdAt: serverTimestamp()
       });
 
+      navigate(resolveSafeRedirect(location.state?.from), { replace: true });
+
       Swal.fire({
         icon: 'success',
         title: 'Akun Berhasil Dibuat!',
@@ -172,15 +196,15 @@ const Login = () => {
         timer: 1500,
         showConfirmButton: false
       });
-      
-      // Reset form or switch to login view if needed, but usually auth state change handles it
     } catch (error) {
+      console.error('Registrasi gagal:', error.code || error.message);
       Swal.fire({
         icon: 'error',
         title: 'Gagal Daftar',
-        text: error.message,
+        text: getLoginErrorMessage(error),
       });
     } finally {
+      isAuthFlowActiveRef.current = false;
       setIsLoading(false);
     }
   };

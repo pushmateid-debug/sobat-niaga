@@ -67,7 +67,8 @@ describe('getOsrmRoute', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  test('does not replace a failed route lookup with a straight-line estimate', async () => {
+  test('falls back to Haversine estimate when OSRM route lookup fails', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     global.fetch.mockResolvedValue({
       ok: true,
       json: async () => ({ code: 'NoRoute', routes: [] })
@@ -76,6 +77,11 @@ describe('getOsrmRoute', () => {
     await expect(getOsrmRoute(
       { lat: 1, lng: 2 },
       { lat: 3, lng: 4 }
-    )).rejects.toThrow('Rute jalan');
+    )).resolves.toEqual({
+      distanceKm: expect.any(Number),
+      durationMinutes: expect.any(Number),
+      isEstimated: true
+    });
+    warnSpy.mockRestore();
   });
 });

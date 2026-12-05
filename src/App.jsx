@@ -1,10 +1,9 @@
 import React, { Component, useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
 import ProductDetailPage from './pages/ProductDetailPage';
 import PublicPreview from './pages/PublicPreview';
 import Login from './pages/Login';
-import { ThemeProvider } from './context/ThemeContext';
 import { db } from './config/firebase';
 import { ref, onValue } from 'firebase/database';
 import { WifiOff } from 'lucide-react';
@@ -100,7 +99,7 @@ function App() {
     });
 
     return () => {
-      unsubscribe();
+      if (typeof unsubscribe === 'function') unsubscribe();
       link.onerror = null;
     };
   }, []);
@@ -119,7 +118,6 @@ function App() {
 
   return (
     <AppErrorBoundary>
-    <ThemeProvider>
       <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         {isOffline && (
           <div className="fixed top-0 left-0 right-0 z-[9999] bg-red-500 text-white text-xs font-bold text-center py-2 flex items-center justify-center gap-2 shadow-md animate-in slide-in-from-top-2">
@@ -134,9 +132,39 @@ function App() {
           <Route path="/demo/dashboard" element={<PublicPreview />} />
           <Route path="/fitur" element={<PublicPreview />} />
           <Route path="/tentang" element={<PublicPreview />} />
+          <Route path="/topup" element={<Home initialView="topup" />} />
+          <Route path="/food" element={<Home initialView="food" />} />
+          <Route path="/skincare" element={<Home initialView="skincare" />} />
+          <Route path="/fashion" element={<Home initialView="fashion" />} />
+          <Route path="/jasa" element={<Home initialView="jasa" />} />
+          <Route path="/cart" element={<Home initialView="cart" />} />
+          <Route path="/profile" element={<Home initialView="profile" />} />
+          <Route path="/dashboard-seller" element={<Home initialView="dashboard-seller" />} />
+          <Route path="/address" element={<Home initialView="address" />} />
+          <Route path="/payment" element={<Home initialView="payment" />} />
+          <Route path="/history" element={<Home initialView="history" />} />
+          <Route path="/admin" element={<Home initialView="admin-dashboard" />} />
+          <Route path="/admin-dashboard" element={<Home initialView="admin-dashboard" />} />
+          <Route path="/store-profile/:sellerId" element={<Home initialView="store-profile" />} />
+          <Route path="/digital-center" element={<Home initialView="digital-center" />} />
+          <Route path="/niagago" element={<Home initialView="niagago" />} />
+          <Route path="/search-results" element={<Home initialView="search-results" />} />
+          <Route path="/search" element={<Home initialView="search-page" />} />
+          <Route path="/search-page" element={<Home initialView="search-page" />} />
+          <Route path="/all-categories" element={<Home initialView="all-categories" />} />
+          <Route path="/sobat-berbagi" element={<Home initialView="sobat-berbagi" />} />
+          <Route path="/niaga-video" element={<Home initialView="niaga-video" />} />
+          <Route path="/user-public-profile/:id" element={<Home initialView="user-public-profile" />} />
+          <Route path="/seller-inbox" element={<Home initialView="seller-inbox" />} />
+          <Route path="/chat" element={<Home initialView="chat" />} />
+          <Route path="/account-menu" element={<Home initialView="account-menu" />} />
+          <Route path="/about" element={<Home initialView="about" />} />
+          <Route path="/terms" element={<Home initialView="terms" />} />
+          <Route path="/privacy" element={<Home initialView="privacy" />} />
+          <Route path="/help" element={<Home initialView="help" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Router>
-    </ThemeProvider>
     </AppErrorBoundary>
   );
 }

@@ -13,18 +13,20 @@ const SobatBerbagi = ({ user, onBack }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (!user?.uid) return;
+    if (!user?.uid) return undefined;
     // Listen Emergency Points
     const userRef = ref(db, `users/${user.uid}`);
-    onValue(userRef, (snap) => {
-      if(snap.exists()) setPoints(snap.val().emergencyPoints ?? 20);
+    const unsubscribe = onValue(userRef, (snap) => {
+      if (snap.exists()) setPoints(snap.val().emergencyPoints ?? 20);
     });
 
     // Get Config
     getDoc(doc(dbFirestore, 'sharing_configs', 'global')).then(s => {
       if (s.exists()) setConfig(s.data());
-    });
-  }, [user]);
+    }).catch((err) => console.warn('Gagal memuat konfigurasi SobatBerbagi:', err));
+
+    return () => unsubscribe();
+  }, [user?.uid]);
 
   const handleClaim = async (type) => {
     // Langsung tentukan biaya poin (A=5, B=2)

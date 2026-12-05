@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, Suspense, useTransition, useCallback } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { Search, Bell, ShoppingCart, User, Utensils, Sparkles, ShoppingBag, ChevronRight, Wrench, Package, CheckCircle, Loader2, ArrowLeft, Info, AlertTriangle, XCircle, Trash2, Gamepad2, Instagram, HelpCircle, MessageCircle, Bike, Smartphone, Star, Home as HomeIcon, Store, MapPin, LogOut, LayoutDashboard, Send, ChevronLeft, MoreVertical, Mail, X, Grid, HeartHandshake, PlayCircle } from 'lucide-react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, EffectCoverflow, Navigation } from 'swiper/modules';
@@ -75,9 +75,10 @@ const readCachedFlashDeal = () => {
   }
 };
 
-const Home = () => {
+const Home = ({ initialView = 'home' }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const routeParams = useParams();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -86,9 +87,10 @@ const Home = () => {
   const notificationRef = useRef(null);
   const searchRef = useRef(null);
   const chatMenuRef = useRef(null);
+  const lastMessagingUidRef = useRef(null);
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [currentView, setCurrentView] = useState('home'); // 'home' | 'topup' | 'food'
+  const [currentView, setCurrentViewState] = useState(initialView || 'home'); // 'home' | 'topup' | 'food'
   const [previousView, setPreviousView] = useState('home');
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [products, setProducts] = useState(readCachedProducts); // Tampilkan katalog tersimpan sebelum jaringan merespons
@@ -98,14 +100,27 @@ const Home = () => {
   const [historyTab, setHistoryTab] = useState('waiting_payment');
   const [highlightOrderId, setHighlightOrderId] = useState(null);
   const [bannerImages, setBannerImages] = useState(readCachedBanners); // State buat nampung URL banner dari database
-  const [selectedSellerId, setSelectedSellerId] = useState(null); // ID Toko yang sedang dilihat
+  const [selectedSellerId, setSelectedSellerId] = useState(routeParams.sellerId || null); // ID Toko yang sedang dilihat
   const [searchQuery, setSearchQuery] = useState(''); // State untuk input pencarian
   const [activeSearchQuery, setActiveSearchQuery] = useState(''); // State untuk query yang aktif dicari
   const [selectedGame, setSelectedGame] = useState(null); // State untuk modal top up game
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
   const [capsuleStyle, setCapsuleStyle] = useState({ left: 0, width: 0, opacity: 0 });
   const tabsRef = useRef([]);
-  const [selectedUserProfileId, setSelectedUserProfileId] = useState(null); // State baru
+  const [selectedUserProfileId, setSelectedUserProfileId] = useState(routeParams.id || null); // State baru
+
+  const setCurrentView = useCallback((nextView) => {
+    setCurrentViewState(nextView);
+    if (nextView === 'home' && location.pathname !== '/') {
+      navigate('/', { replace: true });
+    }
+  }, [location.pathname, navigate]);
+
+  useEffect(() => {
+    setCurrentViewState(initialView || 'home');
+    if (routeParams.id) setSelectedUserProfileId(routeParams.id);
+    if (routeParams.sellerId) setSelectedSellerId(routeParams.sellerId);
+  }, [initialView, routeParams.id, routeParams.sellerId]);
   const { theme } = useTheme() || { theme: 'light' }; // 🛡️ Safety check biar gak crash pas toggle theme
   const isDarkMode = theme === 'dark';
   const [flashDeal, setFlashDeal] = useState(readCachedFlashDeal);
@@ -165,8 +180,8 @@ const Home = () => {
   }, [currentView, isDesktopChatOpen, chatTab]);
 
   // --- WEB PUSH NOTIFICATION (FCM) LOGIC ---
-  const requestPermission = async (userId) => {
-    console.log('Meminta izin notifikasi...');
+  const requestPermission = useCallback(async (userId) => {
+    if (!userId || !messaging || typeof window === 'undefined' || !('Notification' in window)) return;
     try {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
@@ -175,7 +190,6 @@ const Home = () => {
         });
         
         if (token) {
-          console.log('FCM Token didapat:', token);
           // Simpan ke Realtime DB (utama, selalu berhasil untuk user login)
           const userRtdbRef = ref(db, `users/${userId}`);
           await update(userRtdbRef, { fcmToken: token });
@@ -196,7 +210,7 @@ const Home = () => {
     } catch (error) {
       console.error('Error saat setup messaging:', error);
     }
-  };
+  }, []);
 
   // Listener untuk pesan masuk saat App sedang terbuka (Foreground)
   useEffect(() => {
@@ -421,9 +435,10 @@ const Home = () => {
   // Fetch Pages Content (Tentang Kami, dll)
   useEffect(() => {
     const pagesRef = ref(db, 'admin/pages');
-    onValue(pagesRef, (snap) => {
-        if (snap.exists()) setPagesContent(snap.val());
+    const unsubscribe = onValue(pagesRef, (snap) => {
+      if (snap.exists()) setPagesContent(snap.val());
     });
+    return () => unsubscribe();
   }, []);
 
   // Countdown Timer Logic
@@ -459,14 +474,16 @@ const Home = () => {
 
   // Listen to Cart Count
   useEffect(() => {
-    if (user?.uid) {
-      const cartRef = ref(db, `users/${user.uid}/cart`);
-      return onValue(cartRef, (snapshot) => {
-        const data = snapshot.val();
-        setCartCount(data ? Object.keys(data).length : 0);
-      });
+    if (!user?.uid) {
+      setCartCount(0);
+      return undefined;
     }
-  }, [user]);
+    const cartRef = ref(db, `users/${user.uid}/cart`);
+    return onValue(cartRef, (snapshot) => {
+      const data = snapshot.val();
+      setCartCount(data ? Object.keys(data).length : 0);
+    });
+  }, [user?.uid]);
 
   // Fetch Notifications Realtime
   const prevNotifCount = useRef(0);
@@ -474,7 +491,11 @@ const Home = () => {
 
   // --- GLOBAL REAL-TIME NOTIFICATION LISTENER (REALTIME DATABASE) ---
   useEffect(() => {
-    if (!user?.uid) return;
+    if (!user?.uid) {
+      setNotifications([]);
+      isFirstLoadNotif.current = true;
+      return undefined;
+    }
 
     // 1. Tentukan apakah user ini admin atau user biasa
     const isAdmin = user.email === 'pushmate.id@gmail.com'; // Admin Global
@@ -565,30 +586,46 @@ const Home = () => {
 
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       // Bersihkan listener DB sebelumnya jika ada (misal ganti akun)
-      if (dbUnsubscribe) dbUnsubscribe();
+      if (dbUnsubscribe) {
+        dbUnsubscribe();
+        dbUnsubscribe = null;
+      }
 
       if (currentUser) {
+        if (lastMessagingUidRef.current !== currentUser.uid) {
+          lastMessagingUidRef.current = currentUser.uid;
+          requestPermission(currentUser.uid);
+        }
+
         // Jika user login, ambil data lengkap dari Realtime DB
         const userRef = ref(db, `users/${currentUser.uid}`);
         
         // Gunakan onValue agar data user (saldo, dll) selalu realtime
         dbUnsubscribe = onValue(userRef, (snapshot) => {
           if (snapshot.exists()) {
-            const dbUser = snapshot.val();
-            // Gabungkan data Auth dan DB
-            setUser({ ...currentUser, ...dbUser });
+            const dbUser = snapshot.val() || {};
+            // Gabungkan data DB dan Auth sambil menjaga identitas akun Auth
+            setUser({
+              ...dbUser,
+              uid: currentUser.uid,
+              email: currentUser.email,
+              displayName: dbUser.displayName || currentUser.displayName,
+              photoURL: dbUser.photoURL || currentUser.photoURL,
+            });
           } else {
             // User baru, belum ada data di DB
             setUser(currentUser);
           }
 
-          // PENTING: Minta izin notifikasi begitu user login
-          requestPermission(currentUser.uid);
-
           // PENTING: Matikan loading HANYA setelah data user siap
+          setIsLoading(false);
+        }, (error) => {
+          console.error('Gagal memuat profil pengguna dari Realtime DB:', error);
+          setUser(currentUser);
           setIsLoading(false);
         });
       } else {
+        lastMessagingUidRef.current = null;
         setUser(null);
         setIsLoading(false);
       }
@@ -599,7 +636,7 @@ const Home = () => {
       unsubscribe();
       if (dbUnsubscribe) dbUnsubscribe();
     };
-  }, []);
+  }, [requestPermission]);
 
   useEffect(() => {
     const privateViews = new Set([
@@ -608,7 +645,6 @@ const Home = () => {
       'niagago', 'sobat-berbagi', 'user-public-profile'
     ]);
     if (!isLoading && !user?.uid && privateViews.has(currentView)) {
-      setCurrentView('home');
       openLogin();
     }
   }, [currentView, isLoading, openLogin, user?.uid]);
@@ -958,12 +994,9 @@ const Home = () => {
 
   // --- FITUR SYNC BACK BUTTON HP (HISTORY SINKRONISASI) ---
   useEffect(() => {
-    const handleBackButton = (event) => {
+    const handleBackButton = () => {
       // Jika user sedang tidak di home (misal: di cart, detail produk, atau video)
       if (currentView !== 'home') {
-        // Hentikan aksi 'keluar dari aplikasi' default browser
-        event.preventDefault();
-        
         // Logika mundur internal: Balik ke state sebelumnya atau paksa ke home
         if (currentView === 'search-results') {
           startTransition(() => setCurrentView(previousView || 'home'));
@@ -974,13 +1007,13 @@ const Home = () => {
     };
 
     // 'PushState' setiap kali view berubah (kecuali home) agar ada tumpukan history palsu
-    if (currentView !== 'home') {
-      window.history.pushState(null, null, window.location.pathname);
+    if (currentView !== 'home' && location.pathname === '/') {
+      window.history.pushState(null, '', location.pathname);
     }
 
     window.addEventListener('popstate', handleBackButton);
     return () => window.removeEventListener('popstate', handleBackButton);
-  }, [currentView, previousView, window.location.pathname]);
+  }, [currentView, previousView, location.pathname, setCurrentView]);
 
   // Keep the public homepage visible while Firebase restores the user's session.
   if (isLoading && currentView !== 'home') {

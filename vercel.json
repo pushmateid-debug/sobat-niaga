@@ -19,7 +19,7 @@
       "destination": "/sitemap.xml"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|static/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ],

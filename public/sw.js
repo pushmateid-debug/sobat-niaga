@@ -1,5 +1,5 @@
 // Service Worker untuk Sobat Niaga - Offline-First & Aggressive Caching (Spotify-style)
-const CACHE_NAME = 'sobatniaga-cache-v1';
+const CACHE_NAME = 'sobatniaga-cache-v2';
 const IMAGE_CACHE_NAME = 'sobatniaga-images-v1';
 
 // Aset statis inti yang dicache saat install
@@ -30,6 +30,7 @@ self.addEventListener('activate', (event) => {
           if (name !== CACHE_NAME && name !== IMAGE_CACHE_NAME) {
             return caches.delete(name);
           }
+          return undefined;
         })
       );
     })
@@ -39,15 +40,20 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  const url = new URL(request.url);
+  if (request.method !== 'GET') return;
 
-  // Jangan intercept request Firebase Realtime DB, Firestore, atau Auth Websockets/API
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // Jangan intercept endpoint API serverless, Firebase RTDB/Firestore, atau alur Auth/OAuth
   if (
-    url.origin.includes('firebaseio.com') ||
-    url.origin.includes('firestore.googleapis.com') ||
-    url.origin.includes('identitytoolkit.googleapis.com') ||
-    url.origin.includes('securetoken.googleapis.com') ||
-    request.method !== 'GET'
+    url.origin === self.location.origin && url.pathname.startsWith('/api/') ||
+    url.hostname.includes('firebaseio.com') ||
+    url.hostname.includes('firebasedatabase.app') ||
+    url.hostname.includes('firebaseapp.com') ||
+    url.hostname.includes('googleapis.com') ||
+    url.hostname.includes('apis.google.com') ||
+    url.hostname.includes('accounts.google.com')
   ) {
     return;
   }

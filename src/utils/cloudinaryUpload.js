@@ -6,12 +6,14 @@ export const uploadToCloudinary = async (file, folder, resourceType) => {
     throw new Error('Silakan login kembali sebelum mengunggah gambar.');
   }
 
-  const resolvedResourceType = resourceType || (file.type.startsWith('video/') ? 'video' : 'image');
+  const isVideo = Boolean(file?.type?.startsWith('video/'))
+    || (!file?.type && /\.(mp4|webm|mov|avi)$/i.test(file?.name || ''));
+  const resolvedResourceType = resourceType || (isVideo ? 'video' : 'image');
   const token = await user.getIdToken();
 
   if (resolvedResourceType === 'image') {
     const formData = new FormData();
-    formData.append('file', file, file.name || 'image');
+    formData.append('file', file, file?.name || 'image');
     formData.append('folder', folder);
     const uploadResponse = await fetch('/api/image-upload', {
       method: 'POST',

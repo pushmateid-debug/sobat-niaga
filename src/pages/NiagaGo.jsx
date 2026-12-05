@@ -780,9 +780,10 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // Fetch Admin Payment Info (Rekber)
   useEffect(() => {
     const infoRef = ref(realDb, 'admin/paymentInfo'); // Sync dengan Marketplace path
-    onValue(infoRef, (snap) => {
-        if(snap.exists()) setAdminPaymentInfo(snap.val());
+    const unsubscribe = onValue(infoRef, (snap) => {
+      if (snap.exists()) setAdminPaymentInfo(snap.val());
     });
+    return () => unsubscribe();
   }, []);
 
   // --- GET USER LOCATION (GPS) ---
@@ -797,23 +798,34 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
   // --- 1. FETCH USER DATA (REALTIME DB) ---
   useEffect(() => {
-    const unsubscribeAuth = auth.onAuthStateChanged(async (user) => {
+    let unsubscribeUser = null;
+    const unsubscribeAuth = auth.onAuthStateChanged((user) => {
+      if (unsubscribeUser) {
+        unsubscribeUser();
+        unsubscribeUser = null;
+      }
       if (user) {
         // Ganti ke onValue agar saldo update realtime
         const userRef = ref(realDb, `users/${user.uid}`);
-        onValue(userRef, (snapshot) => {
+        unsubscribeUser = onValue(userRef, (snapshot) => {
           if (snapshot.exists()) {
             setUserProfile({ uid: user.uid, ...snapshot.val() });
           } else {
             // Fallback jika data belum lengkap di DB
             setUserProfile({ uid: user.uid, displayName: user.displayName, phoneNumber: user.phoneNumber });
           }
+        }, (error) => {
+          console.error('Gagal memuat profil pengguna NiagaGo:', error);
+          setUserProfile({ uid: user.uid, displayName: user.displayName, phoneNumber: user.phoneNumber });
         });
       } else {
         setUserProfile(null);
       }
     });
-    return () => unsubscribeAuth();
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeUser) unsubscribeUser();
+    };
   }, []);
 
   // --- FETCH DRIVERS LOCATIONS (GLOBAL) ---

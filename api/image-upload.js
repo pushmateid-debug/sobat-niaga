@@ -12,6 +12,7 @@ const USER_FOLDERS = new Set([
   'sobatniaga/payments', 'sobatniaga/profiles', 'sobatniaga/reviews',
 ]);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const SUPPORTED_SHARP_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'tiff', 'heif']);
 
 function readMultipart(request) {
   return new Promise((resolve, reject) => {
@@ -24,17 +25,25 @@ function readMultipart(request) {
     const marker = Buffer.from(`--${boundary[1] || boundary[2]}`);
     const chunks = [];
     let length = 0;
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
     request.on('data', (chunk) => {
+      if (settled) return;
       length += chunk.length;
       if (length > MAX_UPLOAD_BYTES + 64 * 1024) {
-        reject(Object.assign(new Error('Ukuran gambar maksimal 10 MB.'), { status: 413 }));
+        fail(Object.assign(new Error('Ukuran gambar maksimal 10 MB.'), { status: 413 }));
         request.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    request.on('error', reject);
+    request.on('error', fail);
     request.on('end', () => {
+      if (settled) return;
       const body = Buffer.concat(chunks);
       const fields = {};
       let file = null;
@@ -55,18 +64,26 @@ function readMultipart(request) {
         let dataEnd = next;
         if (body.subarray(dataEnd - 2, dataEnd).toString() === '\r\n') dataEnd -= 2;
         const value = body.subarray(dataStart, dataEnd);
-        if (filename !== undefined) file = { bytes: value, filename, contentType: headers.match(/content-type:\s*([^\r\n]+)/i)?.[1]?.trim() || '' };
-        else if (name) fields[name] = value.toString('utf8');
+        if (filename !== undefined || name === 'file') {
+          file = {
+            bytes: value,
+            filename: filename || 'image',
+            contentType: headers.match(/content-type:\s*([^\r\n]+)/i)?.[1]?.trim() || '',
+          };
+        } else if (name) {
+          fields[name] = value.toString('utf8').trim();
+        }
         cursor = next;
       }
       if (!file || !fields.folder) {
-        reject(Object.assign(new Error('Gambar atau folder upload tidak ditemukan.'), { status: 400 }));
+        fail(Object.assign(new Error('Gambar atau folder upload tidak ditemukan.'), { status: 400 }));
         return;
       }
       if (!file.bytes.length || file.bytes.length > MAX_UPLOAD_BYTES) {
-        reject(Object.assign(new Error('Gambar kosong atau melebihi batas 10 MB.'), { status: 413 }));
+        fail(Object.assign(new Error('Gambar kosong atau melebihi batas 10 MB.'), { status: 413 }));
         return;
       }
+      settled = true;
       resolve({ file, folder: fields.folder });
     });
   });
@@ -113,6 +130,31 @@ function scanWithClamAv(bytes) {
   });
 }
 
+async function verifyUploadUser(firebaseApiKey, idToken) {
+  let identityResponse;
+  try {
+    identityResponse = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+  } catch {
+    throw Object.assign(new Error('Tidak dapat memverifikasi sesi login saat ini.'), { status: 503 });
+  }
+  if (!identityResponse.ok) {
+    throw Object.assign(new Error('Sesi login tidak valid. Silakan login kembali.'), { status: 401 });
+  }
+  const user = (await identityResponse.json().catch(() => ({}))).users?.[0];
+  if (!user?.email) {
+    throw Object.assign(new Error('Sesi login tidak valid. Silakan login kembali.'), { status: 401 });
+  }
+  return user;
+}
+
 module.exports = async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   if (request.method !== 'POST') {
@@ -123,18 +165,13 @@ module.exports = async (request, response) => {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY;
+    const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY || process.env.REACT_APP_FIREBASE_API_KEY;
     if (!cloudName || !apiKey || !apiSecret || !firebaseApiKey) {
       return response.status(503).json({ error: 'Konfigurasi upload server belum lengkap.' });
     }
     const idToken = (request.headers.authorization || '').replace(/^Bearer\s+/i, '');
     if (!idToken) return response.status(401).json({ error: 'Sesi login tidak ditemukan. Silakan login kembali.' });
-    const identityResponse = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }),
-    });
-    if (!identityResponse.ok) return response.status(401).json({ error: 'Sesi login tidak valid. Silakan login kembali.' });
-    const user = (await identityResponse.json()).users?.[0];
-    if (!user?.email) return response.status(401).json({ error: 'Sesi login tidak valid. Silakan login kembali.' });
+    const user = await verifyUploadUser(firebaseApiKey, idToken);
 
     const { file, folder } = await readMultipart(request);
     const isAdmin = user.email.toLowerCase() === ADMIN_EMAIL;
@@ -148,7 +185,7 @@ module.exports = async (request, response) => {
     try {
       const image = sharp(file.bytes, { limitInputPixels: 40_000_000 });
       const metadata = await image.metadata();
-      if (!['jpeg', 'png', 'webp', 'gif', 'avif', 'tiff', 'heif'].includes(metadata.format)) {
+      if (!SUPPORTED_SHARP_FORMATS.has(metadata.format)) {
         return response.status(400).json({ error: 'Format gambar tidak didukung.' });
       }
       webp = await image.rotate().webp({ quality: 82, effort: 5 }).toBuffer();
@@ -168,7 +205,11 @@ module.exports = async (request, response) => {
     form.append('signature', signature);
     form.append('folder', folder);
     form.append('public_id', publicId);
-    const cloudResponse = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, { method: 'POST', body: form });
+    const cloudResponse = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(15000),
+    });
     const uploaded = await cloudResponse.json().catch(() => ({}));
     if (!cloudResponse.ok || !uploaded.secure_url) {
       console.error('Cloudinary image upload failed:', uploaded.error?.message || cloudResponse.status);

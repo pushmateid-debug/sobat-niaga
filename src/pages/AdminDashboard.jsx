@@ -48,7 +48,7 @@ ChartJS.register(
 // Helper: Upload Audio ke Cloudinary
 const uploadAudioToCloudinary = async (file) => {
   // Audio uploader (tetap pakai preset unsigned)
-  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'djqnnguli';
+  const cloudName = process.env.REACT_APP_CLOUDINARY_CLOUD_NAME || 'djqnnguli';
 
   const formData = new FormData();
   formData.append('file', file);
@@ -1813,10 +1813,10 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     const isVideo = file.type.startsWith('video/');
     const allowedTypes = isVideo
       ? ['video/mp4', 'video/webm']
-      : ['image/jpeg', 'image/png', 'image/webp'];
+      : ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/tiff', 'image/heif', 'image/heic'];
     const maxSize = isVideo ? 50 * 1024 * 1024 : 5 * 1024 * 1024;
     if (!allowedTypes.includes(file.type)) {
-      Swal.fire('Format tidak didukung', 'Gunakan foto JPG, PNG, WebP atau video MP4, WebM.', 'warning');
+      Swal.fire('Format tidak didukung', 'Gunakan foto JPG, PNG, WebP, GIF, AVIF, TIFF, HEIF atau video MP4, WebM.', 'warning');
       return;
     }
     if (file.size > maxSize) {
@@ -2379,7 +2379,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                           {isUploadingLoginCover ? 'Mengupload...' : 'Upload foto atau video'}
                           <input
                             type="file"
-                            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                            accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/heif,image/heic,video/mp4,video/webm"
                             className="hidden"
                             disabled={isUploadingLoginCover}
                             onChange={(event) => {
@@ -2431,7 +2431,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                       {isUploadingLoginBackground ? 'Mengupload...' : 'Upload background foto atau video'}
                       <input
                         type="file"
-                        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/heif,image/heic,video/mp4,video/webm"
                         className="hidden"
                         disabled={isUploadingLoginBackground}
                         onChange={(event) => {
