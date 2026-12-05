@@ -17,16 +17,22 @@ Setiap transaksi akan dikenakan `REACT_APP_SERVICE_FEE` untuk maintenance sistem
 
 ### Konfigurasi upload Cloudinary di Vercel
 
-Endpoint `/api/cloudinary-signature` menandatangani upload di server setelah memverifikasi Firebase ID token. Tambahkan variabel berikut pada **Project Settings → Environment Variables** di Vercel untuk setiap environment yang digunakan, lalu deploy ulang:
+Gambar JPG, PNG, WebP, GIF, AVIF, TIFF, dan HEIF yang diunggah melalui aplikasi dipindai, lalu dikonversi otomatis menjadi WebP sebelum disimpan ke Cloudinary. PNG tetap diterima; format WebP adalah format hasil simpan, bukan format WordPress. Endpoint `/api/image-upload` memerlukan ClamAV yang dapat dijangkau dari fungsi server. Jika pemindai belum tersedia, upload sengaja ditolak dan tidak ada gambar yang disimpan.
+
+Tambahkan variabel berikut pada **Project Settings → Environment Variables** di Vercel untuk setiap environment yang digunakan, lalu deploy ulang:
 
 - `CLOUDINARY_CLOUD_NAME` — Cloud name dari Cloudinary.
 - `CLOUDINARY_API_KEY` — API key dari Cloudinary.
 - `CLOUDINARY_API_SECRET` — API secret Cloudinary; simpan hanya sebagai environment variable server, jangan gunakan awalan `REACT_APP_` atau `VITE_`.
 - `FIREBASE_WEB_API_KEY` — Web API key dari Firebase Project Settings → General.
+- `CLAMAV_HOST` — hostname pemindai ClamAV eksternal yang menerima koneksi TCP dari fungsi Vercel.
+- `CLAMAV_PORT` — port TCP ClamAV; biasanya `3310`.
+
+Untuk login, pastikan Firebase Console → Authentication sudah aktif, metode Email/Password (dan Google jika dipakai) diaktifkan, domain website ditambahkan ke Authorized domains, serta API key web tidak memblokir Identity Toolkit. Error `auth/internal-error` adalah kesalahan dari layanan/konfigurasi Firebase, bukan pesan yang cukup untuk menyimpulkan bahwa password salah.
 
 API secret Cloudinary lama pernah tertanam di source code frontend. Rotasi API secret tersebut di dashboard Cloudinary sebelum mengisi nilai baru di Vercel. Jangan kirim secret melalui chat atau log.
 
-Untuk menguji endpoint lokal, jalankan aplikasi melalui `vercel dev` dengan environment variable di atas; `npm start` saja tidak menjalankan fungsi `/api`.
+Untuk menguji endpoint lokal, jalankan aplikasi melalui `vercel dev` dengan environment variable di atas dan konektivitas ke ClamAV; `npm start` saja tidak menjalankan fungsi `/api`.
 
 ### AI keamanan admin
 

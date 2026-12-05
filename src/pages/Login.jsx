@@ -13,6 +13,28 @@ import { ref, set, get, onValue, serverTimestamp } from 'firebase/database';
 import { Mail, Lock, User, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
+const getLoginErrorMessage = (error) => {
+  switch (error?.code) {
+    case 'auth/internal-error':
+      return 'Firebase Auth mengalami kesalahan konfigurasi atau layanan. Periksa Firebase Console: Authentication harus aktif, metode Email/Password harus diizinkan, dan API key web harus dapat mengakses Identity Toolkit.';
+    case 'auth/network-request-failed':
+      return 'Tidak dapat terhubung ke Firebase. Periksa koneksi internet lalu coba lagi.';
+    case 'auth/invalid-api-key':
+      return 'Konfigurasi Firebase untuk situs ini tidak valid. Hubungi administrator.';
+    case 'auth/operation-not-allowed':
+      return 'Metode login ini belum diaktifkan di Firebase. Hubungi administrator.';
+    case 'auth/too-many-requests':
+      return 'Terlalu banyak percobaan login. Tunggu sebentar lalu coba lagi.';
+    case 'auth/invalid-credential':
+    case 'auth/invalid-login-credentials':
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+      return 'Email atau password salah.';
+    default:
+      return error?.message || 'Login gagal. Coba lagi.';
+  }
+};
+
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -90,11 +112,11 @@ const Login = () => {
         showConfirmButton: false
       });
     } catch (error) {
-      console.error(error);
+      console.error('Google login gagal:', error.code || error.message);
       Swal.fire({
         icon: 'error',
         title: 'Gagal Login',
-        text: error.message,
+        text: getLoginErrorMessage(error),
       });
     } finally {
       setIsLoading(false);
@@ -115,10 +137,11 @@ const Login = () => {
         showConfirmButton: false
       });
     } catch (error) {
+      console.error('Login email gagal:', error.code || error.message);
       Swal.fire({
         icon: 'error',
         title: 'Gagal Login',
-        text: 'Email atau password salah.',
+        text: getLoginErrorMessage(error),
       });
     } finally {
       setIsLoading(false);
