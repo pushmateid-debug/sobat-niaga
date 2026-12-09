@@ -178,9 +178,11 @@ module.exports = async (request, response) => {
     const allowed = isAdmin ? ADMIN_FOLDERS.has(folder) || USER_FOLDERS.has(folder) : USER_FOLDERS.has(folder);
     if (!allowed) return response.status(403).json({ error: 'Akses upload tidak diizinkan.' });
 
-    // Scan the actual bytes, then decode/re-encode to strip metadata and ensure
-    // the stored object is a valid WebP regardless of its supplied extension.
-    await scanWithClamAv(file.bytes);
+    // Scan with ClamAV when configured, then decode/re-encode to strip metadata and
+    // ensure the stored object is a valid WebP regardless of its supplied extension.
+    if (process.env.CLAMAV_HOST) {
+      await scanWithClamAv(file.bytes);
+    }
     let webp;
     try {
       const image = sharp(file.bytes, { limitInputPixels: 40_000_000 });

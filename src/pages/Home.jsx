@@ -1863,7 +1863,7 @@ const Home = ({ initialView = 'home' }) => {
       <nav className={`sticky top-0 z-[100] backdrop-blur-md transition-all duration-300 border-b ${isDarkMode ? 'bg-slate-900/50 border-white/5' : 'bg-white/50 border-gray-200/30'}`}>
         <div className="max-w-7xl mx-auto px-3 md:px-4 py-2 md:py-3 flex items-center justify-between gap-2 md:gap-8">
           {/* Left: Brand or Back Button */}
-          <div className="flex-shrink-0 flex items-center gap-2 md:gap-3">
+          <div className="hidden md:flex flex-shrink-0 items-center gap-2 md:gap-3">
             <h1 className="text-lg md:text-2xl font-bold text-sky-600 tracking-tight cursor-pointer" onClick={() => startTransition(() => setCurrentView('home'))}>
               SobatNiaga
             </h1>

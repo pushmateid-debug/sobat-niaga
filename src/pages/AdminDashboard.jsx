@@ -101,14 +101,17 @@ const ImageUploader = ({ label, currentUrl, onFileSelect, rounded = false, isIco
             className={`w-full h-full bg-transparent ${rounded || isIcon ? 'object-contain p-2' : 'object-cover'}`}
             fallback={<div className="text-center text-gray-400"><ImageIcon size={20} className="mx-auto mb-1" /><span className="text-[10px]">Pratinjau tidak tersedia</span></div>}
           />
-          <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
             Ganti Gambar
           </div>
+          <span className="absolute bottom-2 right-2 z-10 rounded-lg bg-slate-900/75 px-2 py-1 text-[10px] font-bold text-white pointer-events-none flex items-center gap-1">
+            <Upload size={11} /> Ganti
+          </span>
         </>
       ) : (
-        <div className="text-center text-gray-400">
-          <ImageIcon size={20} className="mx-auto mb-1" />
-          <span className="text-[10px]">Upload</span>
+        <div className="text-center text-gray-400 px-2 pointer-events-none">
+          <Upload size={20} className="mx-auto mb-1" />
+          <span className="text-[10px] font-bold block">Upload Gambar</span>
         </div>
       )}
     </div>
@@ -1636,12 +1639,25 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
   const handleFileSelect = (file, key, type = 'banners') => {
     if (!file) return;
 
-    // Batasi format gambar yang dapat diproses oleh editor.
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/x-icon', 'image/vnd.microsoft.icon'];
-    if (!allowedTypes.includes(file.type)) {
+    // Batasi format gambar yang dapat diproses oleh editor maupun server upload.
+    const allowedTypes = [
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/avif',
+      'image/tiff',
+      'image/heif',
+      'image/heic',
+      'image/x-icon',
+      'image/vnd.microsoft.icon'
+    ];
+    const hasAllowedExtension = /\.(jpe?g|png|webp|gif|avif|tiff?|heif|heic|ico)$/i.test(file.name || '');
+    if (!allowedTypes.includes(file.type) && !( !file.type && hasAllowedExtension )) {
       Swal.fire({
         title: 'Format Ditolak',
-        text: 'Gunakan file JPG, PNG, WebP, atau ICO.',
+        text: 'Gunakan file JPG, PNG, WebP, GIF, AVIF, HEIC, atau ICO.',
         icon: 'error',
         confirmButtonText: 'Oke Sip',
         buttonsStyling: false,
@@ -1651,12 +1667,13 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       });
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      Swal.fire('Ukuran Terlalu Besar', 'Ukuran gambar maksimal 5 MB.', 'warning');
+    if (file.size > 10 * 1024 * 1024) {
+      Swal.fire('Ukuran Terlalu Besar', 'Ukuran gambar maksimal 10 MB.', 'warning');
       return;
     }
 
     const url = URL.createObjectURL(file);
+    setCropper(null);
     setEditingImage({ 
         file, 
         key, 
@@ -1676,35 +1693,61 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     }
   };
 
+  const closeImageEditor = () => {
+    if (editingImage?.previewUrl) {
+      URL.revokeObjectURL(editingImage.previewUrl);
+    }
+    setEditingImage(null);
+    setCropper(null);
+  };
+
+  const handleDirectUpload = () => {
+    if (!editingImage?.file) return;
+    const { file, key, type } = editingImage;
+    closeImageEditor();
+    handleFileUpload(file, key, type);
+  };
+
   // Fungsi Proses & Upload (Canvas)
   const handleProcessAndUpload = () => {
-    if (typeof cropper !== "undefined" && cropper !== null) {
-        const isIcon = editingImage.key.includes('icon') || editingImage.key.includes('logo') || editingImage.key.includes('favicon');
-        
-        const canvas = cropper.getCroppedCanvas({
-            maxWidth: 1920,
-            maxHeight: 1080,
-            fillColor: isIcon ? null : '#fff', // Support transparency for icons
-            imageSmoothingEnabled: true,
-            imageSmoothingQuality: 'high',
-        });
+    if (!editingImage) return;
+    if (!cropper || typeof cropper.getCroppedCanvas !== 'function') {
+        handleDirectUpload();
+        return;
+    }
 
-        // --- FITUR WATERMARK OTOMATIS ---
-        const ctx = canvas.getContext('2d');
-        const width = canvas.width;
-        const height = canvas.height;
+    const isIcon = editingImage.key.includes('icon') || editingImage.key.includes('logo') || editingImage.key.includes('favicon');
+    
+    const canvas = cropper.getCroppedCanvas({
+        maxWidth: 1920,
+        maxHeight: 1080,
+        fillColor: isIcon ? undefined : '#fff', // Support transparency for icons
+        imageSmoothingEnabled: true,
+        imageSmoothingQuality: 'high',
+    });
 
-        // 0. Logika Lingkaran (Circular Clip) Khusus Favicon
-        if (editingImage.key === 'favicon') {
-          ctx.globalCompositeOperation = 'destination-in';
-          ctx.beginPath();
-          ctx.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, 2 * Math.PI);
-          ctx.fill();
-          ctx.globalCompositeOperation = 'source-over';
-        }
+    if (!canvas) {
+        handleDirectUpload();
+        return;
+    }
 
-        // 1. Watermark Pojok Kanan Bawah (Branding)
-        if (!isIcon) {
+    // --- FITUR WATERMARK OTOMATIS ---
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+
+    if (ctx && width > 0 && height > 0) {
+      // 0. Logika Lingkaran (Circular Clip) Khusus Favicon
+      if (editingImage.key === 'favicon') {
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.beginPath();
+        ctx.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      // 1. Watermark Pojok Kanan Bawah (Branding)
+      if (!isIcon) {
         const fontSize = Math.round(width * 0.025);
         ctx.font = `bold ${fontSize}px Arial`;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; // Warna hitam transparan soft
@@ -1721,18 +1764,19 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
           ctx.fillText('SOBAT NIAGA QRIS', 0, 0);
           ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset posisi canvas
         }
-        }
-
-        canvas.toBlob((blob) => {
-            if (!blob) {
-                Swal.fire('Gagal', 'Gambar tidak dapat diproses. Coba gunakan file gambar lain.', 'error');
-                return;
-            }
-            handleFileUpload(blob, editingImage.key, editingImage.type);
-            setEditingImage(null);
-        }, (isIcon) ? 'image/png' : 'image/jpeg', 0.85); 
-        // Pakai PNG untuk icon/logo supaya transparansi tetap aman
+      }
     }
+
+    canvas.toBlob((blob) => {
+        if (!blob) {
+            handleDirectUpload();
+            return;
+        }
+        const { key, type } = editingImage;
+        closeImageEditor();
+        handleFileUpload(blob, key, type);
+    }, isIcon ? 'image/png' : 'image/jpeg', 0.85); 
+    // Pakai PNG untuk icon/logo supaya transparansi tetap aman
   };
 
   // Helper: Upload ke Cloudinary (Pengganti Firebase Storage)
@@ -3710,15 +3754,15 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         </main>
       </div>
 
-      {selectedImage && (<div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setSelectedImage(null)}><img src={selectedImage} alt="Preview" className="max-w-full max-h-full rounded-lg" /><button className="absolute top-4 right-4 text-white p-2 bg-white/10 rounded-full"><X size={24} /></button></div>)}
+      {selectedImage && (<div className="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center p-4" onClick={() => setSelectedImage(null)}><img src={selectedImage} alt="Preview" className="max-w-full max-h-full rounded-lg" /><button className="absolute top-4 right-4 text-white p-2 bg-white/10 rounded-full"><X size={24} /></button></div>)}
       
       {/* MODAL CROP & RESIZE (EDITOR GAMBAR) */}
       {editingImage && (
-        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className={`w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] ${isDarkMode ? 'bg-slate-800' : 'bg-white'}`}>
             <div className="p-4 border-b dark:border-slate-700 flex justify-between items-center">
               <h3 className="font-bold text-lg">Edit Gambar (Crop & Resize)</h3>
-              <button onClick={() => setEditingImage(null)} className="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full"><X size={20}/></button>
+              <button onClick={closeImageEditor} className="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full"><X size={20}/></button>
             </div>
             
             <div className="p-6 overflow-y-auto flex flex-col lg:flex-row gap-6">
@@ -3748,25 +3792,29 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     <label className="text-xs font-bold text-gray-500 mb-3 block">Rasio Potongan</label>
                     <div className="grid grid-cols-2 gap-2">
                       <button 
-                        onClick={() => setAspectRatio(16 / 9)}
+                        type="button"
+                        onClick={() => { setAspectRatio(16 / 9); cropper?.setAspectRatio(16 / 9); }}
                         className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${aspectRatio === 16/9 ? 'bg-sky-500 text-white border-sky-500' : 'border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'}`}
                       >
                         16:9 (Banner)
                       </button>
                       <button 
-                        onClick={() => setAspectRatio(4 / 3)}
+                        type="button"
+                        onClick={() => { setAspectRatio(4 / 3); cropper?.setAspectRatio(4 / 3); }}
                         className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${aspectRatio === 4/3 ? 'bg-sky-500 text-white border-sky-500' : 'border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'}`}
                       >
                         4:3 (Standar)
                       </button>
                       <button 
-                        onClick={() => setAspectRatio(1)}
+                        type="button"
+                        onClick={() => { setAspectRatio(1); cropper?.setAspectRatio(1); }}
                         className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${aspectRatio === 1 ? 'bg-sky-500 text-white border-sky-500' : 'border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'}`}
                       >
                         1:1 (Persegi)
                       </button>
                       <button 
-                        onClick={() => setAspectRatio(NaN)}
+                        type="button"
+                        onClick={() => { setAspectRatio(NaN); cropper?.setAspectRatio(NaN); }}
                         className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${isNaN(aspectRatio) ? 'bg-sky-500 text-white border-sky-500' : 'border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'}`}
                       >
                         Bebas
@@ -3774,12 +3822,20 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t dark:border-slate-700">
+                  <div className="pt-4 border-t dark:border-slate-700 space-y-2">
                     <button 
+                      type="button"
                       onClick={handleProcessAndUpload}
                       className="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-lg shadow-sky-200 dark:shadow-none transition-all flex items-center justify-center gap-2"
                     >
                       <Save size={18} /> Simpan & Upload
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={handleDirectUpload}
+                      className={`w-full py-2.5 text-xs font-bold rounded-xl border transition-all flex items-center justify-center gap-2 ${isDarkMode ? 'border-slate-600 text-slate-200 hover:bg-slate-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+                    >
+                      <Upload size={15} /> Upload Langsung Tanpa Crop
                     </button>
                     <p className="text-[10px] text-center text-gray-400 mt-3">
                         Gambar akan otomatis dikompres & dioptimalkan.
