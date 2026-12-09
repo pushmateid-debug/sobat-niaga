@@ -1858,7 +1858,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                       <div className="grid grid-cols-2 gap-4">
                         {selectedImages.length < 3 ? (
                           <div className={`border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-gray-400 hover:border-sky-500 transition-all cursor-pointer relative h-36 ${isDarkMode ? 'border-slate-600 bg-slate-700/50 hover:bg-slate-700' : 'border-gray-200 bg-gray-50 hover:bg-sky-50'}`}>
-                            <input type="file" multiple accept="image/*" onChange={(e) => handleMediaChange(e, 'image')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                            <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => handleMediaChange(e, 'image')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
                             <ImageIcon size={28} className="mb-2 text-sky-600" />
                             <span className="text-xs font-bold">Tambah Foto ({selectedImages.length}/3)</span>
                           </div>
@@ -2143,7 +2143,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                          <div className="space-y-2">
                             <label className={`text-xs font-bold uppercase tracking-wider ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Upload QRIS Toko (Opsional)</label>
                             <div className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer relative h-48 transition-all ${isDarkMode ? 'border-slate-600 bg-slate-900/50 hover:bg-slate-700' : 'border-gray-200 bg-gray-50 hover:bg-white hover:border-sky-400'}`}>
-                              <input type="file" accept="image/*" onChange={handleQrisChange} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleQrisChange} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
                               {qrisPreview ? (
                                 <img src={qrisPreview} alt="QRIS Preview" className="h-full object-contain drop-shadow-md" />
                               ) : (
@@ -2842,7 +2842,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                     {/* Input Foto */}
                     {selectedImages.length < 3 ? (
                       <div className={`border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-gray-400 hover:border-sky-500 transition-all cursor-pointer relative h-32 ${isDarkMode ? 'border-slate-600 bg-slate-700/50 hover:bg-slate-700' : 'border-gray-300 bg-gray-50 hover:bg-sky-50'}`}>
-                        <input type="file" multiple accept="image/*" onChange={(e) => handleMediaChange(e, 'image')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                        <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => handleMediaChange(e, 'image')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
                         <ImageIcon size={24} className="mb-2 text-sky-600" />
                         <span className="text-xs font-bold">Tambah Foto ({selectedImages.length}/3)</span>
                       </div>
@@ -3286,7 +3286,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
               <div className="space-y-2">
                 <label className={`text-sm font-bold ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>Upload QRIS (Opsional)</label>
                 <div className={`border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer relative h-40 ${isDarkMode ? 'border-slate-600 hover:bg-slate-700' : 'border-gray-300 hover:bg-gray-50'}`}>
-                  <input type="file" accept="image/*" onChange={handleQrisChange} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleQrisChange} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
                   {qrisPreview ? (
                     <img src={qrisPreview} alt="QRIS Preview" className="h-full object-contain" />
                   ) : (

@@ -692,7 +692,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
           <div className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center transition-all relative ${isDarkMode ? 'border-slate-600 hover:bg-slate-700' : 'border-gray-300 hover:bg-gray-50'}`}>
             <input 
               type="file" 
-              accept="image/*" 
+              accept="image/jpeg,image/png,image/webp"
               onChange={handleFileChange} 
               className="absolute inset-0 opacity-0 cursor-pointer"
             />

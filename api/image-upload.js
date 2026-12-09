@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const net = require('net');
 const sharp = require('sharp');
+const FileType = require('file-type');
 
 const ADMIN_EMAIL = 'pushmate.id@gmail.com';
 const ADMIN_FOLDERS = new Set([
@@ -12,7 +13,7 @@ const USER_FOLDERS = new Set([
   'sobatniaga/payments', 'sobatniaga/profiles', 'sobatniaga/reviews',
 ]);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const SUPPORTED_SHARP_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'tiff', 'heif']);
+const SUPPORTED_MAGIC_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function readMultipart(request) {
   return new Promise((resolve, reject) => {
@@ -178,6 +179,11 @@ module.exports = async (request, response) => {
     const allowed = isAdmin ? ADMIN_FOLDERS.has(folder) || USER_FOLDERS.has(folder) : USER_FOLDERS.has(folder);
     if (!allowed) return response.status(403).json({ error: 'Akses upload tidak diizinkan.' });
 
+    const detectedType = await FileType.fromBuffer(file.bytes);
+    if (!detectedType || !SUPPORTED_MAGIC_TYPES.has(detectedType.mime)) {
+      return response.status(400).json({ error: 'Gunakan file JPG, PNG, atau WebP yang valid.' });
+    }
+
     // Scan with ClamAV when configured, then decode/re-encode to strip metadata and
     // ensure the stored object is a valid WebP regardless of its supplied extension.
     if (process.env.CLAMAV_HOST) {
@@ -185,12 +191,12 @@ module.exports = async (request, response) => {
     }
     let webp;
     try {
-      const image = sharp(file.bytes, { limitInputPixels: 40_000_000 });
+      const image = sharp(file.bytes, { limitInputPixels: 25_000_000 });
       const metadata = await image.metadata();
-      if (!SUPPORTED_SHARP_FORMATS.has(metadata.format)) {
+      if (!['jpeg', 'png', 'webp'].includes(metadata.format)) {
         return response.status(400).json({ error: 'Format gambar tidak didukung.' });
       }
-      webp = await image.rotate().webp({ quality: 82, effort: 5 }).toBuffer();
+      webp = await image.rotate().resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
     } catch {
       return response.status(400).json({ error: 'File yang diunggah bukan gambar yang valid.' });
     }

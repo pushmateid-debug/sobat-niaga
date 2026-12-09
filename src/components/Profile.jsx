@@ -207,7 +207,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory }) => {
               </div>
               <label className={`absolute bottom-0 right-0 text-white p-2 rounded-full cursor-pointer transition-colors shadow-sm ${isDarkMode ? 'bg-sky-500 hover:bg-sky-600' : 'bg-sky-600 hover:bg-sky-700'}`}>
                 <Camera size={18} />
-                <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} />
+                <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
               </label>
             </div>
             <h2 className={`mt-4 text-xl font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{displayName || 'User SobatNiaga'}</h2>

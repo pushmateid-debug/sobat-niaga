@@ -3442,7 +3442,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 <div className="space-y-1">
                   <label className={`text-sm font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>Upload Foto KTM</label>
                   <div className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${isDarkMode ? 'border-slate-600 hover:border-sky-500 bg-slate-700/50' : 'border-sky-200 hover:border-sky-500 bg-sky-50'}`}>
-                    <input type="file" accept="image/*" onChange={(e) => setKtmFile(e.target.files[0])} className="hidden" id="ktm-upload" />
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setKtmFile(e.target.files[0])} className="hidden" id="ktm-upload" />
                     <label htmlFor="ktm-upload" className="cursor-pointer w-full flex flex-col items-center">
                       {ktmFile ? (
                         <div className="flex items-center gap-2 text-sky-600 font-bold"><CheckSquare size={24} /> {ktmFile.name}</div>
@@ -4340,7 +4340,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     <div>
                         <label className={`block text-sm font-bold mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>Upload Bukti Transfer</label>
                         <div className={`border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer transition-all relative h-32 ${isDarkMode ? 'border-slate-600 hover:border-sky-500 bg-slate-700/50' : 'border-gray-300 hover:border-sky-500 bg-gray-50'}`}>
-                            <input type="file" accept="image/*" onChange={handlePaymentFileChange} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
+                            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePaymentFileChange} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
                             {paymentProofPreview ? (
                                 <img src={paymentProofPreview} alt="Preview" className="h-full object-contain rounded-lg" />
                             ) : (

@@ -82,7 +82,7 @@ const ImageUploader = ({ label, currentUrl, onFileSelect, rounded = false, isIco
     >
       <input 
         type="file" 
-        accept="image/*" 
+        accept="image/jpeg,image/png,image/webp"
         onChange={(e) => {
           if (e.target.files[0]) {
             onFileSelect(e.target.files[0]);
@@ -1640,24 +1640,11 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     if (!file) return;
 
     // Batasi format gambar yang dapat diproses oleh editor maupun server upload.
-    const allowedTypes = [
-      'image/jpeg',
-      'image/jpg',
-      'image/png',
-      'image/webp',
-      'image/gif',
-      'image/avif',
-      'image/tiff',
-      'image/heif',
-      'image/heic',
-      'image/x-icon',
-      'image/vnd.microsoft.icon'
-    ];
-    const hasAllowedExtension = /\.(jpe?g|png|webp|gif|avif|tiff?|heif|heic|ico)$/i.test(file.name || '');
-    if (!allowedTypes.includes(file.type) && !( !file.type && hasAllowedExtension )) {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
       Swal.fire({
         title: 'Format Ditolak',
-        text: 'Gunakan file JPG, PNG, WebP, GIF, AVIF, HEIC, atau ICO.',
+        text: 'Gunakan file JPG, JPEG, PNG, atau WebP.',
         icon: 'error',
         confirmButtonText: 'Oke Sip',
         buttonsStyling: false,
@@ -1857,10 +1844,10 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     const isVideo = file.type.startsWith('video/');
     const allowedTypes = isVideo
       ? ['video/mp4', 'video/webm']
-      : ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/tiff', 'image/heif', 'image/heic'];
+      : ['image/jpeg', 'image/png', 'image/webp'];
     const maxSize = isVideo ? 50 * 1024 * 1024 : 5 * 1024 * 1024;
     if (!allowedTypes.includes(file.type)) {
-      Swal.fire('Format tidak didukung', 'Gunakan foto JPG, PNG, WebP, GIF, AVIF, TIFF, HEIF atau video MP4, WebM.', 'warning');
+      Swal.fire('Format tidak didukung', 'Gunakan foto JPG, JPEG, PNG, WebP atau video MP4, WebM.', 'warning');
       return;
     }
     if (file.size > maxSize) {
@@ -2423,7 +2410,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                           {isUploadingLoginCover ? 'Mengupload...' : 'Upload foto atau video'}
                           <input
                             type="file"
-                            accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/heif,image/heic,video/mp4,video/webm"
+                            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
                             className="hidden"
                             disabled={isUploadingLoginCover}
                             onChange={(event) => {
@@ -2475,7 +2462,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                       {isUploadingLoginBackground ? 'Mengupload...' : 'Upload background foto atau video'}
                       <input
                         type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/heif,image/heic,video/mp4,video/webm"
+                        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
                         className="hidden"
                         disabled={isUploadingLoginBackground}
                         onChange={(event) => {
@@ -3082,7 +3069,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     <div className="w-full">
                         <label className={labelClass}>Bukti Transfer</label>
                         <div className={`relative w-full border rounded-xl overflow-hidden ${isDarkMode ? 'bg-slate-700 border-slate-600' : 'bg-white border-gray-200'}`}>
-                            <input type="file" accept="image/*" onChange={e => setTopUpProof(e.target.files[0])} className="w-full text-xs p-2 cursor-pointer" required />
+                            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setTopUpProof(e.target.files[0])} className="w-full text-xs p-2 cursor-pointer" required />
                         </div>
                     </div>
                     <button 

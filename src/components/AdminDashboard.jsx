@@ -1493,7 +1493,7 @@ const AdminDashboard = ({ onBack }) => {
             <div className="flex gap-3">
               <input 
                 type="file" 
-                accept="image/*" 
+                accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => { if(e.target.files[0]) { setLogoFile(e.target.files[0]); setLogoPreview(URL.createObjectURL(e.target.files[0])); } }} 
                 className={`block w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:cursor-pointer ${isDarkMode ? 'text-gray-300 file:bg-gray-700 file:text-sky-400 hover:file:bg-gray-600' : 'text-gray-500 file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100'}`} 
               />
@@ -1565,7 +1565,7 @@ const AdminDashboard = ({ onBack }) => {
                   <label className="cursor-pointer flex flex-col items-center hover:text-white transition-colors absolute z-10">
                     <Upload size={48} className="mb-2" />
                     <span className="font-bold">Klik untuk Upload Gambar Baru</span>
-                    <input type="file" accept="image/*" onChange={handleBannerFileChange} className="hidden" />
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleBannerFileChange} className="hidden" />
                   </label>
                 </div>
               )}
@@ -1753,7 +1753,7 @@ const AdminDashboard = ({ onBack }) => {
         <div className="space-y-2">
           <label className="text-sm font-bold text-gray-700">QRIS Pusat</label>
           <div className="border-2 border-dashed border-gray-300 rounded-xl p-4 flex flex-col items-center justify-center text-center hover:bg-gray-50 cursor-pointer relative h-48">
-            <input type="file" accept="image/*" onChange={(e) => {
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
               if(e.target.files[0]) {
                 setAdminQrisFile(e.target.files[0]);
                 setAdminQrisPreview(URL.createObjectURL(e.target.files[0]));
@@ -1990,7 +1990,7 @@ const AdminDashboard = ({ onBack }) => {
               <label className="block text-sm font-bold text-gray-700 mb-2">Upload Bukti Transfer Balik</label>
               <input 
                 type="file" 
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => setPayoutProofFile(e.target.files[0])}
                 className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100"
               />
@@ -2090,7 +2090,7 @@ const AdminDashboard = ({ onBack }) => {
               <label className="block text-sm font-bold text-gray-700 mb-2">Upload Bukti Transfer Bulk</label>
               <input 
                 type="file" 
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => setBulkProofFile(e.target.files[0])}
                 className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100"
               />

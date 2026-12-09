@@ -1,6 +1,33 @@
 import { auth } from '../config/firebase';
 
-export const uploadToCloudinary = async (file, folder, resourceType) => {
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+const optimizeImage = (file, onOptimizing) => new Promise((resolve, reject) => {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    reject(new Error('Pilih gambar JPG, JPEG, PNG, atau WebP.'));
+    return;
+  }
+  const image = new Image();
+  onOptimizing?.(true);
+  const objectUrl = URL.createObjectURL(file);
+  image.onload = () => {
+    URL.revokeObjectURL(objectUrl);
+    const scale = Math.min(1, 1200 / image.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) return reject(new Error('Gambar gagal dioptimasi.'));
+      onOptimizing?.(false);
+      resolve(new File([blob], `${file.name.replace(/\.[^.]+$/, '') || 'image'}.webp`, { type: 'image/webp' }));
+    }, 'image/webp', 0.8);
+  };
+  image.onerror = () => { URL.revokeObjectURL(objectUrl); onOptimizing?.(false); reject(new Error('File gambar tidak dapat dibuka.')); };
+  image.src = objectUrl;
+});
+
+export const uploadToCloudinary = async (file, folder, resourceType, options = {}) => {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Silakan login kembali sebelum mengunggah gambar.');
@@ -12,8 +39,9 @@ export const uploadToCloudinary = async (file, folder, resourceType) => {
   const token = await user.getIdToken();
 
   if (resolvedResourceType === 'image') {
+    const optimizedFile = await optimizeImage(file, options.onOptimizing);
     const formData = new FormData();
-    formData.append('file', file, file?.name || 'image');
+    formData.append('file', optimizedFile, optimizedFile.name);
     formData.append('folder', folder);
     const uploadResponse = await fetch('/api/image-upload', {
       method: 'POST',

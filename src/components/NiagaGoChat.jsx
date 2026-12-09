@@ -21,6 +21,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
   const [messageText, setMessageText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isOptimizingImage, setIsOptimizingImage] = useState(false);
   const [error, setError] = useState('');
   const messagesEndRef = useRef(null);
   const galleryInputRef = useRef(null);
@@ -178,7 +179,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
       const messageRef = push(ref(db, `${roomPath}/messages`));
 
       // All new chat images go through malware scanning and WebP conversion.
-      const uploadedUrl = await uploadToCloudinary(file, 'sobatniaga/reviews', 'image');
+      const uploadedUrl = await uploadToCloudinary(file, 'sobatniaga/reviews', 'image', { onOptimizing: setIsOptimizingImage });
 
       await set(messageRef, {
         senderId: currentUser.uid,
@@ -322,6 +323,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
         </div>
 
         {error && <p role="alert" className="px-4 py-2 text-xs text-red-500 bg-red-50 dark:bg-red-950/30">{error}</p>}
+        {isOptimizingImage && <p role="status" className="px-4 py-2 text-xs text-sky-600">Mengoptimasi gambar…</p>}
         {roomCanSend && canSend ? (
           <form onSubmit={handleSendText} className={`p-3 border-t flex items-center gap-2 ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-200'}`}>
             <input ref={galleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleUploadImage} className="hidden" />
