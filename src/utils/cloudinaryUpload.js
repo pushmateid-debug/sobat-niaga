@@ -16,11 +16,18 @@ const optimizeImage = (file, onOptimizing) => new Promise((resolve, reject) => {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      if (!blob) return reject(new Error('Gambar gagal dioptimasi.'));
+    const context = canvas.getContext('2d');
+    if (!context) {
       onOptimizing?.(false);
-      resolve(new File([blob], `${file.name.replace(/\.[^.]+$/, '') || 'image'}.webp`, { type: 'image/webp' }));
+      reject(new Error('Browser tidak dapat mengoptimasi gambar ini.'));
+      return;
+    }
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      onOptimizing?.(false);
+      if (!blob) return reject(new Error('Gambar gagal dioptimasi.'));
+      const sourceName = typeof file.name === 'string' ? file.name : 'image';
+      resolve(new File([blob], `${sourceName.replace(/\.[^.]+$/, '') || 'image'}.webp`, { type: 'image/webp' }));
     }, 'image/webp', 0.8);
   };
   image.onerror = () => { URL.revokeObjectURL(objectUrl); onOptimizing?.(false); reject(new Error('File gambar tidak dapat dibuka.')); };

@@ -1654,11 +1654,6 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       });
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      Swal.fire('Ukuran Terlalu Besar', 'Ukuran gambar maksimal 10 MB.', 'warning');
-      return;
-    }
-
     const url = URL.createObjectURL(file);
     setCropper(null);
     setEditingImage({ 
@@ -1668,16 +1663,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         previewUrl: url 
     });
 
-    // Auto-detect Aspect Ratio
-    if (key.includes('logo') || key.includes('icon') || key.includes('favicon')) {
-        setAspectRatio(1);
-    } else if (key.includes('slider')) {
-        setAspectRatio(21 / 9);
-    } else if (key.includes('banner')) {
-        setAspectRatio(16 / 9);
-    } else {
-        setAspectRatio(NaN); // Free
-    }
+    // Keep source proportions by default; cropping stays optional.
+    setAspectRatio(NaN);
   };
 
   const closeImageEditor = () => {
@@ -1780,7 +1767,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     
     try {
       Swal.fire({
-        title: 'Mengupload...',
+        title: 'Mengoptimasi & mengupload...',
         didOpen: () => Swal.showLoading()
       });
 
@@ -1845,13 +1832,12 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     const allowedTypes = isVideo
       ? ['video/mp4', 'video/webm']
       : ['image/jpeg', 'image/png', 'image/webp'];
-    const maxSize = isVideo ? 50 * 1024 * 1024 : 5 * 1024 * 1024;
     if (!allowedTypes.includes(file.type)) {
       Swal.fire('Format tidak didukung', 'Gunakan foto JPG, JPEG, PNG, WebP atau video MP4, WebM.', 'warning');
       return;
     }
-    if (file.size > maxSize) {
-      Swal.fire('Ukuran file terlalu besar', `Ukuran maksimal ${isVideo ? 'video 50 MB' : 'foto 5 MB'}.`, 'warning');
+    if (isVideo && file.size > 50 * 1024 * 1024) {
+      Swal.fire('Ukuran file terlalu besar', 'Ukuran maksimal video 50 MB.', 'warning');
       return;
     }
 
@@ -2431,7 +2417,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                           </button>
                         )}
                         <p className="max-w-md text-xs leading-5 text-gray-500">
-                          Foto JPG, PNG, WebP maksimal 5 MB. Video MP4 atau WebM maksimal 50 MB. Video diputar otomatis tanpa suara dan berulang di halaman login.
+                          Foto JPG, JPEG, PNG atau WebP akan dikompres otomatis saat upload. Video MP4 atau WebM maksimal 50 MB. Video diputar otomatis tanpa suara dan berulang di halaman login.
                         </p>
                       </div>
                     </div>
@@ -2483,7 +2469,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                       </button>
                     )}
                     <p className="max-w-md text-xs leading-5 text-gray-500">
-                      Foto JPG, PNG, WebP maksimal 5 MB. Video MP4 atau WebM maksimal 50 MB. Background ini tampil di seluruh halaman di belakang kartu login.
+                      Foto JPG, JPEG, PNG atau WebP akan dikompres otomatis saat upload. Video MP4 atau WebM maksimal 50 MB. Background ini tampil di seluruh halaman di belakang kartu login.
                     </p>
                   </div>
                 </div>
