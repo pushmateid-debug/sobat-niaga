@@ -1285,7 +1285,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // Helper: Upload ke Cloudinary (Optimasi Upload Gambar)
   const uploadToCloudinary = async (file, folder = 'sobatniaga/drivers') => {
     const secureUrl = await uploadCloudinaryFile(file, folder);
-    return secureUrl.replace('/upload/', '/upload/q_auto,f_auto/');
+    return secureUrl;
   };
 
   // Helper: Reverse Geocoding (Koordinat -> Alamat)

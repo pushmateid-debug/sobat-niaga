@@ -63,7 +63,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
   const uploadToCloudinary = async (file) => {
     const type = file.type.startsWith('video/') ? 'video' : 'image';
     const secureUrl = await uploadCloudinaryFile(file, 'sobatniaga/reviews', type);
-    return secureUrl.replace('/upload/', '/upload/q_auto,f_auto/');
+    return secureUrl;
   };
 
   const handleCopyResi = (resi) => {

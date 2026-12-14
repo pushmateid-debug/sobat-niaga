@@ -80,7 +80,8 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
 
     // Optimization: Auto-crop (Face detection) & Auto-quality
     // Inject parameter transformasi ke URL
-    return secureUrl.replace('/upload/', '/upload/c_fill,g_face,w_500,h_500,q_auto,f_auto/');
+    // Simpan URL persis dari server (tanpa transformasi g_face yang bisa ditolak Cloudinary).
+    return secureUrl;
   };
 
   const handleSave = async (e) => {
@@ -111,7 +112,10 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
         }
       }
 
-      let newPhotoURL = user.photoURL;
+      // Paksa selalu string URL murni (bukan objek {url} dari data lama).
+      let newPhotoURL = (user.photoURL && typeof user.photoURL === 'object'
+        ? user.photoURL.url || ''
+        : user.photoURL) || '';
 
       // 1. Upload Foto ke Cloudinary (jika ada perubahan)
       if (imageFile) {

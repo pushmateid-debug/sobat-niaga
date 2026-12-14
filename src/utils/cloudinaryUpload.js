@@ -2,6 +2,23 @@ import { auth } from '../config/firebase';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
+const assertHttpsUrlString = (value) => {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error('Server upload mengembalikan URL yang tidak valid.');
+  }
+  const url = value.trim();
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('Server upload mengembalikan URL yang tidak valid.');
+  }
+  if (parsed.protocol !== 'https:' || !parsed.hostname) {
+    throw new Error('Server upload mengembalikan URL yang tidak valid.');
+  }
+  return url;
+};
+
 const optimizeImage = (file, onOptimizing) => new Promise((resolve, reject) => {
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
     reject(new Error('Pilih gambar JPG, JPEG, PNG, atau WebP.'));
@@ -62,7 +79,10 @@ export const uploadToCloudinary = async (file, folder, resourceType, options = {
     if (!uploadData.secure_url || uploadData.format !== 'webp') {
       throw new Error('Server tidak mengembalikan gambar WebP yang valid.');
     }
-    return uploadData.secure_url;
+    // Kembalikan string URL HTTPS penuh persis dari server — bukan objek,
+    // bukan path relatif. URL inilah yang disimpan ke database dan dibaca
+    // apa adanya oleh <img> di Admin/Home/Login/avatar.
+    return assertHttpsUrlString(uploadData.secure_url);
   }
 
   const signatureResponse = await fetch('/api/cloudinary-signature', {
@@ -99,5 +119,5 @@ export const uploadToCloudinary = async (file, folder, resourceType, options = {
     throw new Error('Cloudinary tidak mengembalikan URL gambar.');
   }
 
-  return uploadData.secure_url;
+  return assertHttpsUrlString(uploadData.secure_url);
 };

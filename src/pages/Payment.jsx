@@ -173,7 +173,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
   const uploadToCloudinary = async (file) => {
     const secureUrl = await uploadCloudinaryFile(file, 'sobatniaga/payments');
     // Auto-Compress: Quality Auto & Format Auto
-    return secureUrl.replace('/upload/', '/upload/q_auto,f_auto/');
+    return secureUrl;
   };
 
   const handleConfirmPayment = async () => {

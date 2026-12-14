@@ -453,8 +453,8 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     const type = file.type.startsWith('video/') ? 'video' : 'image';
     const uploadedUrl = await uploadCloudinaryFile(file, 'sobatniaga/products', type);
     
-    // Auto-Compress: Quality Auto & Format Auto
-    const videoUrl = uploadedUrl.replace('/upload/', '/upload/q_auto,f_auto/');
+    // Simpan URL persis seperti dikembalikan server.
+    const videoUrl = uploadedUrl;
     let thumbnailUrl = null;
     if (type === 'video') {
       // Generate thumbnail URL dari Cloudinary (ambil frame pertama sebagai JPG)

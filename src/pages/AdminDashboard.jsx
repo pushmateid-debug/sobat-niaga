@@ -1957,7 +1957,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     const secureUrl = await uploadCloudinaryFile(file, 'sobatniaga/admin');
 
     // Optimasi: Gunakan auto-quality dan auto-format agar file enteng
-    return secureUrl.replace('/upload/', '/upload/q_auto,f_auto/');
+    // Simpan URL persis seperti dikembalikan server (tanpa sisipan transformasi manual).
+    return secureUrl;
   };
 
   // Fungsi Upload File

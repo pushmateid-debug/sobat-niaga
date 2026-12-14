@@ -223,7 +223,25 @@ module.exports = async (request, response) => {
       console.error('Cloudinary image upload failed:', uploaded.error?.message || cloudResponse.status);
       return response.status(502).json({ error: 'Gagal menyimpan gambar yang telah diproses.' });
     }
-    return response.status(200).json({ secure_url: uploaded.secure_url, format: 'webp' });
+    // Pastikan yang dikembalikan ke client adalah string URL HTTPS penuh
+    // (secure_url Cloudinary) yang langsung bisa dibuka <img> di browser —
+    // bukan objek, bukan undefined, bukan path lokal relatif.
+    const secureUrl = typeof uploaded.secure_url === 'string' ? uploaded.secure_url.trim() : '';
+    let parsedSecureUrl;
+    try {
+      parsedSecureUrl = new URL(secureUrl);
+    } catch {
+      parsedSecureUrl = null;
+    }
+    if (!parsedSecureUrl || parsedSecureUrl.protocol !== 'https:' || parsedSecureUrl.hostname !== 'res.cloudinary.com') {
+      console.error('Cloudinary returned an invalid secure_url:', uploaded.secure_url);
+      return response.status(502).json({ error: 'URL hasil upload dari server tidak valid.' });
+    }
+    if (uploaded.format && uploaded.format !== 'webp') {
+      console.error('Cloudinary returned unexpected format:', uploaded.format);
+      return response.status(502).json({ error: 'Format gambar hasil upload tidak sesuai.' });
+    }
+    return response.status(200).json({ secure_url: secureUrl, url: secureUrl, format: 'webp' });
   } catch (error) {
     if (!error.status) console.error('Image upload failed:', error);
     return response.status(error.status || 500).json({ error: error.status ? error.message : 'Gambar gagal diproses.' });
