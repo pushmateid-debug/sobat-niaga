@@ -513,11 +513,11 @@ const NiagaGoGoogleMap = ({
           map,
           center: centerLiteral,
           radius: circle.radius,
-          strokeColor: '#0ea5e9',
-          strokeOpacity: 0.7,
-          strokeWeight: 1.5,
-          fillColor: '#0ea5e9',
-          fillOpacity: 0.12
+          strokeColor: circle.strokeColor || '#0ea5e9',
+          strokeOpacity: circle.strokeOpacity ?? 0.7,
+          strokeWeight: circle.strokeWeight ?? 1.5,
+          fillColor: circle.fillColor || circle.strokeColor || '#0ea5e9',
+          fillOpacity: circle.fillOpacity ?? 0.12
         });
       }
     }
