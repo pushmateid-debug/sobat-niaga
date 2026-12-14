@@ -5,6 +5,9 @@ import 'leaflet/dist/leaflet.css';
 import { ref, onValue } from 'firebase/database';
 import { db as realDb } from '../config/firebase';
 import { User, Phone, Clock, Loader2 } from 'lucide-react';
+import NiagaGoGoogleMap from './NiagaGoGoogleMap';
+import { MapModeToggle } from './NiagaGoMapControls';
+import { MAP_PROVIDERS, getSavedMapProvider, saveMapProvider } from '../utils/googleMaps';
 
 // Komponen Internal untuk Marker yang Bergerak Halus (Interpolasi)
 const MovingMarker = ({ position, iconUrl }) => {
@@ -79,10 +82,16 @@ const MapAutoPan = ({ center }) => {
 const NiagaGoMap = ({ driverId, vehicleType = 'motor' }) => {
   const [driverData, setDriverData] = useState(null);
   const [location, setLocation] = useState(null);
+  const [mapProvider, setMapProvider] = useState(() => getSavedMapProvider());
   
   const iconUrl = vehicleType === 'mobil' 
     ? 'https://cdn-icons-png.flaticon.com/512/1048/1048314.png' 
     : 'https://cdn-icons-png.flaticon.com/512/1986/1986937.png';
+
+  const handleChangeMapProvider = (nextProvider) => {
+    setMapProvider(nextProvider);
+    saveMapProvider(nextProvider);
+  };
 
   useEffect(() => {
     if (!driverId) return;
@@ -115,17 +124,38 @@ const NiagaGoMap = ({ driverId, vehicleType = 'motor' }) => {
       `}</style>
 
       {location ? (
-        <MapContainer center={location} zoom={18} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false}>
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-          <MovingMarker position={location} iconUrl={iconUrl} />
-          <MapAutoPan center={location} />
-        </MapContainer>
+        mapProvider === MAP_PROVIDERS.GOOGLE ? (
+          <NiagaGoGoogleMap
+            center={{ lat: location[0], lng: location[1] }}
+            zoom={18}
+            autoPanCenter={{ lat: location[0], lng: location[1] }}
+            markers={[
+              {
+                position: { lat: location[0], lng: location[1] },
+                type: vehicleType === 'mobil' ? 'mobil' : 'motor',
+                iconUrl,
+                popup: driverData?.name || 'Driver NiagaGo'
+              }
+            ]}
+            onError={() => handleChangeMapProvider(MAP_PROVIDERS.OSM)}
+          />
+        ) : (
+          <MapContainer center={location} zoom={18} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false}>
+            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <MovingMarker position={location} iconUrl={iconUrl} />
+            <MapAutoPan center={location} />
+          </MapContainer>
+        )
       ) : (
         <div className="flex flex-col items-center justify-center h-full text-white gap-4 bg-slate-900">
           <Loader2 className="animate-spin text-sky-500" size={48} />
           <p className="text-xs font-black tracking-[0.2em] uppercase opacity-40">Connecting to Driver GPS...</p>
         </div>
       )}
+
+      <div className="absolute top-6 right-6 z-[1000]">
+        <MapModeToggle mapProvider={mapProvider} onChangeProvider={handleChangeMapProvider} />
+      </div>
 
       {/* UI OVERLAY: INFORMASI DRIVER (GLASSMORPHISM) */}
       <div className="absolute bottom-10 left-6 right-6 z-[1000] flex items-center gap-5 bg-white/10 dark:bg-slate-900/40 backdrop-blur-3xl p-6 rounded-[2.5rem] border border-white/20 shadow-[0_30px_60px_rgba(0,0,0,0.5)] animate-in slide-in-from-bottom-12 duration-1000">

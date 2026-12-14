@@ -12,8 +12,12 @@ import { ref, onValue, update, get, push, runTransaction, query as realQuery, or
 import { collection, addDoc, query, where, onSnapshot, updateDoc, getDoc, getDocs, writeBatch, doc, orderBy, serverTimestamp, arrayUnion, runTransaction as runFirestoreTransaction } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import NiagaGoChat from '../components/NiagaGoChat';
+import NiagaGoGoogleMap from '../components/NiagaGoGoogleMap';
+import { MapModeToggle, SmartMapSearchBar, SmartOrderLocationInput } from '../components/NiagaGoMapControls';
 import { getNiagaGoFare, getOsrmRoute } from '../utils/niagaGoPricing';
 import { formatRupiah } from '../utils/formatIdNumber';
+import { MAP_PROVIDERS, calculateDistanceMeters, getSavedMapProvider, saveMapProvider } from '../utils/googleMaps';
+import { getNearbyRecommendations, reverseGeocodeArea } from '../utils/smartLocationSearch';
 // import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline, Circle, Tooltip } from 'react-leaflet';
@@ -183,8 +187,10 @@ const MapPickerCenter = ({ onChange }) => {
 };
 
 // Helper: Layer Control (Satellite/Street)
-const MapLayerControl = () => {
-  const [isSatellite, setIsSatellite] = useState(false);
+const MapLayerControl = ({ isSatellite: controlledSatellite, onToggleSatellite }) => {
+  const [internalSatellite, setInternalSatellite] = useState(false);
+  const isSatellite = typeof controlledSatellite === 'boolean' ? controlledSatellite : internalSatellite;
+  const handleToggle = onToggleSatellite || (() => setInternalSatellite((prev) => !prev));
 
   return (
     <>
@@ -196,7 +202,8 @@ const MapLayerControl = () => {
         }
       />
       <button 
-        onClick={() => setIsSatellite(!isSatellite)}
+        type="button"
+        onClick={handleToggle}
         className="absolute bottom-20 right-4 z-[1000] bg-white p-3 rounded-full shadow-lg text-gray-600 hover:text-sky-600 hover:bg-gray-50 transition-all border border-gray-100"
         title={isSatellite ? "Mode Jalan" : "Mode Satelit"}
       >
@@ -206,90 +213,32 @@ const MapLayerControl = () => {
   );
 };
 
-// Helper: Search Control (Custom Overlay)
-const MapSearchControl = () => {
+// Helper: Fly Leaflet map smoothly when a location is chosen from search/GPS
+const FlyToLocation = ({ target }) => {
   const map = useMap();
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-
-  // Debounce Search Effect (Autocomplete)
   useEffect(() => {
-    const delayDebounceFn = setTimeout(async () => {
-      if (query.trim().length >= 3) { // Minimal 3 karakter
-        setIsSearching(true);
-        try {
-          const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&countrycodes=id&addressdetails=1`);
-          if (!response.ok) throw new Error("Gagal mengambil data lokasi");
-          const data = await response.json();
-          setResults(data);
-        } catch (err) {
-          console.debug("Search Error:", err.message);
-        } finally {
-          setIsSearching(false);
-        }
-      } else {
-        setResults([]);
-      }
-    }, 800); // Delay 800ms biar gak spam API
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [query]);
-
-  const handleSelect = (lat, lon) => {
-    map.flyTo([lat, lon], 16);
-    setResults([]);
-    setQuery(''); 
-  };
-
-  return (
-    <div className="absolute top-4 left-4 right-4 z-[1000] flex flex-col gap-2">
-      <div className="relative shadow-lg rounded-xl bg-white">
-        <input 
-          type="text" 
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari lokasi (cth: Kampus, Stasiun)..." 
-          className="w-full py-2.5 pl-10 pr-10 rounded-xl border-none outline-none text-sm font-medium bg-transparent focus:bg-white transition-all text-gray-800 placeholder:text-gray-400"
-        />
-        <div className="absolute left-3 top-2.5 text-gray-400">
-            {isSearching ? <Loader2 size={18} className="animate-spin text-sky-500" /> : <LocateFixed size={18} />}
-        </div>
-        {query && (
-            <button type="button" onClick={() => {setQuery(''); setResults([]);}} className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600">
-                <X size={18} />
-            </button>
-        )}
-      </div>
-      
-      {results.length > 0 && (
-        <div className="bg-white rounded-xl shadow-lg overflow-hidden max-h-48 overflow-y-auto border border-gray-100 animate-in fade-in slide-in-from-top-2">
-          {results.map((res, idx) => (
-            <div 
-              key={idx} 
-              onClick={() => handleSelect(res.lat, res.lon)}
-              className="p-3 border-b last:border-0 hover:bg-gray-50 cursor-pointer text-xs text-gray-700 flex items-center gap-2"
-            >
-              <MapPin size={14} className="text-red-500 shrink-0" />
-              <span className="line-clamp-2">{res.display_name}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+    if (target && Number.isFinite(target.lat) && Number.isFinite(target.lng)) {
+      map.flyTo([target.lat, target.lng], target.zoom || 16);
+    }
+  }, [target, map]);
+  return null;
 };
 
 // Helper: My Location Button
-const MyLocationControl = () => {
+const MyLocationControl = ({ onLocateRequest }) => {
   const map = useMap();
   
   const handleLocate = () => {
+    if (onLocateRequest) {
+      onLocateRequest();
+      return;
+    }
     map.locate({setView: true, maxZoom: 16});
   };
 
   return (
     <button 
+      type="button"
       onClick={handleLocate}
       className="absolute bottom-6 right-4 z-[1000] bg-white p-3 rounded-full shadow-lg text-gray-600 hover:text-sky-600 hover:bg-gray-50 transition-all border border-gray-100"
       title="Lokasi Saya"
@@ -314,28 +263,27 @@ const AutoLocate = () => {
   return null;
 };
 
-// Helper: Nearby Drivers Layer (Live Standby Drivers)
-const NearbyDrivers = ({ driversLocations, center, filterType }) => {
-  if (!driversLocations || !center) return null;
+// Helper: Filter Active Standby/Busy Drivers
+const getActiveNearbyDrivers = (driversLocations, center, filterType) => {
+  if (!driversLocations || !center) return [];
 
-  const activeDrivers = Object.keys(driversLocations).map(key => ({
+  return Object.keys(driversLocations).map(key => ({
     id: key,
     ...driversLocations[key]
   })).filter(d => {
-      // 1. Cek Driver Aktif (Update < 15 menit lalu)
       const lastUpdate = d.updatedAt || 0;
       const isActive = (Date.now() - lastUpdate) < 15 * 60 * 1000; 
       if (!isActive) return false;
-
-      // Check valid coordinates
       if (!d.lat || !d.lng) return false;
-
-      // 3. Cek Tipe Kendaraan (Filter Penumpang)
       if (filterType && d.vehicleType !== filterType) return false;
-
-      // ATURAN JARAK DINONAKTIFKAN - Tampilkan semua driver tanpa batas jarak
       return true;
   });
+};
+
+// Helper: Nearby Drivers Layer (Live Standby Drivers)
+const NearbyDrivers = ({ driversLocations, center, filterType }) => {
+  const activeDrivers = getActiveNearbyDrivers(driversLocations, center, filterType);
+  if (activeDrivers.length === 0) return null;
 
   return (
     <>
@@ -356,11 +304,21 @@ const NearbyDrivers = ({ driversLocations, center, filterType }) => {
 };
 
 // --- KOMPONEN LIVE TRACKING MAP ---
-const TrackingMap = ({ driverId, pickupCoords, status, driversLocations, passengerVehicleType }) => {
+const TrackingMap = ({
+  driverId,
+  pickupCoords,
+  status,
+  driversLocations,
+  passengerVehicleType,
+  mapProvider = MAP_PROVIDERS.OSM,
+  onChangeMapProvider = null,
+  onGoogleMapError = null
+}) => {
   const [driverPos, setDriverPos] = useState(null);
   const [driverInfo, setDriverInfo] = useState(null);
   const [userPos, setUserPos] = useState(null);
   const [showNearby, setShowNearby] = useState(false);
+  const [isSatellite, setIsSatellite] = useState(false);
 
   useEffect(() => {
     // 1. Ambil Lokasi User (Sekali aja buat patokan)
@@ -368,7 +326,6 @@ const TrackingMap = ({ driverId, pickupCoords, status, driversLocations, passeng
       navigator.geolocation.getCurrentPosition(
         (pos) => setUserPos([pos.coords.latitude, pos.coords.longitude]),
         (err) => {
-            // Suppress common errors (1: Denied, 2: Unavailable, 3: Timeout)
             if (err.code !== 1 && err.code !== 2 && err.code !== 3) console.debug("Gagal ambil lokasi user:", err.message);
         },
         { enableHighAccuracy: false, timeout: 10000 }
@@ -376,6 +333,7 @@ const TrackingMap = ({ driverId, pickupCoords, status, driversLocations, passeng
     }
 
     // 2. Listen Lokasi Driver Realtime dari Firebase
+    if (!driverId) return undefined;
     const driverLocRef = ref(realDb, `drivers_locations/${driverId}`);
     const unsubscribe = onValue(driverLocRef, (snapshot) => {
       const data = snapshot.val();
@@ -391,45 +349,107 @@ const TrackingMap = ({ driverId, pickupCoords, status, driversLocations, passeng
   const center = driverPos || pickupCoords || userPos;
   if (!center) return <div className="p-4 text-center text-xs text-gray-500 bg-gray-100 rounded-lg animate-pulse">📡 Memuat Peta...</div>;
 
+  const anchorPoint = pickupCoords || userPos;
+  const shouldShowNearby = (status === 'pending' && anchorPoint) || showNearby;
+  const nearbyList = shouldShowNearby
+    ? getActiveNearbyDrivers(driversLocations, anchorPoint || center, passengerVehicleType)
+    : [];
+
+  const googleMarkers = [];
+  if (anchorPoint) {
+    googleMarkers.push({
+      position: anchorPoint,
+      popup: 'Titik Jemput'
+    });
+  }
+  if (status === 'pending' && anchorPoint) {
+    googleMarkers.push({
+      position: anchorPoint,
+      type: 'radar',
+      popup: 'Mencari Driver Sekitar'
+    });
+  }
+  if (driverPos) {
+    googleMarkers.push({
+      position: driverPos,
+      type: driverInfo?.vehicleType === 'mobil' ? 'mobil' : 'motor',
+      label: driverInfo?.name || 'Driver Anda',
+      popup: 'Driver NiagaGo'
+    });
+  }
+
   return (
     <div className="h-56 w-full rounded-xl overflow-hidden mt-3 border border-gray-200 shadow-inner relative z-0">
        <RadarStyle />
-       <MapContainer center={center} zoom={15} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false} dragging={true}>
-        <MapLayerControl />
-        
-        {/* Pickup Marker */}
-        {(pickupCoords || userPos) && <Marker position={pickupCoords || userPos}><Popup>Titik Jemput</Popup></Marker>}
+       {mapProvider === MAP_PROVIDERS.GOOGLE ? (
+        <NiagaGoGoogleMap
+          center={center}
+          zoom={15}
+          isSatellite={isSatellite}
+          autoPanCenter={driverPos || (status === 'pending' ? anchorPoint : null)}
+          markers={googleMarkers}
+          circle={status === 'pending' && anchorPoint ? { center: anchorPoint, radius: 2000 } : null}
+          nearbyDrivers={nearbyList}
+          scrollWheelZoom={false}
+          dragging={true}
+          onError={onGoogleMapError}
+        />
+       ) : (
+        <MapContainer center={center} zoom={15} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false} dragging={true}>
+          <MapLayerControl isSatellite={isSatellite} onToggleSatellite={() => setIsSatellite((prev) => !prev)} />
+          
+          {/* Pickup Marker */}
+          {anchorPoint && <Marker position={anchorPoint}><Popup>Titik Jemput</Popup></Marker>}
 
-        {/* Radar & Nearby Drivers for Pending Status */}
-        {((status === 'pending' && (pickupCoords || userPos)) || showNearby) && (
-            <>
-                {status === 'pending' && (
-                  <>
-                    <Marker position={pickupCoords || userPos} icon={radarIcon} />
-                    <Circle center={pickupCoords || userPos} radius={2000} pathOptions={{ color: '#0ea5e9', fillColor: '#0ea5e9', fillOpacity: 0.1, weight: 1 }} />
-                  </>
-                )}
-                <NearbyDrivers driversLocations={driversLocations} center={pickupCoords || userPos} filterType={passengerVehicleType} />
-            </>
-        )}
+          {/* Radar & Nearby Drivers for Pending Status */}
+          {shouldShowNearby && (
+              <>
+                  {status === 'pending' && (
+                    <>
+                      <Marker position={anchorPoint} icon={radarIcon} />
+                      <Circle center={anchorPoint} radius={2000} pathOptions={{ color: '#0ea5e9', fillColor: '#0ea5e9', fillOpacity: 0.1, weight: 1 }} />
+                    </>
+                  )}
+                  <NearbyDrivers driversLocations={driversLocations} center={anchorPoint || center} filterType={passengerVehicleType} />
+              </>
+          )}
 
-        {/* Assigned Driver */}
-        {driverPos && (
-          <Marker position={driverPos} icon={driverInfo?.vehicleType === 'mobil' ? carIcon : motorIcon}>
-             <Tooltip direction="top" offset={[0, -30]} opacity={1} permanent>
-                <span className="font-bold text-xs">{driverInfo?.name || 'Driver Anda'}</span>
-             </Tooltip>
-             <Popup>Driver NiagaGo</Popup>
-          </Marker>
-        )}
-        
-        <RecenterMap center={driverPos || (status === 'pending' ? (pickupCoords || userPos) : null)} />
-      </MapContainer>
+          {/* Assigned Driver */}
+          {driverPos && (
+            <Marker position={driverPos} icon={driverInfo?.vehicleType === 'mobil' ? carIcon : motorIcon}>
+               <Tooltip direction="top" offset={[0, -30]} opacity={1} permanent>
+                  <span className="font-bold text-xs">{driverInfo?.name || 'Driver Anda'}</span>
+               </Tooltip>
+               <Popup>Driver NiagaGo</Popup>
+            </Marker>
+          )}
+          
+          <RecenterMap center={driverPos || (status === 'pending' ? anchorPoint : null)} />
+        </MapContainer>
+       )}
+
+      {onChangeMapProvider && (
+        <div className="absolute top-3 left-3 z-[1000]">
+          <MapModeToggle mapProvider={mapProvider} onChangeProvider={onChangeMapProvider} />
+        </div>
+      )}
+
+      {mapProvider === MAP_PROVIDERS.GOOGLE && (
+        <button
+          type="button"
+          onClick={() => setIsSatellite((prev) => !prev)}
+          className="absolute bottom-4 right-4 z-[1000] bg-white p-2.5 rounded-full shadow-lg text-gray-600 hover:text-sky-600 hover:bg-gray-50 transition-all border border-gray-100"
+          title={isSatellite ? 'Mode Jalan' : 'Mode Satelit'}
+        >
+          {isSatellite ? <Layers size={20} /> : <Globe size={20} />}
+        </button>
+      )}
 
       {/* Tombol Lihat Driver Sekitar (Fitur Baru) */}
       <button 
+        type="button"
         onClick={() => setShowNearby(!showNearby)}
-        className="absolute top-4 right-4 z-[400] bg-white/90 backdrop-blur-sm p-2 rounded-lg shadow-md text-xs font-bold text-gray-700 flex items-center gap-1 hover:bg-white border border-gray-200"
+        className="absolute top-3 right-3 z-[1000] bg-white/90 backdrop-blur-sm p-2 rounded-lg shadow-md text-xs font-bold text-gray-700 flex items-center gap-1 hover:bg-white border border-gray-200"
       >
         <Eye size={14} className={showNearby ? "text-sky-500" : "text-gray-500"} />
         {showNearby ? 'Sembunyikan Driver' : 'Lihat Driver Sekitar'}
@@ -535,6 +555,14 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   const [destCoords, setDestCoords] = useState(null); // {lat, lng}
   const [mapPickerMode, setMapPickerMode] = useState(null); // 'pickup' | 'destination'
   const [tempPickerCenter, setTempPickerCenter] = useState(null); // Center sementara saat geser map
+  const [mapProvider, setMapProvider] = useState(() => getSavedMapProvider());
+  const [isSatelliteMap, setIsSatelliteMap] = useState(false);
+  const [pickerFlyTarget, setPickerFlyTarget] = useState(null);
+  const [areaContext, setAreaContext] = useState(null);
+  const [nearbyRecommendations, setNearbyRecommendations] = useState([]);
+  const [isRefreshingArea, setIsRefreshingArea] = useState(false);
+  const lastAreaPosRef = useRef(null);
+  const lastAreaRefreshAtRef = useRef(0);
 
   // State Data
   const [orders, setOrders] = useState([]);
@@ -786,15 +814,85 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     return () => unsubscribe();
   }, []);
 
-  // --- GET USER LOCATION (GPS) ---
-  useEffect(() => {
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        (err) => console.debug("GPS User Error:", err.message)
-      );
+  const handleChangeMapProvider = (nextProvider) => {
+    setMapProvider(nextProvider);
+    saveMapProvider(nextProvider);
+  };
+
+  const handleGoogleMapError = (errorMessage) => {
+    setMapProvider(MAP_PROVIDERS.OSM);
+    saveMapProvider(MAP_PROVIDERS.OSM);
+    Swal.fire({
+      toast: true,
+      position: 'top',
+      icon: 'warning',
+      title: errorMessage || 'Google Maps belum siap, beralih ke OpenStreetMap',
+      showConfirmButton: false,
+      timer: 3500
+    });
+  };
+
+  const mapProviderRef = useRef(mapProvider);
+  mapProviderRef.current = mapProvider;
+
+  const refreshAreaRecommendations = async (lat, lng, force = false) => {
+    const movedMeters = lastAreaPosRef.current
+      ? calculateDistanceMeters(lastAreaPosRef.current, { lat, lng })
+      : Infinity;
+    const elapsedMs = Date.now() - lastAreaRefreshAtRef.current;
+
+    if (!force && movedMeters < 150 && elapsedMs < 15000) return;
+
+    lastAreaPosRef.current = { lat, lng };
+    lastAreaRefreshAtRef.current = Date.now();
+    setIsRefreshingArea(true);
+    try {
+      const preferGoogle = mapProviderRef.current === MAP_PROVIDERS.GOOGLE;
+      const nextArea = await reverseGeocodeArea(lat, lng, preferGoogle);
+      setAreaContext(nextArea);
+      const recs = await getNearbyRecommendations(lat, lng, nextArea, preferGoogle);
+      setNearbyRecommendations(recs);
+    } catch (err) {
+      console.debug('Gagal memperbarui rekomendasi sekitar:', err?.message);
+    } finally {
+      setIsRefreshingArea(false);
     }
+  };
+
+  // --- GET & WATCH USER LOCATION (GPS) ---
+  useEffect(() => {
+    if (!('geolocation' in navigator)) return undefined;
+
+    const handlePosition = (pos) => {
+      const nextLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      setUserLocation(nextLoc);
+      refreshAreaRecommendations(nextLoc.lat, nextLoc.lng);
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      handlePosition,
+      (err) => console.debug('GPS User Error:', err.message),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+    );
+
+    const watchId = navigator.geolocation.watchPosition(
+      handlePosition,
+      (err) => {
+        if (err.code !== 1 && err.code !== 2 && err.code !== 3) {
+          console.debug('GPS Watch User Error:', err.message);
+        }
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }
+    );
+
+    return () => navigator.geolocation.clearWatch(watchId);
   }, []);
+
+  useEffect(() => {
+    if (userLocation?.lat != null && userLocation?.lng != null) {
+      refreshAreaRecommendations(userLocation.lat, userLocation.lng, true);
+    }
+  }, [mapProvider]);
 
   // --- 1. FETCH USER DATA (REALTIME DB) ---
   useEffect(() => {
@@ -1188,13 +1286,27 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // Helper: Reverse Geocoding (Koordinat -> Alamat)
   const fetchAddress = async (lat, lng) => {
     try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
-      const data = await response.json();
-      // Ambil nama jalan/tempat utama biar gak kepanjangan
-      return data.display_name ? data.display_name.split(',').slice(0, 3).join(',') : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      const area = await reverseGeocodeArea(lat, lng, mapProvider === MAP_PROVIDERS.GOOGLE);
+      return area?.shortAddress || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
     } catch (e) {
       return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
     }
+  };
+
+  // Helper: Center active map picker to user's live GPS coordinates
+  const handleCenterPickerToMyLocation = () => {
+    if (!('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const nextPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserLocation(nextPos);
+        setTempPickerCenter(nextPos);
+        setPickerFlyTarget({ ...nextPos, zoom: 16, ts: Date.now() });
+        refreshAreaRecommendations(nextPos.lat, nextPos.lng, true);
+      },
+      (err) => console.debug('GPS Center Error:', err.message),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+    );
   };
 
   // Route distance comes from OSRM; the public endpoint receives the selected coordinates.
@@ -3602,40 +3714,52 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
             <h2 className="font-bold text-lg mb-4 flex items-center gap-2"><Navigation size={20} className="text-sky-500"/> Mau kemana hari ini?</h2>
             <form onSubmit={handleCreateOrder} className="space-y-4">
-              <div className="relative">
-                <MapPin className="absolute left-3 top-3 text-gray-400" size={16} />
-                <input
-                  type="text"
-                  placeholder="Lokasi Jemput (cth: Gerbang Depan)"
-                  value={pickup}
-                  onChange={(e) => {
-                    setPickup(e.target.value);
-                    setPickupCoords(null);
-                    calculateEstimatedPrice(null, null);
-                  }}
-                  className={`w-full pl-9 pr-9 py-2 rounded-xl border text-sm outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`}
-                />
-                <button type="button" onClick={() => setMapPickerMode('pickup')} className="absolute right-2 top-1.5 p-1 bg-sky-100 text-sky-600 rounded-lg hover:bg-sky-200 transition-colors" title="Pilih di Peta">
-                  <LocateFixed size={16} />
-                </button>
-              </div>
-              <div className="relative">
-                <Navigation className="absolute left-3 top-3 text-gray-400" size={16} />
-                <input
-                  type="text"
-                  placeholder="Tujuan (cth: Kost Putri)"
-                  value={destination}
-                  onChange={(e) => {
-                    setDestination(e.target.value);
-                    setDestCoords(null);
-                    calculateEstimatedPrice(null, null);
-                  }}
-                  className={`w-full pl-9 pr-9 py-2 rounded-xl border text-sm outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`}
-                />
-                <button type="button" onClick={() => setMapPickerMode('destination')} className="absolute right-2 top-1.5 p-1 bg-sky-100 text-sky-600 rounded-lg hover:bg-sky-200 transition-colors" title="Pilih di Peta">
-                  <LocateFixed size={16} />
-                </button>
-              </div>
+              <SmartOrderLocationInput
+                icon={MapPin}
+                placeholder="Lokasi Jemput (cth: Gerbang Depan)"
+                value={pickup}
+                onChangeText={(text) => {
+                  setPickup(text);
+                  setPickupCoords(null);
+                  calculateEstimatedPrice(null, null);
+                }}
+                onSelectResolved={(resolved) => {
+                  const coords = { lat: resolved.lat, lng: resolved.lng };
+                  setPickup(resolved.label);
+                  setPickupCoords(coords);
+                  if (destCoords) calculateEstimatedPrice(coords, destCoords);
+                }}
+                onOpenMapPicker={() => setMapPickerMode('pickup')}
+                userLocation={userLocation}
+                areaContext={areaContext}
+                nearbyRecommendations={nearbyRecommendations}
+                isRefreshingArea={isRefreshingArea}
+                mapProvider={mapProvider}
+                isDarkMode={isDarkMode}
+              />
+              <SmartOrderLocationInput
+                icon={Navigation}
+                placeholder="Tujuan (cth: Kost Putri)"
+                value={destination}
+                onChangeText={(text) => {
+                  setDestination(text);
+                  setDestCoords(null);
+                  calculateEstimatedPrice(null, null);
+                }}
+                onSelectResolved={(resolved) => {
+                  const coords = { lat: resolved.lat, lng: resolved.lng };
+                  setDestination(resolved.label);
+                  setDestCoords(coords);
+                  if (pickupCoords) calculateEstimatedPrice(pickupCoords, coords);
+                }}
+                onOpenMapPicker={() => setMapPickerMode('destination')}
+                userLocation={userLocation}
+                areaContext={areaContext}
+                nearbyRecommendations={nearbyRecommendations}
+                isRefreshingArea={isRefreshingArea}
+                mapProvider={mapProvider}
+                isDarkMode={isDarkMode}
+              />
               
               {/* Vehicle Selector */}
               <div className="grid grid-cols-2 gap-3">
@@ -3933,7 +4057,16 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 {/* 0. STATUS PENDING: User Cari Driver */}
                 {!isDriverMode && ['pending', 'accepting'].includes(order.status) && order.type !== 'food' && (
                     <div className="flex flex-col gap-3 w-full mb-3">
-                        <TrackingMap driverId={null} pickupCoords={order.pickupCoords} status="pending" driversLocations={driversLocations} passengerVehicleType={order.vehicleType} />
+                        <TrackingMap
+                          driverId={null}
+                          pickupCoords={order.pickupCoords}
+                          status="pending"
+                          driversLocations={driversLocations}
+                          passengerVehicleType={order.vehicleType}
+                          mapProvider={mapProvider}
+                          onChangeMapProvider={handleChangeMapProvider}
+                          onGoogleMapError={handleGoogleMapError}
+                        />
                         {order.status === 'pending' ? (
                           <p className="text-xs text-center text-gray-500 animate-pulse">
                             {order.searchExpiresAt && order.searchExpiresAt <= searchClock
@@ -4043,7 +4176,14 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   {order.status === 'verified' && (
                     <div className="flex flex-col gap-3 w-full">
                       {/* Tampilkan Peta Live Tracking (User & Driver) */}
-                      <TrackingMap driverId={order.driverId} pickupCoords={order.pickupCoords} driversLocations={driversLocations} />
+                      <TrackingMap
+                        driverId={order.driverId}
+                        pickupCoords={order.pickupCoords}
+                        driversLocations={driversLocations}
+                        mapProvider={mapProvider}
+                        onChangeMapProvider={handleChangeMapProvider}
+                        onGoogleMapError={handleGoogleMapError}
+                      />
                       
                       <div className="flex flex-wrap gap-2 justify-end">
                       <button 
@@ -4095,7 +4235,14 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   {/* 5. STATUS ONGOING: Driver completes after reaching destination */}
                   {order.status === 'ongoing' && (
                     <div className="flex flex-col gap-3 w-full">
-                      <TrackingMap driverId={order.driverId} pickupCoords={order.pickupCoords} driversLocations={driversLocations} />
+                      <TrackingMap
+                        driverId={order.driverId}
+                        pickupCoords={order.pickupCoords}
+                        driversLocations={driversLocations}
+                        mapProvider={mapProvider}
+                        onChangeMapProvider={handleChangeMapProvider}
+                        onGoogleMapError={handleGoogleMapError}
+                      />
                       {isDriverMode ? (() => {
                         const location = driversLocations[userProfile?.uid];
                         const driverCoordinates = normalizeGpsCoordinates(location);
@@ -4176,23 +4323,89 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       </div>
 
       {/* --- MODAL MAP PICKER (PENUMPANG) --- */}
-      {mapPickerMode && (
+      {mapPickerMode && (() => {
+        const pickerInitialCenter =
+          (mapPickerMode === 'pickup' ? pickupCoords : destCoords) ||
+          userLocation ||
+          { lat: -8.172, lng: 113.700 };
+        const pickerNearby = getActiveNearbyDrivers(
+          driversLocations,
+          tempPickerCenter || pickerInitialCenter,
+          vehicleType
+        );
+
+        return (
         <div className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-lg h-[80vh] rounded-2xl overflow-hidden flex flex-col relative">
-            <MapContainer center={[-8.172, 113.700]} zoom={15} style={{ height: '100%', width: '100%' }}>
-              <MapLayerControl />
-              <MapPickerCenter onChange={setTempPickerCenter} />
-              <AutoLocate />
-              <MapSearchControl />
-              <MyLocationControl />
-              {/* Scan Driver di Lokasi Pilihan (Visual Feedback) */}
-              {tempPickerCenter && <NearbyDrivers driversLocations={driversLocations} center={tempPickerCenter} />}
-              {tempPickerCenter && <NearbyDrivers driversLocations={driversLocations} center={tempPickerCenter} filterType={vehicleType} />}
-            </MapContainer>
-            
-            {/* Center Pin Icon (Overlay) */}
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[900] pointer-events-none -mt-8">
-              <MapPin size={40} className="text-red-600 fill-current drop-shadow-xl" />
+            <div className="relative flex-1 min-h-0">
+              {mapProvider === MAP_PROVIDERS.GOOGLE ? (
+                <NiagaGoGoogleMap
+                  center={pickerInitialCenter}
+                  zoom={15}
+                  isSatellite={isSatelliteMap}
+                  onCenterChange={setTempPickerCenter}
+                  flyToTarget={pickerFlyTarget}
+                  nearbyDrivers={pickerNearby}
+                  onError={handleGoogleMapError}
+                />
+              ) : (
+                <MapContainer center={[pickerInitialCenter.lat, pickerInitialCenter.lng]} zoom={15} style={{ height: '100%', width: '100%' }}>
+                  <MapLayerControl isSatellite={isSatelliteMap} onToggleSatellite={() => setIsSatelliteMap((prev) => !prev)} />
+                  <MapPickerCenter onChange={setTempPickerCenter} />
+                  <AutoLocate />
+                  <FlyToLocation target={pickerFlyTarget} />
+                  <MyLocationControl onLocateRequest={handleCenterPickerToMyLocation} />
+                  {/* Scan Driver di Lokasi Pilihan (Visual Feedback) */}
+                  {tempPickerCenter && <NearbyDrivers driversLocations={driversLocations} center={tempPickerCenter} />}
+                  {tempPickerCenter && <NearbyDrivers driversLocations={driversLocations} center={tempPickerCenter} filterType={vehicleType} />}
+                </MapContainer>
+              )}
+
+              {/* Smart Search Overlay (Works in both OpenStreetMap & Google Maps) */}
+              <SmartMapSearchBar
+                userLocation={userLocation}
+                mapCenter={tempPickerCenter || pickerInitialCenter}
+                areaContext={areaContext}
+                nearbyRecommendations={nearbyRecommendations}
+                isRefreshingArea={isRefreshingArea}
+                mapProvider={mapProvider}
+                onSelectLocation={(resolved) => {
+                  const nextCenter = { lat: resolved.lat, lng: resolved.lng };
+                  setTempPickerCenter(nextCenter);
+                  setPickerFlyTarget({ ...nextCenter, zoom: 16, ts: Date.now() });
+                }}
+              />
+
+              {/* Mode Switcher (OpenStreetMap / Google Maps) */}
+              <div className="absolute bottom-4 left-4 z-[950]">
+                <MapModeToggle mapProvider={mapProvider} onChangeProvider={handleChangeMapProvider} />
+              </div>
+
+              {mapProvider === MAP_PROVIDERS.GOOGLE && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setIsSatelliteMap((prev) => !prev)}
+                    className="absolute bottom-20 right-4 z-[950] bg-white p-3 rounded-full shadow-lg text-gray-600 hover:text-sky-600 hover:bg-gray-50 transition-all border border-gray-100"
+                    title={isSatelliteMap ? 'Mode Jalan' : 'Mode Satelit'}
+                  >
+                    {isSatelliteMap ? <Layers size={24} /> : <Globe size={24} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCenterPickerToMyLocation}
+                    className="absolute bottom-6 right-4 z-[950] bg-white p-3 rounded-full shadow-lg text-gray-600 hover:text-sky-600 hover:bg-gray-50 transition-all border border-gray-100"
+                    title="Lokasi Saya"
+                  >
+                    <Navigation size={24} className="fill-sky-600 text-sky-600" />
+                  </button>
+                </>
+              )}
+
+              {/* Center Pin Icon (Overlay) */}
+              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[900] pointer-events-none -mt-5">
+                <MapPin size={40} className="text-red-600 fill-current drop-shadow-xl" />
+              </div>
             </div>
 
             <div className="p-3 border-t bg-white flex flex-col gap-2">
@@ -4211,33 +4424,60 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* --- MODAL LIHAT RUTE (DRIVER) --- */}
       {viewingRouteOrder && (
         <div className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-lg h-[60vh] rounded-2xl overflow-hidden flex flex-col relative">
+            <div className="absolute top-4 left-4 z-[1000]">
+              <MapModeToggle mapProvider={mapProvider} onChangeProvider={handleChangeMapProvider} />
+            </div>
             <button onClick={() => setViewingRouteOrder(null)} className="absolute top-4 right-4 z-[1000] bg-white text-gray-800 p-2 rounded-full shadow-lg hover:bg-gray-100"><X size={20}/></button>
             
-            <MapContainer 
-              bounds={L.latLngBounds([viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords])} 
-              style={{ height: '100%', width: '100%' }}
-            >
-              <MapLayerControl />
-              
-              {/* Marker Jemput */}
-              <Marker position={viewingRouteOrder.pickupCoords}>
-                <Popup>Titik Jemput: {viewingRouteOrder.pickup}</Popup>
-              </Marker>
-              
-              {/* Marker Tujuan */}
-              <Marker position={viewingRouteOrder.destCoords}>
-                <Popup>Tujuan: {viewingRouteOrder.destination}</Popup>
-              </Marker>
+            {mapProvider === MAP_PROVIDERS.GOOGLE ? (
+              <>
+                <NiagaGoGoogleMap
+                  bounds={[viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords]}
+                  isSatellite={isSatelliteMap}
+                  markers={[
+                    { position: viewingRouteOrder.pickupCoords, popup: `Titik Jemput: ${viewingRouteOrder.pickup}` },
+                    { position: viewingRouteOrder.destCoords, popup: `Tujuan: ${viewingRouteOrder.destination}` }
+                  ]}
+                  polyline={[viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords]}
+                  onError={handleGoogleMapError}
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsSatelliteMap((prev) => !prev)}
+                  className="absolute top-16 right-4 z-[1000] bg-white p-2.5 rounded-full shadow-lg text-gray-600 hover:text-sky-600 hover:bg-gray-50 transition-all border border-gray-100"
+                  title={isSatelliteMap ? 'Mode Jalan' : 'Mode Satelit'}
+                >
+                  {isSatelliteMap ? <Layers size={20} /> : <Globe size={20} />}
+                </button>
+              </>
+            ) : (
+              <MapContainer 
+                bounds={L.latLngBounds([viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords])} 
+                style={{ height: '100%', width: '100%' }}
+              >
+                <MapLayerControl isSatellite={isSatelliteMap} onToggleSatellite={() => setIsSatelliteMap((prev) => !prev)} />
+                
+                {/* Marker Jemput */}
+                <Marker position={viewingRouteOrder.pickupCoords}>
+                  <Popup>Titik Jemput: {viewingRouteOrder.pickup}</Popup>
+                </Marker>
+                
+                {/* Marker Tujuan */}
+                <Marker position={viewingRouteOrder.destCoords}>
+                  <Popup>Tujuan: {viewingRouteOrder.destination}</Popup>
+                </Marker>
 
-              {/* Garis Rute (Lurus) */}
-              <Polyline positions={[viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords]} color="blue" dashArray="10, 10" />
-            </MapContainer>
+                {/* Garis Rute (Lurus) */}
+                <Polyline positions={[viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords]} color="blue" dashArray="10, 10" />
+              </MapContainer>
+            )}
             
             {/* Route Summary Card (Floating Bottom) */}
             <div className="absolute bottom-6 left-4 right-4 z-[900] bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-gray-100 flex justify-between items-center">
