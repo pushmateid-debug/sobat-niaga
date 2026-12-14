@@ -630,6 +630,8 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   const passengerReviewRequestsRef = useRef(new Set());
   const passengerRatingPromptedRef = useRef(new Set());
   const passengerRatingPromptInFlightRef = useRef(false);
+  const driverRatingPromptedRef = useRef(new Set());
+  const driverRatingPromptInFlightRef = useRef(false);
   const [performaTab, setPerformaTab] = useState('hari'); // 'hari' | 'minggu' | 'bulan'
   const [showEarningsDetail, setShowEarningsDetail] = useState(false);
   const [showReviews, setShowReviews] = useState(false);
@@ -972,13 +974,16 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
   // --- FETCH ULASAN PENUMPANG UNTUK PERFORMA PRIBADI ---
   useEffect(() => {
-    if (!userProfile?.uid) {
+    const uid = userProfile?.uid || auth.currentUser?.uid;
+    if (!uid) {
       setPassengerReviews({});
-      return;
+      return undefined;
     }
-    const passengerReviewsRef = ref(realDb, `passenger_reviews/${userProfile.uid}`);
+    const passengerReviewsRef = ref(realDb, `passenger_reviews/${uid}`);
     return onValue(passengerReviewsRef, (snapshot) => {
       setPassengerReviews(snapshot.exists() ? snapshot.val() : {});
+    }, (error) => {
+      console.warn('Gagal memuat ulasan penumpang pribadi:', error);
     });
   }, [userProfile?.uid]);
 
@@ -1923,6 +1928,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 const response = await completeDelivery({ orderId });
                 const deliveryFee = Number(response.data?.deliveryFee || 0);
                 const notificationWarning = response.data?.notificationWarnings?.length > 0;
+                const completedFoodOrder = activeFoodOrders.find((item) => item.id === orderId);
                 await Swal.fire(
                     notificationWarning ? 'Pesanan Selesai' : 'Selesai!',
                     notificationWarning
@@ -1930,6 +1936,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                         : `Pesanan selesai. Ongkir Rp ${deliveryFee.toLocaleString('id-ID')} masuk ke saldo driver.`,
                     notificationWarning ? 'warning' : 'success'
                 );
+                if (completedFoodOrder) {
+                    await promptDriverToRatePassenger({ ...completedFoodOrder, type: 'food' });
+                }
             } catch (error) {
                 console.error("Error finishing order:", error);
                 Swal.fire('Gagal Menyelesaikan', error.message || 'Periksa koneksi dan izin Firebase, lalu coba lagi.', 'error');
@@ -2448,6 +2457,161 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     });
   }, [isDriverMode, orders, userProfile?.uid]);
 
+  const promptDriverToRatePassenger = async (order) => {
+    const currentDriverUid = userProfile?.uid || auth.currentUser?.uid;
+    const targetPassengerId = order?.userId || order?.buyerId;
+    if (!order?.id || !currentDriverUid || !targetPassengerId) return false;
+    if (order.driverId && order.driverId !== currentDriverUid) return false;
+
+    const isFoodOrder = order.type === 'food';
+    const pReviewRef = ref(realDb, `passenger_reviews/${targetPassengerId}/${order.id}`);
+    const existingReview = await get(pReviewRef).catch(() => null);
+    if (existingReview?.exists()) {
+      try {
+        if (isFoodOrder) {
+          await update(ref(realDb, `orders/${order.id}`), { driverRatingSubmitted: true });
+        } else {
+          await updateDoc(doc(dbFirestore, 'ojek_orders', order.id), { driverRatingSubmitted: true });
+        }
+      } catch {
+        // Non-blocking flag sync
+      }
+      return true;
+    }
+
+    const rawPassengerName = order.buyerName || order.userName || 'Penumpang';
+    const safePassengerName = String(rawPassengerName).replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+
+    const { value: passengerRating } = await Swal.fire({
+      title: '⭐ Beri Rating Penumpang',
+      html: `
+        <p class="text-sm text-gray-600 mb-4">Bagaimana sikap dan pengalaman dengan <b>${safePassengerName}</b>?</p>
+        <div id="passenger-star-rating" style="display:flex;justify-content:center;gap:12px;font-size:36px;cursor:pointer;color:#f59e0b;">
+          ${[1, 2, 3, 4, 5].map((s) => `<span data-val="${s}" style="opacity:0.3;transition:all 0.15s;">★</span>`).join('')}
+        </div>
+        <input id="passenger-rating-val" type="hidden" value="0"/>
+        <textarea id="passenger-rating-comment" placeholder="Tulis komentar untuk penumpang (opsional)..." style="margin-top:12px;width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:10px;font-size:13px;resize:none;" rows="3"></textarea>
+      `,
+      confirmButtonText: 'Kirim Rating ⭐',
+      showCancelButton: true,
+      cancelButtonText: 'Nanti saja',
+      allowOutsideClick: false,
+      buttonsStyling: false,
+      customClass: {
+        popup: 'rounded-2xl w-auto max-w-sm p-6 bg-white',
+        title: 'text-lg font-bold text-gray-800',
+        confirmButton: 'px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-yellow-500 hover:bg-yellow-600 transition-all !opacity-100',
+        cancelButton: 'px-6 py-2.5 rounded-xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-all mr-3 !opacity-100'
+      },
+      didOpen: () => {
+        const stars = document.querySelectorAll('#passenger-star-rating span');
+        const input = document.getElementById('passenger-rating-val');
+        stars.forEach((star) => {
+          star.addEventListener('click', () => {
+            const val = parseInt(star.dataset.val, 10);
+            input.value = val;
+            stars.forEach((s, i) => { s.style.opacity = i < val ? '1' : '0.3'; });
+          });
+        });
+      },
+      preConfirm: () => {
+        const val = parseInt(document.getElementById('passenger-rating-val').value, 10);
+        if (!val) { Swal.showValidationMessage('Pilih bintang dulu ya!'); return false; }
+        const comment = document.getElementById('passenger-rating-comment').value.trim();
+        return { rating: val, comment };
+      }
+    });
+
+    if (!passengerRating) return false;
+
+    const nowMs = Date.now();
+    try {
+      await update(pReviewRef, {
+        orderId: order.id,
+        orderType: isFoodOrder ? 'food' : 'ojek',
+        rating: Number(passengerRating.rating),
+        comment: passengerRating.comment || '',
+        driverName: userProfile?.displayName || 'Driver NiagaGo',
+        driverUid: currentDriverUid,
+        passengerUid: targetPassengerId,
+        passengerName: rawPassengerName,
+        createdAt: nowMs
+      });
+
+      if (isFoodOrder) {
+        await update(ref(realDb, `orders/${order.id}`), {
+          driverRatingSubmitted: true,
+          driverRatingSubmittedAt: nowMs
+        }).catch(() => {});
+      } else {
+        await updateDoc(doc(dbFirestore, 'ojek_orders', order.id), {
+          driverRatingSubmitted: true,
+          driverRatingSubmittedAt: nowMs
+        }).catch(() => {});
+      }
+
+      // Refresh summary cache for driver view
+      const updatedSnap = await get(ref(realDb, `passenger_reviews/${targetPassengerId}`)).catch(() => null);
+      if (updatedSnap) {
+        setPassengerReviewSummaries((current) => ({
+          ...current,
+          [targetPassengerId]: summarizeReviews(updatedSnap.exists() ? updatedSnap.val() : {})
+        }));
+      }
+
+      // Notify passenger that driver submitted a rating to their Performa
+      await update(ref(realDb, `notifications/niagago_passenger_rated_${order.id}`), {
+        recipientId: targetPassengerId,
+        userId: targetPassengerId,
+        title: 'Penilaian Baru dari Driver ⭐',
+        message: `${userProfile?.displayName || 'Driver NiagaGo'} memberi ${passengerRating.rating} bintang${passengerRating.comment ? `: "${passengerRating.comment}"` : ' untuk perjalananmu.'}`,
+        type: 'info',
+        targetView: 'niagago',
+        orderId: order.id,
+        createdAt: nowMs,
+        status: 'unread',
+        isRead: false
+      }).catch(() => {});
+
+      await Swal.fire({
+        toast: true,
+        position: 'top',
+        icon: 'success',
+        title: 'Rating & komentar masuk ke Performa Penumpang ⭐',
+        showConfirmButton: false,
+        timer: 2600
+      });
+      return true;
+    } catch (pReviewErr) {
+      console.error('Gagal menyimpan rating penumpang:', pReviewErr);
+      await Swal.fire('Rating Penumpang Gagal Terkirim', pReviewErr.message || 'Coba kirim ulang melalui tombol Beri Rating di riwayat pesanan.', 'error');
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    const uid = userProfile?.uid || auth.currentUser?.uid;
+    if (!isDriverMode || !uid || driverRatingPromptInFlightRef.current) return;
+    const completedOrder = orders
+      .filter((order) =>
+        order.status === 'completed' &&
+        order.driverId === uid &&
+        (order.userId || order.buyerId) &&
+        !order.driverRatingSubmitted &&
+        !driverRatingPromptedRef.current.has(order.id)
+      )
+      .sort((a, b) => getTimestampMillis(b.completedAt) - getTimestampMillis(a.completedAt))[0];
+    if (!completedOrder) return;
+
+    driverRatingPromptedRef.current.add(completedOrder.id);
+    driverRatingPromptInFlightRef.current = true;
+    promptDriverToRatePassenger(completedOrder).finally(() => {
+      driverRatingPromptInFlightRef.current = false;
+    });
+  }, [isDriverMode, orders, userProfile?.uid]);
+
   // 5. User Konfirmasi Selesai (Dana Cair ke Driver jika digital)
   const handleFinishTrip = async (order, { remoteTesting = false } = {}) => {
     const currentUid = userProfile?.uid || auth.currentUser?.uid;
@@ -2511,6 +2675,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       const netIncome = Math.max(0, order.price - appFee);
       const isDigital = order.paymentMethod === 'saldo';
       const nowMs = Date.now();
+      driverRatingPromptedRef.current.add(order.id);
 
       // 1. Update status order di Firestore (atomic)
       await runFirestoreTransaction(dbFirestore, async (transaction) => {
@@ -2639,64 +2804,18 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         }
       } else {
         // Driver menilai penumpang (Sistem Penilaian Dua Arah)
-        const targetPassengerId = order.userId;
-        if (targetPassengerId) {
-          const { value: passengerRating } = await Swal.fire({
-            title: '⭐ Beri Rating Penumpang',
-            html: `
-              <p class="text-sm text-gray-600 mb-4">Bagaimana sikap dan pengalaman dengan penumpang ini?</p>
-              <div id="passenger-star-rating" style="display:flex;justify-content:center;gap:12px;font-size:36px;cursor:pointer;">
-                ${[1,2,3,4,5].map(s => `<span data-val="${s}" style="opacity:0.3;transition:all 0.15s;">★</span>`).join('')}
-              </div>
-              <input id="passenger-rating-val" type="hidden" value="0"/>
-              <textarea id="passenger-rating-comment" placeholder="Tulis komentar untuk penumpang (opsional)..." style="margin-top:12px;width:100%;padding:8px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;resize:none;" rows="2"></textarea>
-            `,
-            confirmButtonText: 'Kirim Rating',
-            showCancelButton: true,
-            cancelButtonText: 'Lewati',
-            buttonsStyling: false,
-            customClass: {
-              popup: 'rounded-2xl w-auto max-w-sm p-6 bg-white',
-              title: 'text-lg font-bold text-gray-800',
-              confirmButton: 'px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-yellow-500 hover:bg-yellow-600 transition-all !opacity-100',
-              cancelButton: 'px-6 py-2.5 rounded-xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-all mr-3 !opacity-100'
-            },
-            didOpen: () => {
-              const stars = document.querySelectorAll('#passenger-star-rating span');
-              const input = document.getElementById('passenger-rating-val');
-              stars.forEach((star) => {
-                star.addEventListener('click', () => {
-                  const val = parseInt(star.dataset.val);
-                  input.value = val;
-                  stars.forEach((s, i) => { s.style.opacity = i < val ? '1' : '0.3'; });
-                });
-              });
-            },
-            preConfirm: () => {
-              const val = parseInt(document.getElementById('passenger-rating-val').value);
-              if (!val) { Swal.showValidationMessage('Pilih bintang dulu ya!'); return false; }
-              const comment = document.getElementById('passenger-rating-comment').value.trim();
-              return { rating: val, comment };
-            }
-          });
-
-          if (passengerRating) {
-            try {
-              const pReviewRef = ref(realDb, `passenger_reviews/${targetPassengerId}/${order.id}`);
-              await update(pReviewRef, {
-                orderId: order.id,
-                rating: passengerRating.rating,
-                comment: passengerRating.comment || '',
-                driverName: userProfile?.displayName || 'Driver NiagaGo',
-                driverUid: userProfile?.uid || '',
-                createdAt: nowMs
-              });
-
-            } catch (pReviewErr) {
-              console.warn('Passenger review save warning (non-blocking):', pReviewErr);
-            }
-          }
+        // Effect otomatis juga bisa membuka prompt yang sama saat status order
+        // berubah menjadi completed; jangan sampai dua modal rating bertumpuk
+        // atau modal rating tertimpa popup "Terima kasih" di bawah.
+        if (driverRatingPromptInFlightRef.current) return;
+        driverRatingPromptInFlightRef.current = true;
+        let rated = false;
+        try {
+          rated = await promptDriverToRatePassenger(order);
+        } finally {
+          driverRatingPromptInFlightRef.current = false;
         }
+        if (rated) return;
       }
 
       Swal.fire({
@@ -3169,8 +3288,8 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
               <div className={`p-8 text-center rounded-2xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'} text-gray-400`}>
                 <p className="text-xs">Belum ada rating atau komentar dari driver.</p>
               </div>
-            ) : passengerReviewsList.map((review) => (
-              <div key={review.orderId} className={`p-4 rounded-2xl border shadow-sm ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+            ) : passengerReviewsList.map((review, idx) => (
+              <div key={review.orderId || idx} className={`p-4 rounded-2xl border shadow-sm ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-bold text-sm">{review.driverName || 'Driver NiagaGo'}</span>
                   <span className="flex items-center gap-1 text-yellow-500 text-xs font-bold"><Star size={13} fill="currentColor" /> {Number(review.rating) || 0}/5</span>
@@ -4290,18 +4409,38 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   )}
                   {/* 6. STATUS COMPLETED */}
                   {['completed', 'cancelled', 'payment_rejected', 'expired'].includes(order.status) && (
-                    <div className="flex justify-between items-center w-full mt-2 pt-2 border-t border-dashed border-gray-200 dark:border-slate-700">
-                        <span className={`text-xs font-bold flex items-center gap-1 ${order.status === 'completed' ? 'text-green-600' : 'text-red-500'}`}>
-                          {order.status === 'completed' ? <Star size={12} fill="currentColor" /> : <X size={12} />} 
-                          {order.status === 'completed' ? 'Selesai' : (order.status === 'expired' ? 'Kedaluwarsa' : (order.status === 'payment_rejected' ? 'Ditolak' : 'Dibatalkan'))}
-                        </span>
-                        <button 
-                            onClick={() => handleDeleteSingleHistory(order)}
-                            className="p-1.5 text-gray-400 hover:text-red-500 transition-colors rounded-full hover:bg-red-50 dark:hover:bg-red-900/20"
-                            title="Hapus Riwayat Ini"
+                    <div className="flex flex-col gap-2 w-full mt-2 pt-2 border-t border-dashed border-gray-200 dark:border-slate-700">
+                      {order.status === 'completed' && isDriverMode && !order.driverRatingSubmitted && (order.userId || order.buyerId) && (
+                        <button
+                          type="button"
+                          onClick={() => promptDriverToRatePassenger(order)}
+                          className="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                         >
-                            <Trash2 size={14} />
+                          <Star size={13} className="text-amber-500" fill="currentColor" /> Beri Rating Penumpang
                         </button>
+                      )}
+                      {order.status === 'completed' && !isDriverMode && !order.passengerRatingSubmitted && order.driverId && (
+                        <button
+                          type="button"
+                          onClick={() => promptPassengerToRateDriver(order)}
+                          className="w-full py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <Star size={13} className="text-sky-500" fill="currentColor" /> Beri Rating Driver
+                        </button>
+                      )}
+                      <div className="flex justify-between items-center w-full">
+                          <span className={`text-xs font-bold flex items-center gap-1 ${order.status === 'completed' ? 'text-green-600' : 'text-red-500'}`}>
+                            {order.status === 'completed' ? <Star size={12} fill="currentColor" /> : <X size={12} />} 
+                            {order.status === 'completed' ? 'Selesai' : (order.status === 'expired' ? 'Kedaluwarsa' : (order.status === 'payment_rejected' ? 'Ditolak' : 'Dibatalkan'))}
+                          </span>
+                          <button 
+                              onClick={() => handleDeleteSingleHistory(order)}
+                              className="p-1.5 text-gray-400 hover:text-red-500 transition-colors rounded-full hover:bg-red-50 dark:hover:bg-red-900/20"
+                              title="Hapus Riwayat Ini"
+                          >
+                              <Trash2 size={14} />
+                          </button>
+                      </div>
                     </div>
                   )}
 
