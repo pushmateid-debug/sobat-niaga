@@ -9,7 +9,9 @@ import {
 import {
   buildAreaKeywordChips,
   buildTypingKeywordSuggestions,
+  formatPlaceLabel,
   getNearbyRecommendations,
+  resolveSearchSelection,
   reverseGeocodeArea,
   searchSmartLocations
 } from './smartLocationSearch';
@@ -118,6 +120,69 @@ describe('smartLocationSearch', () => {
     expect(results.length).toBe(2);
     expect(results[0].name).toBe('Kampus Dekat');
     expect(results[0].distanceMeters).toBeLessThan(results[1].distanceMeters);
+  });
+
+  test('combines place name and address into a landmark label', () => {
+    expect(formatPlaceLabel(
+      'Tahu Kocek Chubby',
+      'Tahu Kocek Chubby, Jl. Mastrip No. 73, Sumbersari, Jember, Jawa Timur'
+    )).toBe('Tahu Kocek Chubby — Jl. Mastrip No. 73, Sumbersari, Jember');
+
+    expect(formatPlaceLabel(
+      'Tahu Kocek Chubby',
+      'Jl. Mastrip No. 73, Sumbersari, Jember, Jawa Timur'
+    )).toBe('Tahu Kocek Chubby — Jl. Mastrip No. 73, Sumbersari, Jember');
+
+    expect(formatPlaceLabel('', 'Jalan Mastrip, Jember, Jawa Timur')).toBe('Jalan Mastrip, Jember, Jawa Timur');
+  });
+
+  test('keeps place name when resolving a search selection with coordinates', async () => {
+    const resolved = await resolveSearchSelection({
+      name: 'Tahu Kocek Chubby',
+      subtitle: 'Jl. Mastrip No. 73, Sumbersari, Jember',
+      lat: -8.168,
+      lng: 113.715
+    });
+    expect(resolved.label).toBe('Tahu Kocek Chubby — Jl. Mastrip No. 73, Sumbersari, Jember');
+  });
+
+  test('searches Photon with bias around the user as OSM fallback', async () => {
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('photon.komoot.io')) {
+        return {
+          ok: true,
+          json: async () => ({
+            features: [
+              {
+                geometry: { coordinates: [113.7155, -8.1675] },
+                properties: {
+                  name: 'Dkriuk Fried Chicken Mastrip',
+                  street: 'Jalan Mastrip',
+                  housenumber: '43',
+                  city: 'Jember',
+                  osm_type: 'N',
+                  osm_id: 123
+                }
+              }
+            ]
+          })
+        };
+      }
+      return { ok: true, json: async () => [] };
+    });
+
+    const results = await searchSmartLocations({
+      query: 'dkriuk mastrip',
+      userPos: { lat: -8.167, lng: 113.715 },
+      areaContext: null,
+      preferGooglePlaces: false
+    });
+
+    const photonResult = results.find((r) => r.source === 'photon');
+    expect(photonResult).toBeTruthy();
+    expect(photonResult.name).toBe('Dkriuk Fried Chicken Mastrip');
+    expect(photonResult.subtitle).toContain('Jalan Mastrip');
+    expect(photonResult.distanceMeters).toBeLessThan(500);
   });
 
   test('fetches nearby recommendations for current coordinates', async () => {

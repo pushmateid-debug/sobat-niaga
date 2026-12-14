@@ -206,11 +206,19 @@ const NiagaGoGoogleMap = ({
         idleListener = map.addListener('idle', emitCenter);
         zoomChangedListener = map.addListener('zoom_changed', emitZoom);
         // Klik eksplisit pada peta (bukan drag/pan) — dipakai map picker
-        // untuk memindahkan marker titik pilihan.
+        // untuk memindahkan marker titik pilihan. Klik pada ikon POI
+        // membawa placeId: info window bawaan Google dicegah (event.stop)
+        // dan placeId diteruskan ke pemanggil untuk diambil detailnya
+        // (nama tempat + alamat) via PlacesService.getDetails.
         mapClickListener = map.addListener('click', (event) => {
           const latLng = event?.latLng;
-          if (latLng && onMapClickRef.current) {
-            onMapClickRef.current({ lat: latLng.lat(), lng: latLng.lng() });
+          if (!latLng) return;
+          const placeId = event.placeId || null;
+          if (placeId && typeof event.stop === 'function') {
+            event.stop();
+          }
+          if (onMapClickRef.current) {
+            onMapClickRef.current({ lat: latLng.lat(), lng: latLng.lng(), placeId });
           }
         });
 

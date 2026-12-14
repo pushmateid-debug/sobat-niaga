@@ -209,7 +209,7 @@ const LocationSuggestionsDropdown = ({
                     {res.name}
                   </p>
                   {res.subtitle && (
-                    <p className="text-[11px] text-gray-400 line-clamp-1">{res.subtitle}</p>
+                    <p className="text-[11px] text-gray-400 line-clamp-2">{res.subtitle}</p>
                   )}
                 </div>
               </div>

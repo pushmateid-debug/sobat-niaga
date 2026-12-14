@@ -21,7 +21,7 @@ import { getNiagaGoFare, getOsrmRoute } from '../utils/niagaGoPricing';
 import { formatRupiah } from '../utils/formatIdNumber';
 import { MAP_PROVIDERS, calculateDistanceMeters, getSavedMapProvider, saveMapProvider } from '../utils/googleMaps';
 import { RED_PIN_ICON_URL, RED_PIN_WIDTH, RED_PIN_HEIGHT } from '../utils/mapPin';
-import { getNearbyRecommendations, reverseGeocodeArea } from '../utils/smartLocationSearch';
+import { getNearbyRecommendations, reverseGeocodeArea, resolveSpecificPlaceLabel, fetchGooglePlaceDetails } from '../utils/smartLocationSearch';
 // import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline, Circle, CircleMarker, Tooltip } from 'react-leaflet';
@@ -665,6 +665,12 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // atau isi awal dari GPS — TIDAK PERNAH dari pan/zoom kamera. Posisi GPS
   // user sendiri ditampilkan sebagai titik lingkaran biru kecil.
   const [pickerSelectedCoords, setPickerSelectedCoords] = useState(null); // {lat, lng}
+  // Label patokan titik terpilih ("Nama Tempat — Alamat"). Diisi dari
+  // detail POI/pencarian atau resolusi spesifik per koordinat, dan
+  // dipertahankan saat konfirmasi — tidak ditimpa reverse-geocode jalan
+  // umum. Dikosongkan setiap kali titik berubah ke koordinat baru.
+  const [pickerSelectedLabel, setPickerSelectedLabel] = useState(null);
+  const pickerLabelTokenRef = useRef(0);
   // Penanda pilihan eksplisit user (klik/drag pin/pencarian/tombol GPS).
   // Selama false, pin merah masih boleh mengikuti perbaikan fix GPS
   // (akurasi makin baik) — sesudah true, GPS tidak pernah menggeser pin.
@@ -960,17 +966,70 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     pickerPinExplicitRef.current = Boolean(savedCoords);
     pickerBestGpsAccuracyRef.current = Infinity;
     pickerGpsTokenRef.current += 1;
+    pickerLabelTokenRef.current += 1;
     setPickerSelectedCoords(savedCoords);
+    setPickerSelectedLabel(savedCoords ? ((mode === 'pickup' ? pickup : destination) || null) : null);
     setPickerCameraCenter(savedCoords || userLocation);
     setMapPickerMode(mode);
   };
 
   // Tandai titik sebagai pilihan eksplisit user: pin merah berhenti
   // mengikuti GPS dan penyempurnaan GPS yang sedang berjalan dibatalkan.
-  const markPickerPointExplicit = (coords) => {
+  // Label patokan ikut disetel (null bila belum diketahui untuk titik ini).
+  const markPickerPointExplicit = (coords, label = null) => {
     pickerPinExplicitRef.current = true;
     pickerGpsTokenRef.current += 1;
+    pickerLabelTokenRef.current += 1;
     setPickerSelectedCoords(coords);
+    setPickerSelectedLabel(label);
+  };
+
+  // Ambil label patokan paling spesifik untuk titik baru (POI terdekat
+  // ≤25 m / bangunan / nomor rumah + jalan + wilayah) tanpa memblokir UI.
+  const applyPickerLabelForCoords = (coords) => {
+    const token = pickerLabelTokenRef.current;
+    resolveSpecificPlaceLabel(coords.lat, coords.lng, {
+      preferGoogle: mapProvider === MAP_PROVIDERS.GOOGLE
+    })
+      .then((label) => {
+        if (label && pickerLabelTokenRef.current === token) {
+          setPickerSelectedLabel(label);
+        }
+      })
+      .catch(() => {});
+  };
+
+  // Klik peta (Google: payload bisa membawa placeId POI; Leaflet: polos).
+  // POI: ambil detail resmi Google (nama + alamat + geometri) dan pakai
+  // sebagai patokan. Titik sembarang: resolusi label spesifik per titik.
+  const handlePickerMapClick = (payload) => {
+    const coords = normalizeLatLng(payload);
+    if (!coords) return;
+    markPickerPointExplicit(coords);
+
+    if (payload?.placeId) {
+      const token = pickerLabelTokenRef.current;
+      fetchGooglePlaceDetails(payload.placeId)
+        .then((detail) => {
+          if (pickerLabelTokenRef.current !== token) return;
+          const placeCoords = { lat: detail.lat, lng: detail.lng };
+          setPickerSelectedCoords(placeCoords);
+          setPickerSelectedLabel(detail.label || null);
+          setPickerCameraCenter(placeCoords);
+        })
+        .catch(() => applyPickerLabelForCoords(coords));
+      return;
+    }
+    applyPickerLabelForCoords(coords);
+  };
+
+  // Pin selesai di-drag ke titik baru: titik itu pilihan eksplisit,
+  // labelnya dicari dari detail paling spesifik pada koordinat akhir.
+  const handlePickerPinDragged = (coords) => {
+    const normalized = normalizeLatLng(coords);
+    if (!normalized) return;
+    markPickerPointExplicit(normalized);
+    applyPickerLabelForCoords(normalized);
   };
 
   // Selama user belum memilih titik secara eksplisit, pin merah mengikuti
@@ -984,7 +1043,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     const accuracyValue = Number.isFinite(accuracy) ? accuracy : Infinity;
     if (accuracyValue <= pickerBestGpsAccuracyRef.current) {
       pickerBestGpsAccuracyRef.current = accuracyValue;
+      pickerLabelTokenRef.current += 1;
       setPickerSelectedCoords({ lat: userLocation.lat, lng: userLocation.lng });
+      setPickerSelectedLabel(null);
     }
   }, [mapPickerMode, userLocation]);
 
@@ -1492,7 +1553,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       if (Number.isFinite(accuracy) && accuracy >= bestAccuracy) return;
       bestAccuracy = Number.isFinite(accuracy) ? accuracy : bestAccuracy;
       pickerBestGpsAccuracyRef.current = bestAccuracy;
+      pickerLabelTokenRef.current += 1;
       setPickerSelectedCoords(nextPos);
+      setPickerSelectedLabel(null);
       setPickerCameraCenter(nextPos);
       setPickerZoom(16);
       setPickerFlyTarget({ ...nextPos, zoom: 16, ts: Date.now() });
@@ -1556,7 +1619,16 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     const confirmedCoords = normalizeLatLng(pickerSelectedCoords) || normalizeLatLng(userLocation);
     if (!confirmedCoords) return;
     const { lat, lng } = confirmedCoords;
-    const address = await fetchAddress(lat, lng);
+    // Pertahankan nama tempat/patokan yang sudah melekat pada titik ini
+    // (dari POI/pencarian/klik/drag). Hanya bila belum ada, ambil label
+    // paling spesifik untuk koordinatnya — jangan sampai tertimpa
+    // reverse-geocode jalan umum seperti "Jalan Mastrip, Jember".
+    const address =
+      pickerSelectedLabel ||
+      (await resolveSpecificPlaceLabel(lat, lng, {
+        preferGoogle: mapProvider === MAP_PROVIDERS.GOOGLE
+      }).catch(() => null)) ||
+      (await fetchAddress(lat, lng));
 
     if (mapPickerMode === 'pickup') {
       setPickup(address);
@@ -1619,7 +1691,12 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 setUserLocation({ lat: latitude, lng: longitude, accuracy: pos.coords.accuracy });
                 markPickerPointExplicit({ lat: latitude, lng: longitude });
                 setPickerCameraCenter({ lat: latitude, lng: longitude });
-                const address = await fetchAddress(latitude, longitude);
+                const address =
+                  (await resolveSpecificPlaceLabel(latitude, longitude, {
+                    preferGoogle: mapProvider === MAP_PROVIDERS.GOOGLE
+                  }).catch(() => null)) ||
+                  (await fetchAddress(latitude, longitude));
+                setPickerSelectedLabel(address);
                 
                 if (mapPickerMode === 'pickup') {
                     setPickup(address);
@@ -4697,7 +4774,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             position: selectedPointCoords,
             type: 'red-pin',
             draggable: true,
-            onDragEnd: (coords) => markPickerPointExplicit(coords),
+            onDragEnd: (coords) => handlePickerPinDragged(coords),
             popup: mapPickerMode === 'pickup' ? 'Titik Jemput' : 'Titik Tujuan'
           });
         }
@@ -4720,7 +4797,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   isSatellite={isSatelliteMap}
                   onCenterChange={setPickerCameraCenter}
                   onZoomChange={setPickerZoom}
-                  onMapClick={(coords) => markPickerPointExplicit(coords)}
+                  onMapClick={handlePickerMapClick}
                   flyToTarget={pickerFlyTarget}
                   markers={pickerGoogleMarkers}
                   circle={currentGpsCoords && Number.isFinite(Number(userLocation?.accuracy))
@@ -4740,7 +4817,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 <MapContainer center={[pickerViewCenter.lat, pickerViewCenter.lng]} zoom={pickerZoom} style={{ height: '100%', width: '100%' }}>
                   <MapLayerControl isSatellite={isSatelliteMap} onToggleSatellite={() => setIsSatelliteMap((prev) => !prev)} />
                   <MapPickerCenter onChange={setPickerCameraCenter} onZoomChange={setPickerZoom} />
-                  <MapClickSelector onSelect={markPickerPointExplicit} />
+                  <MapClickSelector onSelect={handlePickerMapClick} />
                   <AutoLocate />
                   <FlyToLocation target={pickerFlyTarget} />
                   <MyLocationControl onLocateRequest={handleCenterPickerToMyLocation} />
@@ -4780,7 +4857,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                       eventHandlers={{
                         dragend: (event) => {
                           const latLng = event.target.getLatLng();
-                          markPickerPointExplicit({ lat: latLng.lat, lng: latLng.lng });
+                          handlePickerPinDragged({ lat: latLng.lat, lng: latLng.lng });
                         }
                       }}
                     >
@@ -4803,8 +4880,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 mapProvider={mapProvider}
                 onSelectLocation={(resolved) => {
                   const nextPoint = { lat: resolved.lat, lng: resolved.lng };
-                  // Pilihan eksplisit dari pencarian: pin merah pindah ke sini.
-                  markPickerPointExplicit(nextPoint);
+                  // Pilihan eksplisit dari pencarian: pin merah pindah ke sini
+                  // dan label patokannya ("Nama Tempat — Alamat") dipertahankan.
+                  markPickerPointExplicit(nextPoint, resolved.label || null);
                   setPickerCameraCenter(nextPoint);
                   setPickerZoom(16);
                   setPickerFlyTarget({ ...nextPoint, zoom: 16, ts: Date.now() });
@@ -4844,9 +4922,6 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             </div>
 
             <div className="p-3 border-t bg-white flex flex-col gap-2">
-              <p className="text-[11px] text-gray-500 text-center">
-                Klik di titik mana pun pada peta (termasuk area bangunan/gang), seret pin <span className="font-bold text-red-600">merah</span>, atau cari alamat untuk menempatkan pin secara presisi. Menggeser/memperbesar peta tidak memindahkan pin; titik <span className="font-bold text-blue-600">biru kecil</span> adalah posisi GPS Anda — lingkaran di sekitarnya adalah radius ketidakpastian GPS (makin kecil makin akurat).
-              </p>
               <button
                 onClick={handleUseCurrentLocation}
                 disabled={isLocating}
