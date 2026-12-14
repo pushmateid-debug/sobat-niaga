@@ -20,13 +20,18 @@ import { MapModeToggle, SmartMapSearchBar, SmartOrderLocationInput } from '../co
 import { getNiagaGoFare, getOsrmRoute } from '../utils/niagaGoPricing';
 import { formatRupiah } from '../utils/formatIdNumber';
 import { MAP_PROVIDERS, calculateDistanceMeters, getSavedMapProvider, saveMapProvider } from '../utils/googleMaps';
-import { RED_PIN_ICON_URL, SELECTED_PIN_ICON_URL, RED_PIN_WIDTH, RED_PIN_HEIGHT } from '../utils/mapPin';
+import { RED_PIN_ICON_URL, RED_PIN_WIDTH, RED_PIN_HEIGHT } from '../utils/mapPin';
 import { getNearbyRecommendations, reverseGeocodeArea } from '../utils/smartLocationSearch';
 // import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useNavigate } from 'react-router-dom';
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline, Circle, Tooltip } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline, Circle, CircleMarker, Tooltip } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+
+// Opsi GPS akurat tinggi untuk semua pembacaan geolocation: tanpa cache
+// posisi lama (maximumAge 0) agar koordinat di perangkat mobile akurat
+// hingga ke dalam gang, bukan meleset ke jalan raya utama.
+const HIGH_ACCURACY_GPS_OPTIONS = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
 
 const OFFER_DURATION_MS = 60 * 1000;
 const INITIAL_SEARCH_DURATION_MS = 2 * 60 * 1000;
@@ -118,21 +123,14 @@ const carIcon = new L.Icon({
   popupAnchor: [0, -20]
 });
 
-// Pin merah "Lokasi Saat Ini": marker GEOGRAFIS pada koordinat GPS user.
-// iconAnchor bottom-center ([width/2, height]) sehingga ujung runcing bawah
-// pin tepat di koordinat (lat, lng) — pin diam di titik GPS itu saat peta
-// di-pan/di-zoom, tidak mengikuti pusat layar.
+// SATU pin merah utama penanda titik lokasi aktif/terpilih pada map picker.
+// Marker GEOGRAFIS dengan iconAnchor bottom-center ([width/2, height])
+// sehingga ujung runcing bawah pin tepat di koordinat (lat, lng) terpilih —
+// pin diam di situ saat peta di-pan/di-zoom, dan hanya berpindah dari klik
+// peta, drag pin, hasil pencarian, atau tombol lokasi. Posisi GPS user
+// ditampilkan terpisah sebagai titik lingkaran biru kecil (CircleMarker/gps-dot).
 const redPinIcon = new L.Icon({
   iconUrl: RED_PIN_ICON_URL,
-  iconSize: [RED_PIN_WIDTH, RED_PIN_HEIGHT],
-  iconAnchor: [RED_PIN_WIDTH / 2, RED_PIN_HEIGHT],
-  popupAnchor: [0, -RED_PIN_HEIGHT]
-});
-
-// Pin biru titik pilihan map picker: terpisah dari pin merah GPS, hanya
-// berubah dari klik peta / hasil pencarian / tombol lokasi, tidak dari pan.
-const selectedPinIcon = new L.Icon({
-  iconUrl: SELECTED_PIN_ICON_URL,
   iconSize: [RED_PIN_WIDTH, RED_PIN_HEIGHT],
   iconAnchor: [RED_PIN_WIDTH / 2, RED_PIN_HEIGHT],
   popupAnchor: [0, -RED_PIN_HEIGHT]
@@ -200,8 +198,9 @@ const RecenterMap = ({ center }) => {
   return null;
 };
 
-// Helper: Klik eksplisit pada peta Leaflet memindahkan TITIK PILIHAN picker.
-// Drag/pan tidak memicu klik ini, jadi pin merah GPS tidak pernah berubah
+// Helper: Klik eksplisit pada peta Leaflet memindahkan pin merah utama
+// (titik terpilih) ke titik yang diklik — termasuk area bangunan/gang.
+// Drag/pan tidak memicu klik ini, jadi pin tidak pernah berubah posisi
 // hanya karena peta digeser.
 const MapClickSelector = ({ onSelect }) => {
   useMapEvents({
@@ -299,7 +298,7 @@ const MyLocationControl = ({ onLocateRequest }) => {
       onLocateRequest();
       return;
     }
-    map.locate({setView: true, maxZoom: 16});
+    map.locate({ setView: true, maxZoom: 16, ...HIGH_ACCURACY_GPS_OPTIONS });
   };
 
   return (
@@ -321,7 +320,7 @@ const AutoLocate = () => {
     if ("geolocation" in navigator && "permissions" in navigator) {
         navigator.permissions.query({ name: 'geolocation' }).then((result) => {
             if (result.state === 'granted') {
-                map.locate({ setView: true, maxZoom: 16 });
+                map.locate({ setView: true, maxZoom: 16, ...HIGH_ACCURACY_GPS_OPTIONS });
             }
         });
     }
@@ -402,7 +401,7 @@ const TrackingMap = ({
         (err) => {
             if (err.code !== 1 && err.code !== 2 && err.code !== 3) console.debug("Gagal ambil lokasi user:", err.message);
         },
-        { enableHighAccuracy: false, timeout: 10000 }
+        HIGH_ACCURACY_GPS_OPTIONS
       );
     }
 
@@ -660,10 +659,11 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   const [pickupCoords, setPickupCoords] = useState(null); // {lat, lng}
   const [destCoords, setDestCoords] = useState(null); // {lat, lng}
   const [mapPickerMode, setMapPickerMode] = useState(null); // 'pickup' | 'destination'
-  // Titik pilihan picker (marker biru). Hanya berubah dari sumber eksplisit:
-  // klik peta, hasil pencarian, tombol "Lokasi Saya"/"Gunakan Lokasi Saat
-  // Ini", koordinat tersimpan saat modal dibuka, atau isi awal dari GPS —
-  // TIDAK PERNAH dari pan/drag/zoom kamera.
+  // Titik terpilih picker = posisi SATU pin merah utama. Hanya berubah dari
+  // sumber eksplisit: klik peta, drag pin, hasil pencarian, tombol "Lokasi
+  // Saya"/"Gunakan Lokasi Saat Ini", koordinat tersimpan saat modal dibuka,
+  // atau isi awal dari GPS — TIDAK PERNAH dari pan/zoom kamera. Posisi GPS
+  // user sendiri ditampilkan sebagai titik lingkaran biru kecil.
   const [pickerSelectedCoords, setPickerSelectedCoords] = useState(null); // {lat, lng}
   // Center KAMERA picker — hanya untuk menyelaraskan tampilan (view) saat
   // berpindah provider Google <-> OSM. Bukan koordinat pin.
@@ -1013,7 +1013,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     navigator.geolocation.getCurrentPosition(
       handlePosition,
       (err) => console.debug('GPS User Error:', err.message),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+      HIGH_ACCURACY_GPS_OPTIONS
     );
 
     const watchId = navigator.geolocation.watchPosition(
@@ -1023,7 +1023,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           console.debug('GPS Watch User Error:', err.message);
         }
       },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }
+      HIGH_ACCURACY_GPS_OPTIONS
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
@@ -1412,7 +1412,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           (err) => { 
             if (err.code !== 1 && err.code !== 2 && err.code !== 3) console.debug("GPS Error:", err.message); 
           }, 
-          { enableHighAccuracy: true, timeout: 30000, maximumAge: 5000 }
+          HIGH_ACCURACY_GPS_OPTIONS
         );
       }
     }
@@ -1453,7 +1453,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         refreshAreaRecommendations(nextPos.lat, nextPos.lng, true);
       },
       (err) => console.debug('GPS Center Error:', err.message),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+      HIGH_ACCURACY_GPS_OPTIONS
     );
   };
 
@@ -1495,7 +1495,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   };
 
   // Handle Konfirmasi Lokasi dari Map Picker. Yang dikonfirmasi adalah
-  // titik pilihan eksplisit (marker biru) — bukan center kamera. Fallback
+  // titik terpilih (pin merah utama) — bukan center kamera. Fallback
   // terakhir ke GPS user bila belum ada pilihan sama sekali.
   const handleConfirmLocation = async () => {
     const confirmedCoords = normalizeLatLng(pickerSelectedCoords) || normalizeLatLng(userLocation);
@@ -1617,7 +1617,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 }
             });
         },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 } // Timeout dinaikkan jadi 15s buat HP
+        HIGH_ACCURACY_GPS_OPTIONS
     );
   };
 
@@ -4624,8 +4624,11 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         // View kamera untuk init peta (sinkron antar-provider): center
         // terakhir yang dilihat user, bukan koordinat pin mana pun.
         const pickerViewCenter = pickerCameraCenter || pickerSelectedCoords || pickerInitialCenter;
-        // Pin merah "Lokasi Saat Ini": HANYA dari state GPS userLocation.
-        // Pan/drag/zoom kamera tidak pernah mengubah nilai ini.
+        // SATU pin merah utama = titik terpilih (pickerSelectedCoords).
+        // Posisi GPS user (userLocation) hanya titik lingkaran biru kecil.
+        // Keduanya marker geografis: pan/zoom kamera tidak mengubahnya;
+        // pin merah hanya berpindah dari klik peta, drag pin, pencarian,
+        // atau tombol lokasi.
         const currentGpsCoords = normalizeLatLng(userLocation);
         const selectedPointCoords = normalizeLatLng(pickerSelectedCoords);
         const pickerNearby = getActiveNearbyDrivers(
@@ -4634,18 +4637,20 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           vehicleType
         );
         const pickerGoogleMarkers = [];
-        if (currentGpsCoords) {
-          pickerGoogleMarkers.push({
-            position: currentGpsCoords,
-            type: 'red-pin',
-            popup: 'Lokasi Saat Ini'
-          });
-        }
         if (selectedPointCoords) {
           pickerGoogleMarkers.push({
             position: selectedPointCoords,
-            type: 'selected-pin',
-            popup: mapPickerMode === 'pickup' ? 'Titik Jemput Dipilih' : 'Titik Tujuan Dipilih'
+            type: 'red-pin',
+            draggable: true,
+            onDragEnd: (coords) => setPickerSelectedCoords(coords),
+            popup: mapPickerMode === 'pickup' ? 'Titik Jemput' : 'Titik Tujuan'
+          });
+        }
+        if (currentGpsCoords) {
+          pickerGoogleMarkers.push({
+            position: currentGpsCoords,
+            type: 'gps-dot',
+            popup: 'Lokasi Saat Ini'
           });
         }
 
@@ -4674,17 +4679,34 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   <AutoLocate />
                   <FlyToLocation target={pickerFlyTarget} />
                   <MyLocationControl onLocateRequest={handleCenterPickerToMyLocation} />
-                  {/* Pin MERAH = Lokasi GPS user (geografis, diam saat peta di-pan).
-                      Hanya berubah dari pembacaan GPS (watchPosition/tombol lokasi). */}
+                  {/* Titik biru kecil = posisi GPS user (geografis; hanya
+                      berubah dari pembacaan GPS, bukan ikon pin kedua). */}
                   {currentGpsCoords && (
-                    <Marker position={[currentGpsCoords.lat, currentGpsCoords.lng]} icon={redPinIcon}>
+                    <CircleMarker
+                      center={[currentGpsCoords.lat, currentGpsCoords.lng]}
+                      radius={7}
+                      pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }}
+                    >
                       <Popup>Lokasi Saat Ini</Popup>
-                    </Marker>
+                    </CircleMarker>
                   )}
-                  {/* Pin BIRU = titik pilihan eksplisit (klik peta/pencarian/GPS tombol). */}
+                  {/* SATU pin merah utama = titik terpilih. Diam saat peta
+                      di-pan/di-zoom; berpindah hanya dari klik peta, drag
+                      pin ini, hasil pencarian, atau tombol lokasi. */}
                   {selectedPointCoords && (
-                    <Marker position={[selectedPointCoords.lat, selectedPointCoords.lng]} icon={selectedPinIcon} zIndexOffset={1000}>
-                      <Popup>{mapPickerMode === 'pickup' ? 'Titik Jemput Dipilih' : 'Titik Tujuan Dipilih'}</Popup>
+                    <Marker
+                      position={[selectedPointCoords.lat, selectedPointCoords.lng]}
+                      icon={redPinIcon}
+                      draggable
+                      zIndexOffset={1000}
+                      eventHandlers={{
+                        dragend: (event) => {
+                          const latLng = event.target.getLatLng();
+                          setPickerSelectedCoords({ lat: latLng.lat, lng: latLng.lng });
+                        }
+                      }}
+                    >
+                      <Popup>{mapPickerMode === 'pickup' ? 'Titik Jemput' : 'Titik Tujuan'}</Popup>
                     </Marker>
                   )}
                   {/* Scan Driver di Lokasi Pilihan (Visual Feedback) */}
@@ -4703,7 +4725,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 mapProvider={mapProvider}
                 onSelectLocation={(resolved) => {
                   const nextPoint = { lat: resolved.lat, lng: resolved.lng };
-                  // Pilihan eksplisit dari pencarian: pin biru pindah ke sini.
+                  // Pilihan eksplisit dari pencarian: pin merah pindah ke sini.
                   setPickerSelectedCoords(nextPoint);
                   setPickerCameraCenter(nextPoint);
                   setPickerZoom(16);
@@ -4737,15 +4759,15 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 </>
               )}
 
-              {/* Tidak ada lagi pin overlay fixed-center: pin merah adalah
-                  marker geografis di koordinat GPS user dan pin biru adalah
-                  titik pilihan — keduanya diam menancap di koordinatnya
-                  saat peta di-pan/di-zoom ke area mana pun. */}
+              {/* Tidak ada pin overlay fixed-center dan tidak ada pin kedua:
+                  satu pin merah utama (titik terpilih, bisa di-drag) plus
+                  titik lingkaran biru kecil untuk GPS — keduanya marker
+                  geografis yang diam di koordinatnya saat peta di-pan. */}
             </div>
 
             <div className="p-3 border-t bg-white flex flex-col gap-2">
               <p className="text-[11px] text-gray-500 text-center">
-                Klik peta atau cari alamat untuk memilih titik. Pin <span className="font-bold text-red-600">merah</span> adalah lokasi GPS Anda saat ini dan tidak ikut berpindah saat peta digeser.
+                Klik di titik mana pun pada peta (termasuk area bangunan/gang), seret pin <span className="font-bold text-red-600">merah</span>, atau cari alamat untuk menempatkan pin. Menggeser/memperbesar peta tidak memindahkan pin; titik <span className="font-bold text-blue-600">biru kecil</span> adalah posisi GPS Anda.
               </p>
               <button
                 onClick={handleUseCurrentLocation}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { loadGoogleMapsApi, onGoogleMapsAuthFailure } from '../utils/googleMaps';
-import { getRedPinGoogleIcon, getSelectedPinGoogleIcon } from '../utils/mapPin';
+import { getRedPinGoogleIcon } from '../utils/mapPin';
 
 const MOTOR_ICON_URL = 'https://cdn-icons-png.flaticon.com/512/1986/1986937.png';
 const CAR_ICON_URL = 'https://cdn-icons-png.flaticon.com/512/1048/1048314.png';
@@ -355,10 +355,20 @@ const NiagaGoGoogleMap = ({
         };
       }
 
-      if (markerSpec.type === 'selected-pin') {
-        // Titik pilihan map picker: pin biru terpisah dari pin merah GPS,
-        // anchor tetap bottom-center pada koordinat marker geografisnya.
-        return { icon: getSelectedPinGoogleIcon(gMaps), iconKey: 'selected-pin' };
+      if (markerSpec.type === 'gps-dot') {
+        // Posisi GPS user: titik lingkaran biru kecil standar, BUKAN pin
+        // kedua — pin merah utama tetap satu-satunya ikon pin di peta.
+        return {
+          icon: {
+            path: gMaps.SymbolPath.CIRCLE,
+            scale: 7,
+            fillColor: '#2563eb',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2
+          },
+          iconKey: 'gps-dot'
+        };
       }
 
       // Pin merah (default & type 'red-pin'): ujung runcing bawah pin
@@ -382,6 +392,10 @@ const NiagaGoGoogleMap = ({
       if (existing && existing.__niagaKind === kindKey) {
         gMarker = existing;
         gMarker.setPosition(position);
+        if (gMarker.__niagaDraggable !== Boolean(markerSpec.draggable)) {
+          gMarker.setDraggable(Boolean(markerSpec.draggable));
+          gMarker.__niagaDraggable = Boolean(markerSpec.draggable);
+        }
         if (gMarker.__niagaIconKey !== iconKey) {
           gMarker.setIcon(icon);
           gMarker.__niagaIconKey = iconKey;
@@ -396,11 +410,22 @@ const NiagaGoGoogleMap = ({
           position,
           map,
           title: markerSpec.title || '',
-          icon
+          icon,
+          draggable: Boolean(markerSpec.draggable)
         });
         gMarker.__niagaKind = kindKey;
         gMarker.__niagaIconKey = iconKey;
         gMarker.__niagaTitle = markerSpec.title || '';
+        gMarker.__niagaDraggable = Boolean(markerSpec.draggable);
+        // Drag pin selesai: laporkan koordinat baru ke pemilik marker
+        // (spec dibaca dari ref terbaru, bukan closure lama).
+        gMarker.addListener('dragend', () => {
+          const currentSpec = markerSpecsRef.current[index];
+          const pos = gMarker.getPosition();
+          if (currentSpec?.onDragEnd && pos) {
+            currentSpec.onDragEnd({ lat: pos.lat(), lng: pos.lng() });
+          }
+        });
         gMarker.addListener('click', () => {
           const currentSpec = markerSpecsRef.current[index];
           if (!currentSpec?.popup) return;
