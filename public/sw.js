@@ -1,6 +1,6 @@
 // Service Worker untuk Sobat Niaga - Offline-First & Aggressive Caching (Spotify-style)
-const CACHE_NAME = 'sobatniaga-cache-v3';
-const IMAGE_CACHE_NAME = 'sobatniaga-images-v2';
+const CACHE_NAME = 'sobatniaga-cache-v4';
+const IMAGE_CACHE_NAME = 'sobatniaga-images-v3';
 
 // Aset statis inti yang dicache saat install
 const STATIC_ASSETS = [
@@ -44,6 +44,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // Jangan intercept request lintas domain (mis. gambar Cloudinary / avatar
+  // Google di lh3.googleusercontent.com). fetch() dari Service Worker tunduk
+  // pada directive CSP connect-src, bukan img-src — kalau dicegat di sini,
+  // request akan ditolak CSP dan gambar tampil broken. Biarkan browser
+  // memuat gambar eksternal langsung secara native lewat <img> (img-src).
+  if (url.origin !== self.location.origin) return;
 
   // Jangan intercept endpoint API serverless, Firebase RTDB/Firestore, atau alur Auth/OAuth
   if (
