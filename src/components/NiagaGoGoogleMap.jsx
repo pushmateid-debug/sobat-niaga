@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { loadGoogleMapsApi, onGoogleMapsAuthFailure } from '../utils/googleMaps';
-import { getRedPinGoogleIcon } from '../utils/mapPin';
+import { getRedPinGoogleIcon, getSelectedPinGoogleIcon } from '../utils/mapPin';
 
 const MOTOR_ICON_URL = 'https://cdn-icons-png.flaticon.com/512/1986/1986937.png';
 const CAR_ICON_URL = 'https://cdn-icons-png.flaticon.com/512/1048/1048314.png';
@@ -77,6 +77,7 @@ const NiagaGoGoogleMap = ({
   isSatellite = false,
   onCenterChange = null,
   onZoomChange = null,
+  onMapClick = null,
   flyToTarget = null,
   autoPanCenter = null,
   markers = [],
@@ -101,6 +102,7 @@ const NiagaGoGoogleMap = ({
   const infoWindowRef = useRef(null);
   const onCenterChangeRef = useRef(onCenterChange);
   const onZoomChangeRef = useRef(onZoomChange);
+  const onMapClickRef = useRef(onMapClick);
   const onErrorRef = useRef(onError);
   const onReadyRef = useRef(onReady);
   const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
@@ -128,6 +130,10 @@ const NiagaGoGoogleMap = ({
   }, [onZoomChange]);
 
   useEffect(() => {
+    onMapClickRef.current = onMapClick;
+  }, [onMapClick]);
+
+  useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
 
@@ -140,6 +146,7 @@ const NiagaGoGoogleMap = ({
     let centerChangedListener = null;
     let idleListener = null;
     let zoomChangedListener = null;
+    let mapClickListener = null;
 
     const unsubscribeAuth = onGoogleMapsAuthFailure(() => {
       if (!active) return;
@@ -198,6 +205,14 @@ const NiagaGoGoogleMap = ({
         centerChangedListener = map.addListener('center_changed', emitCenter);
         idleListener = map.addListener('idle', emitCenter);
         zoomChangedListener = map.addListener('zoom_changed', emitZoom);
+        // Klik eksplisit pada peta (bukan drag/pan) — dipakai map picker
+        // untuk memindahkan marker titik pilihan.
+        mapClickListener = map.addListener('click', (event) => {
+          const latLng = event?.latLng;
+          if (latLng && onMapClickRef.current) {
+            onMapClickRef.current({ lat: latLng.lat(), lng: latLng.lng() });
+          }
+        });
 
         setStatus('ready');
         if (onReadyRef.current) onReadyRef.current(map);
@@ -216,6 +231,7 @@ const NiagaGoGoogleMap = ({
       if (centerChangedListener) centerChangedListener.remove();
       if (idleListener) idleListener.remove();
       if (zoomChangedListener) zoomChangedListener.remove();
+      if (mapClickListener) mapClickListener.remove();
       markersRef.current.forEach((m) => m.setMap(null));
       markersRef.current = [];
       nearbyMarkersRef.current.forEach((m) => m.setMap(null));
@@ -337,6 +353,12 @@ const NiagaGoGoogleMap = ({
           },
           iconKey: `url|${markerSpec.iconUrl}`
         };
+      }
+
+      if (markerSpec.type === 'selected-pin') {
+        // Titik pilihan map picker: pin biru terpisah dari pin merah GPS,
+        // anchor tetap bottom-center pada koordinat marker geografisnya.
+        return { icon: getSelectedPinGoogleIcon(gMaps), iconKey: 'selected-pin' };
       }
 
       // Pin merah (default & type 'red-pin'): ujung runcing bawah pin
