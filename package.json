@@ -7,7 +7,7 @@
     "canvas-confetti": "^1.9.4",
     "chart.js": "^4.5.1",
     "cloudinary-react": "^1.8.1",
-    "cropperjs": "^2.1.0",
+    "cropperjs": "^1.7.0",
     "file-type": "^16.5.4",
     "firebase": "^10.8.0",
     "html-to-image": "^1.11.13",

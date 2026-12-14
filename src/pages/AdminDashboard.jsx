@@ -15,7 +15,7 @@ import { ref, update, onValue, push, serverTimestamp, get, query as realQuery, o
 import Swal from 'sweetalert2';
 import Cropper from 'react-cropper';
 import axios from 'axios'; // Import axios
-// import 'cropperjs/dist/cropper.css'; // Disable local import to fix build error
+import 'cropperjs/dist/cropper.css';
 import { Line } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -818,14 +818,9 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     }).sort((a, b) => new Date(b.lastDate) - new Date(a.lastDate));
   }, [financialRecords, sellers, drivers]);
 
-  // Inject Cropper CSS via CDN (Solusi Error Module Not Found)
-  useEffect(() => {
-    const link = document.createElement("link");
-    link.href = "https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css";
-    link.rel = "stylesheet";
-    document.head.appendChild(link);
-    return () => { if(document.head.contains(link)) document.head.removeChild(link); };
-  }, []);
+  // CSS CropperJS diimpor lokal dari paket cropperjs v1 (lihat import di atas),
+  // bukan via CDN — versi CDN yang tidak cocok dengan library membuat
+  // posisi canvas/kotak crop kacau (gambar melorot ke bawah).
 
   // Konfigurasi Data Grafik (Real-time dari Transactions)
   const chartData = useMemo(() => {
@@ -1978,6 +1973,20 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       // Ganti uploadBytes (Firebase) dengan Cloudinary biar lebih stabil
       const url = await uploadToCloudinary(file);
 
+      // Pastikan URL yang disimpan adalah HTTPS absolut yang permanen
+      // (Cloudinary), bukan path lokal — app di-deploy di Vercel.
+      // URL ini yang dibaca preview Admin maupun halaman publik (Home/Login)
+      // dari key yang sama di admin/banners.
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(url);
+      } catch {
+        throw new Error('Server upload mengembalikan URL yang tidak valid.');
+      }
+      if (parsedUrl.protocol !== 'https:' || !parsedUrl.hostname) {
+        throw new Error('Server upload mengembalikan URL yang tidak valid.');
+      }
+
       if (type === 'banners') {
         const currentData = banners[key];
         // Untuk branding (favicon/logo), paksa jadi object agar konsisten.
@@ -1990,7 +1999,9 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         const dbValue = isObject ? { ...(typeof currentData === 'object' && currentData !== null ? currentData : {}), url, ...(isLoginMedia ? { type: 'image' } : {}), updatedAt: serverTimestamp() } : url;
         await update(ref(realDb, 'admin/banners'), { [key]: dbValue });
 
-        // Note: setBanners akan otomatis diupdate oleh onValue listener
+        // Update preview slot secara langsung (listener onValue akan
+        // menyinkronkan ulang dari database sesaat kemudian).
+        setBanners((prev) => ({ ...prev, [key]: dbValue }));
       } else if (type === 'flashDeal') {
         await update(ref(realDb, 'admin/flashDeal'), { [key]: url });
         setFlashDeal(prev => ({ ...prev, [key]: url }));
@@ -4171,6 +4182,9 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                 {/* Cropper Area */}
                 <div className="flex-1 bg-black/5 rounded-xl overflow-hidden min-h-[300px] lg:min-h-[400px] relative">
                     <Cropper
+                        // Remount penuh per gambar agar rasio awal (sesuai slot)
+                        // dan posisi tengah/fit selalu diterapkan dari nol.
+                        key={editingImage.previewUrl}
                         style={{ height: 400, width: "100%" }}
                         initialAspectRatio={aspectRatio}
                         aspectRatio={aspectRatio}
@@ -4183,6 +4197,16 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                         responsive={true}
                         autoCropArea={1}
                         checkOrientation={false}
+                        // Saat gambar selesai dimuat, reset ke posisi awal:
+                        // gambar tepat di tengah (horizontal & vertikal) dan skala fit.
+                        ready={(event) => {
+                            const instance = event?.target?.cropper;
+                            if (instance) {
+                                instance.reset();
+                                setCropper(instance);
+                                setImageZoom(1);
+                            }
+                        }}
                         onInitialized={(instance) => setCropper(instance)}
                         dragMode="move"
                     />
@@ -4195,28 +4219,28 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     <div className="grid grid-cols-2 gap-2">
                       <button 
                         type="button"
-                        onClick={() => { setAspectRatio(16 / 9); cropper?.setAspectRatio(16 / 9); }}
+                        onClick={() => { setAspectRatio(16 / 9); cropper?.setAspectRatio(16 / 9); cropper?.reset(); setImageZoom(1); }}
                         className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${aspectRatio === 16/9 ? 'bg-sky-500 text-white border-sky-500' : 'border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'}`}
                       >
                         16:9 (Banner)
                       </button>
                       <button 
                         type="button"
-                        onClick={() => { setAspectRatio(4 / 3); cropper?.setAspectRatio(4 / 3); }}
+                        onClick={() => { setAspectRatio(4 / 3); cropper?.setAspectRatio(4 / 3); cropper?.reset(); setImageZoom(1); }}
                         className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${aspectRatio === 4/3 ? 'bg-sky-500 text-white border-sky-500' : 'border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'}`}
                       >
                         4:3 (Standar)
                       </button>
                       <button 
                         type="button"
-                        onClick={() => { setAspectRatio(1); cropper?.setAspectRatio(1); }}
+                        onClick={() => { setAspectRatio(1); cropper?.setAspectRatio(1); cropper?.reset(); setImageZoom(1); }}
                         className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${aspectRatio === 1 ? 'bg-sky-500 text-white border-sky-500' : 'border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'}`}
                       >
                         1:1 (Persegi)
                       </button>
                       <button 
                         type="button"
-                        onClick={() => { setAspectRatio(NaN); cropper?.setAspectRatio(NaN); }}
+                        onClick={() => { setAspectRatio(NaN); cropper?.setAspectRatio(NaN); cropper?.reset(); setImageZoom(1); }}
                         className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${isNaN(aspectRatio) ? 'bg-sky-500 text-white border-sky-500' : 'border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'}`}
                       >
                         Bebas
