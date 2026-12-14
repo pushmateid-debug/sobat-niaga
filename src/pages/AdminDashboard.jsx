@@ -423,6 +423,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
   const [editingImage, setEditingImage] = useState(null);
   const [cropper, setCropper] = useState(null);
   const [aspectRatio, setAspectRatio] = useState(16 / 9);
+  const [imageZoom, setImageZoom] = useState(1); // Kontrol zoom modal crop (1 = 100%)
+  const [outputMaxSize, setOutputMaxSize] = useState(1920); // Dimensi maks output (sisi terpanjang, px)
 
   // State Laporan Keuangan
   const [financeFilter, setFinanceFilter] = useState('today'); // today, week, month
@@ -1858,8 +1860,13 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         previewUrl: url 
     });
 
-    // Keep source proportions by default; cropping stays optional.
-    setAspectRatio(NaN);
+    // Rasio default mengikuti jenis slot (tetap bebas diganti user di modal):
+    // banner/slide/background = 16:9, icon/logo/favicon/chat = 1:1, lainnya = Bebas.
+    const isSquareSlot = key.startsWith('icon_') || ['chat_icon', 'login_logo', 'receipt_logo', 'favicon', 'favicon_draft'].includes(key);
+    const isWideSlot = key.startsWith('home_slider_') || ['home_bg_static', 'footer_bg', 'bannerUrl', 'login_cover_media', 'login_page_background'].includes(key);
+    setAspectRatio(isWideSlot ? 16 / 9 : isSquareSlot ? 1 : NaN);
+    setImageZoom(1);
+    setOutputMaxSize(isSquareSlot ? 800 : 1920);
   };
 
   const closeImageEditor = () => {
@@ -1888,8 +1895,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     const isIcon = editingImage.key.includes('icon') || editingImage.key.includes('logo') || editingImage.key.includes('favicon');
     
     const canvas = cropper.getCroppedCanvas({
-        maxWidth: 1920,
-        maxHeight: 1080,
+        maxWidth: outputMaxSize,
+        maxHeight: outputMaxSize,
         fillColor: isIcon ? undefined : '#fff', // Support transparency for icons
         imageSmoothingEnabled: true,
         imageSmoothingQuality: 'high',
@@ -1907,7 +1914,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
 
     if (ctx && width > 0 && height > 0) {
       // 0. Logika Lingkaran (Circular Clip) Khusus Favicon
-      if (editingImage.key === 'favicon') {
+      if (editingImage.key.includes('favicon')) {
         ctx.globalCompositeOperation = 'destination-in';
         ctx.beginPath();
         ctx.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, 2 * Math.PI);
@@ -1944,8 +1951,10 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         const { key, type } = editingImage;
         closeImageEditor();
         handleFileUpload(blob, key, type);
-    }, isIcon ? 'image/png' : 'image/jpeg', 0.85); 
-    // Pakai PNG untuk icon/logo supaya transparansi tetap aman
+    }, 'image/webp', 0.85);
+    // WebP untuk semua slot; canvas icon/logo tidak diisi fillColor sehingga
+    // transparansi PNG/WebP tetap terjaga. Util upload Cloudinary juga
+    // mengonversi ulang ke WebP sebagai pengaman.
   };
 
   // Helper: Upload ke Cloudinary (Pengganti Firebase Storage)
@@ -1971,12 +1980,14 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
 
       if (type === 'banners') {
         const currentData = banners[key];
-        // Untuk branding (favicon/logo), paksa jadi object agar konsisten
+        // Untuk branding (favicon/logo), paksa jadi object agar konsisten.
+        // Media login (cover/background) juga object agar type film tetap terbaca halaman Login.
         const isBranding = key === 'favicon' || key === 'favicon_draft' || key === 'login_logo';
-        const isObject = isBranding || (typeof currentData === 'object' && currentData !== null);
-        
+        const isLoginMedia = key === 'login_cover_media' || key === 'login_page_background';
+        const isObject = isBranding || isLoginMedia || (typeof currentData === 'object' && currentData !== null);
+
         // 1. Update ke Realtime Database (Gunakan serverTimestamp hanya di sini)
-        const dbValue = isObject ? { ...(typeof currentData === 'object' ? currentData : {}), url, updatedAt: serverTimestamp() } : url;
+        const dbValue = isObject ? { ...(typeof currentData === 'object' && currentData !== null ? currentData : {}), url, ...(isLoginMedia ? { type: 'image' } : {}), updatedAt: serverTimestamp() } : url;
         await update(ref(realDb, 'admin/banners'), { [key]: dbValue });
 
         // Note: setBanners akan otomatis diupdate oleh onValue listener
@@ -2033,6 +2044,13 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     }
     if (isVideo && file.size > 50 * 1024 * 1024) {
       Swal.fire('Ukuran file terlalu besar', 'Ukuran maksimal video 50 MB.', 'warning');
+      return;
+    }
+
+    // Gambar (JPG/JPEG/PNG/WebP) wajib lewat modal Edit Gambar (Crop & Resize);
+    // hanya video MP4/WebM yang upload langsung tanpa modal.
+    if (!isVideo) {
+      handleFileSelect(file, key, 'banners');
       return;
     }
 
@@ -2613,7 +2631,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                           </button>
                         )}
                         <p className="max-w-md text-xs leading-5 text-gray-500">
-                          Foto JPG, JPEG, PNG atau WebP akan dikompres otomatis saat upload. Video MP4 atau WebM maksimal 50 MB. Video diputar otomatis tanpa suara dan berulang di halaman login.
+                          File gambar JPG, JPEG, PNG atau WebP akan membuka modal Edit Gambar (Crop & Resize). Video MP4 atau WebM maksimal 50 MB langsung diupload tanpa crop, lalu diputar otomatis tanpa suara dan berulang di halaman login.
                         </p>
                       </div>
                     </div>
@@ -2665,7 +2683,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                       </button>
                     )}
                     <p className="max-w-md text-xs leading-5 text-gray-500">
-                      Foto JPG, JPEG, PNG atau WebP akan dikompres otomatis saat upload. Video MP4 atau WebM maksimal 50 MB. Background ini tampil di seluruh halaman di belakang kartu login.
+                      File gambar JPG, JPEG, PNG atau WebP akan membuka modal Edit Gambar (Crop & Resize). Video MP4 atau WebM maksimal 50 MB langsung diupload tanpa crop. Background ini tampil di seluruh halaman di belakang kartu login.
                     </p>
                   </div>
                 </div>
@@ -4206,8 +4224,45 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     </div>
                   </div>
 
+                  <div>
+                    <label className="text-xs font-bold text-gray-500 mb-2 flex items-center justify-between">
+                      <span>Zoom</span>
+                      <span className="text-sky-600">{Math.round(imageZoom * 100)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="50"
+                      max="300"
+                      step="5"
+                      value={Math.round(imageZoom * 100)}
+                      onChange={(event) => {
+                        const nextZoom = Number(event.target.value) / 100;
+                        // CropperJS zoom() bersifat relatif; slider mengirim selisih dari posisi terakhir.
+                        cropper?.zoom?.(nextZoom - imageZoom);
+                        setImageZoom(nextZoom);
+                      }}
+                      className="w-full accent-sky-600"
+                    />
+                    <p className="text-[10px] text-gray-400 mt-1">Geser untuk memperbesar/memperkecil gambar di area potong (atau scroll mouse di atas gambar).</p>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-gray-500 mb-2 block">Dimensi Output Maksimum</label>
+                    <select
+                      value={outputMaxSize}
+                      onChange={(event) => setOutputMaxSize(Number(event.target.value))}
+                      className={`w-full px-3 py-2 text-xs font-bold rounded-lg border ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`}
+                    >
+                      <option value={1920}>1920 px (HD — banner/slide)</option>
+                      <option value={1280}>1280 px (Ringan)</option>
+                      <option value={800}>800 px (Sedang)</option>
+                      <option value={512}>512 px (Kecil — icon/logo)</option>
+                    </select>
+                    <p className="text-[10px] text-gray-400 mt-1">Sisi terpanjang hasil potongan. Rasio gambar tetap dipertahankan.</p>
+                  </div>
+
                   <div className="pt-4 border-t dark:border-slate-700 space-y-2">
-                    <button 
+                    <button
                       type="button"
                       onClick={handleProcessAndUpload}
                       className="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-lg shadow-sky-200 dark:shadow-none transition-all flex items-center justify-center gap-2"
@@ -4222,7 +4277,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                       <Upload size={15} /> Upload Langsung Tanpa Crop
                     </button>
                     <p className="text-[10px] text-center text-gray-400 mt-3">
-                        Gambar akan otomatis dikompres & dioptimalkan.
+                        Gambar otomatis dikompres & dikonversi ke WebP (transparansi icon/logo tetap terjaga).
                     </p>
                   </div>
                 </div>
