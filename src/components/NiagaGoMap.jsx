@@ -1,79 +1,41 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
-import L from 'leaflet';
+import React, { useState, useEffect, useCallback } from 'react';
+import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ref, onValue } from 'firebase/database';
 import { db as realDb } from '../config/firebase';
 import { User, Phone, Clock, Loader2 } from 'lucide-react';
 import NiagaGoGoogleMap from './NiagaGoGoogleMap';
+import SmoothDriverMarker from './SmoothDriverMarker';
 import { MapModeToggle } from './NiagaGoMapControls';
 import { MAP_PROVIDERS, getSavedMapProvider, saveMapProvider } from '../utils/googleMaps';
+import { useSmoothDriverPosition } from '../utils/driverMovement';
+import { fetchDriverRoutePath } from '../utils/driverRoute';
 
-// Komponen Internal untuk Marker yang Bergerak Halus (Interpolasi)
-const MovingMarker = ({ position, iconUrl }) => {
-  const [currentPos, setCurrentPos] = useState(position);
-  const [rotation, setRotation] = useState(0);
-  const prevPosRef = useRef(position);
-  const animationRef = useRef(null);
-
+// Helper: Laporkan zoom Leaflet ke parent agar zoom yang sama dipakai
+// sebagai zoom awal saat berpindah ke Google Maps (dan sebaliknya).
+const MapZoomReporter = ({ onZoomChange }) => {
+  const map = useMap();
   useEffect(() => {
-    if (!position) return;
-    // Jika posisi tidak berubah signifikan, abaikan
-    if (prevPosRef.current && prevPosRef.current[0] === position[0] && prevPosRef.current[1] === position[1]) return;
-
-    const startPos = prevPosRef.current || position;
-    const endPos = position;
-    const startTime = performance.now();
-    const duration = 2500; // Durasi animasi 2.5 detik agar transisi antar update GPS terasa mengalir
-
-    // Hitung Heading/Arah (Rotation) berdasarkan selisih koordinat
-    const angle = Math.atan2(endPos[1] - startPos[1], endPos[0] - startPos[0]) * (180 / Math.PI) + 90;
-    setRotation(angle);
-
-    const animate = (currentTime) => {
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-
-      // Ease-out cubic untuk pergerakan yang lebih 'mahal' dan sinematik
-      const easeProgress = 1 - Math.pow(1 - progress, 3);
-
-      const lat = startPos[0] + (endPos[0] - startPos[0]) * easeProgress;
-      const lng = startPos[1] + (endPos[1] - startPos[1]) * easeProgress;
-
-      setCurrentPos([lat, lng]);
-
-      if (progress < 1) {
-        animationRef.current = requestAnimationFrame(animate);
-      } else {
-        prevPosRef.current = endPos;
-      }
+    if (!onZoomChange) return undefined;
+    const emitZoom = () => onZoomChange(map.getZoom());
+    emitZoom();
+    map.on('zoom', emitZoom);
+    map.on('zoomend', emitZoom);
+    return () => {
+      map.off('zoom', emitZoom);
+      map.off('zoomend', emitZoom);
     };
-
-    if (animationRef.current) cancelAnimationFrame(animationRef.current);
-    animationRef.current = requestAnimationFrame(animate);
-    
-    return () => cancelAnimationFrame(animationRef.current);
-  }, [position]);
-
-  // Custom DivIcon agar kita bisa memutar element di dalamnya dengan CSS
-  const icon = L.divIcon({
-    className: 'moving-driver-icon-container',
-    html: `<div style="transform: rotate(${rotation}deg); transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); filter: drop-shadow(0 10px 15px rgba(0,0,0,0.4))">
-             <img src="${iconUrl}" style="width: 50px; height: 50px;" />
-           </div>`,
-    iconSize: [50, 50],
-    iconAnchor: [25, 25]
-  });
-
-  return <Marker position={currentPos} icon={icon} />;
+  }, [map, onZoomChange]);
+  return null;
 };
 
-// Helper untuk smooth-panning kamera mengikuti driver
+// Helper: kamera mengikuti posisi animasi driver setiap frame (tanpa
+// animasi pan tambahan yang akan tertinggal dari marker yang halus).
 const MapAutoPan = ({ center }) => {
   const map = useMap();
   useEffect(() => {
     if (center) {
-      map.panTo(center, { animate: true, duration: 2.0 });
+      map.panTo(center, { animate: false });
     }
   }, [center, map]);
   return null;
@@ -82,6 +44,7 @@ const MapAutoPan = ({ center }) => {
 const NiagaGoMap = ({ driverId, vehicleType = 'motor' }) => {
   const [driverData, setDriverData] = useState(null);
   const [location, setLocation] = useState(null);
+  const [mapZoom, setMapZoom] = useState(18);
   const [mapProvider, setMapProvider] = useState(() => getSavedMapProvider());
   
   const iconUrl = vehicleType === 'mobil' 
@@ -109,6 +72,18 @@ const NiagaGoMap = ({ driverId, vehicleType = 'motor' }) => {
     return () => unsubscribe();
   }, [driverId]);
 
+  // Komponen ini tidak menerima titik tujuan, jadi snap-to-road dilakukan
+  // per segmen antar-fix GPS: rute jalan (OSRM untuk OSM / Google Directions
+  // untuk Google) di antara fix sebelumnya dan fix terbaru, lalu marker
+  // dianimasikan menyusuri rute itu dengan requestAnimationFrame.
+  const fetchSegmentRoute = useCallback(
+    (from, to) => fetchDriverRoutePath(from, to, mapProvider),
+    [mapProvider]
+  );
+  const animatedLocation = useSmoothDriverPosition(location, {
+    segmentRouteFetcher: fetchSegmentRoute
+  });
+
   return (
     <div className="relative w-full h-full overflow-hidden rounded-[3rem] shadow-2xl bg-slate-950 niagago-3d-map-frame">
       <style>{`
@@ -127,11 +102,13 @@ const NiagaGoMap = ({ driverId, vehicleType = 'motor' }) => {
         mapProvider === MAP_PROVIDERS.GOOGLE ? (
           <NiagaGoGoogleMap
             center={{ lat: location[0], lng: location[1] }}
-            zoom={18}
-            autoPanCenter={{ lat: location[0], lng: location[1] }}
+            zoom={mapZoom}
+            onZoomChange={setMapZoom}
+            autoPanCenter={animatedLocation || { lat: location[0], lng: location[1] }}
             markers={[
               {
-                position: { lat: location[0], lng: location[1] },
+                position: animatedLocation || { lat: location[0], lng: location[1] },
+                heading: animatedLocation?.heading ?? undefined,
                 type: vehicleType === 'mobil' ? 'mobil' : 'motor',
                 iconUrl,
                 popup: driverData?.name || 'Driver NiagaGo'
@@ -140,10 +117,15 @@ const NiagaGoMap = ({ driverId, vehicleType = 'motor' }) => {
             onError={() => handleChangeMapProvider(MAP_PROVIDERS.OSM)}
           />
         ) : (
-          <MapContainer center={location} zoom={18} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false}>
+          <MapContainer center={location} zoom={mapZoom} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false}>
             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-            <MovingMarker position={location} iconUrl={iconUrl} />
-            <MapAutoPan center={location} />
+            <MapZoomReporter onZoomChange={setMapZoom} />
+            <SmoothDriverMarker
+              position={animatedLocation || location}
+              heading={animatedLocation?.heading}
+              iconUrl={iconUrl}
+            />
+            <MapAutoPan center={animatedLocation || location} />
           </MapContainer>
         )
       ) : (
