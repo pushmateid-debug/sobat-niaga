@@ -5,7 +5,8 @@ import {
   Send, Check, ShoppingBag, Zap, LayoutTemplate, Save, Shield, MoreVertical, Trash2,
   LogOut, TrendingUp, CreditCard, Loader2, ZoomIn, User, ArrowLeft, Search,
   Info, FileText, Lock, HelpCircle, Trophy, Crown, Target, ChevronDown, ChevronRight, Clock,
-  Eye, Mail, HeartHandshake, UtensilsCrossed, Music, Volume2, Upload, Film, Calendar as CalendarIcon, Brain, Bot, Database
+  Eye, Mail, HeartHandshake, UtensilsCrossed, Music, Volume2, Upload, Film, Calendar as CalendarIcon, Brain, Bot, Database,
+  AlertTriangle, RefreshCw, CheckCircle2
 } from 'lucide-react';
 import { dbFirestore, db as realDb, auth, storage } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
@@ -33,6 +34,13 @@ import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryU
 import { formatRupiah } from '../utils/formatIdNumber';
 import ImageWithFallback from '../components/ImageWithFallback';
 import SecurityAssistant from '../components/SecurityAssistant';
+import {
+  ORDER_RESET_STAGES,
+  ORDER_STAGE_META,
+  deleteSingleAdminOrder,
+  normalizeAdminOrderRecord,
+  resetOrdersByScope
+} from '../utils/adminOrderReset';
 
 ChartJS.register(
   CategoryScale,
@@ -243,6 +251,15 @@ const AdminDashboard = ({ onBack, user }) => {
   const [flashDeal, setFlashDeal] = useState({ isActive: false, endTime: '', bannerUrl: '', selectedProducts: {}, discountLabel: '' });
   const [niagaOrdersToVerify, setNiagaOrdersToVerify] = useState([]); // Order NiagaGo status 'paid'
   const [verificationQueue, setVerificationQueue] = useState([]); // State khusus untuk verifikasi marketplace
+  const [allNiagaOrders, setAllNiagaOrders] = useState([]);
+  const [foodPoolOrders, setFoodPoolOrders] = useState([]);
+  const [niagaChatIds, setNiagaChatIds] = useState([]);
+  const [driversLocations, setDriversLocations] = useState({});
+  const [orderControlStageFilter, setOrderControlStageFilter] = useState('all'); // 'all' | 'unprocessed' | 'in_progress' | 'completed'
+  const [orderControlSourceFilter, setOrderControlSourceFilter] = useState('all'); // 'all' | 'niagago' | 'marketplace' | 'food_pool'
+  const [orderControlSearch, setOrderControlSearch] = useState('');
+  const [isResettingOrders, setIsResettingOrders] = useState(false);
+  const [deletingOrderId, setDeletingOrderId] = useState(null);
 
   // State Chat
   const [chatList, setChatList] = useState([]);
@@ -932,6 +949,184 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     });
     return () => unsubscribe();
   }, []);
+
+  // Fetch ALL NiagaGo Orders (Firestore) + Food Pool + Chats + Driver Locations untuk Kontrol Penuh & Reset Admin
+  useEffect(() => {
+    const unsubNiagaAll = onSnapshot(
+      collection(dbFirestore, 'ojek_orders'),
+      (snapshot) => {
+        setAllNiagaOrders(snapshot.docs.map((orderDoc) => ({ id: orderDoc.id, ...orderDoc.data() })));
+      },
+      (error) => {
+        console.error('Gagal memuat seluruh pesanan NiagaGo:', error);
+      }
+    );
+
+    const unsubFoodPool = onValue(ref(realDb, 'food_delivery_pool'), (snapshot) => {
+      const data = snapshot.val() || {};
+      setFoodPoolOrders(Object.keys(data).map((key) => ({ id: key, ...data[key] })));
+    });
+
+    const unsubChats = onValue(ref(realDb, 'niagago_chats'), (snapshot) => {
+      const data = snapshot.val() || {};
+      setNiagaChatIds(Object.keys(data));
+    });
+
+    const unsubDriverLocs = onValue(ref(realDb, 'drivers_locations'), (snapshot) => {
+      setDriversLocations(snapshot.val() || {});
+    });
+
+    return () => {
+      unsubNiagaAll();
+      unsubFoodPool();
+      unsubChats();
+      unsubDriverLocs();
+    };
+  }, []);
+
+  const allAdminOrderRecords = useMemo(() => {
+    const niagaList = allNiagaOrders.map((item) => normalizeAdminOrderRecord(item, 'niagago'));
+    const marketList = transactions.map((item) => normalizeAdminOrderRecord(item, 'marketplace'));
+    const poolList = foodPoolOrders.map((item) => normalizeAdminOrderRecord(item, 'food_pool'));
+    return [...niagaList, ...marketList, ...poolList].sort((a, b) => b.createdMs - a.createdMs);
+  }, [allNiagaOrders, transactions, foodPoolOrders]);
+
+  const orderStageCounts = useMemo(() => {
+    const counts = {
+      [ORDER_RESET_STAGES.UNPROCESSED]: 0,
+      [ORDER_RESET_STAGES.IN_PROGRESS]: 0,
+      [ORDER_RESET_STAGES.COMPLETED]: 0,
+      total: allAdminOrderRecords.length
+    };
+    allAdminOrderRecords.forEach((rec) => {
+      if (counts[rec.stage] !== undefined) counts[rec.stage] += 1;
+    });
+    return counts;
+  }, [allAdminOrderRecords]);
+
+  const filteredAdminOrderRecords = useMemo(() => {
+    const searchLower = orderControlSearch.trim().toLowerCase();
+    return allAdminOrderRecords.filter((rec) => {
+      if (orderControlStageFilter !== 'all' && rec.stage !== orderControlStageFilter) return false;
+      if (orderControlSourceFilter !== 'all' && rec.source !== orderControlSourceFilter) return false;
+      if (!searchLower) return true;
+      const haystack = [
+        rec.id,
+        rec.title,
+        rec.customerName,
+        rec.customerEmail,
+        rec.driverName,
+        rec.status
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(searchLower);
+    });
+  }, [allAdminOrderRecords, orderControlStageFilter, orderControlSourceFilter, orderControlSearch]);
+
+  const handleResetOrdersScope = async (scope) => {
+    const isAll = scope === 'all';
+    const targetCount = isAll ? orderStageCounts.total : (orderStageCounts[scope] || 0);
+    const scopeTitle = isAll
+      ? 'Reset Total Semua Pesanan?'
+      : `Reset Pesanan "${ORDER_STAGE_META[scope]?.title || scope}"?`;
+
+    if (targetCount === 0 && !isAll) {
+      Swal.fire('Tidak Ada Pesanan', 'Tidak ada pesanan pada kategori ini untuk dihapus.', 'info');
+      return;
+    }
+
+    const confirmResult = await Swal.fire({
+      title: scopeTitle,
+      html: isAll
+        ? `<div class="text-left text-xs space-y-1.5">
+             <p>Aksi ini akan <b>menghapus permanen seluruh pesanan</b> dari sisi konsumen & driver (termasuk yang tersembunyi/tanpa akun):</p>
+             <ul class="list-disc pl-5 space-y-0.5">
+               <li>Belum Diproses: <b>${orderStageCounts[ORDER_RESET_STAGES.UNPROCESSED]}</b></li>
+               <li>Diproses / Berjalan Driver: <b>${orderStageCounts[ORDER_RESET_STAGES.IN_PROGRESS]}</b></li>
+               <li>Sudah Diterima / Selesai: <b>${orderStageCounts[ORDER_RESET_STAGES.COMPLETED]}</b></li>
+               <li>Chat NiagaGo tersisa: <b>${niagaChatIds.length}</b></li>
+             </ul>
+           </div>`
+        : `<p class="text-sm">Sebanyak <b>${targetCount}</b> pesanan pada kategori <b>${ORDER_STAGE_META[scope]?.title}</b> akan dihapus permanen dari konsumen dan driver.</p>`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: isAll ? 'Ya, Reset Total!' : 'Ya, Reset Kategori Ini',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#e11d48'
+    });
+
+    if (!confirmResult.isConfirmed) return;
+
+    setIsResettingOrders(true);
+    try {
+      const summary = await resetOrdersByScope({
+        dbFirestore,
+        realDb,
+        scope,
+        niagaOrders: allNiagaOrders,
+        marketplaceOrders: transactions,
+        foodPoolOrders,
+        niagaChatIds,
+        driversLocations
+      });
+
+      const totalRemoved =
+        summary.deletedFirestoreCount +
+        summary.deletedRtdbOrdersCount +
+        summary.deletedFoodPoolCount;
+
+      Swal.fire(
+        'Reset Berhasil',
+        `Berhasil membersihkan ${totalRemoved} pesanan (NiagaGo: ${summary.deletedFirestoreCount}, Marketplace/Food: ${summary.deletedRtdbOrdersCount}, Pool: ${summary.deletedFoodPoolCount}, Chat: ${summary.deletedChatsCount}, Driver kembali standby: ${summary.resetDriversCount}).`,
+        'success'
+      );
+    } catch (error) {
+      console.error('Gagal mereset pesanan:', error);
+      Swal.fire('Gagal Reset', error.message || 'Terjadi kendala saat menghapus pesanan.', 'error');
+    } finally {
+      setIsResettingOrders(false);
+    }
+  };
+
+  const handleDeleteSingleAdminOrder = async (record) => {
+    const confirmResult = await Swal.fire({
+      title: 'Hapus Pesanan Ini?',
+      text: `Pesanan #${String(record.id).slice(-6).toUpperCase()} (${record.customerName}) akan dihapus permanen dari konsumen dan driver.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Ya, Hapus',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#e11d48'
+    });
+
+    if (!confirmResult.isConfirmed) return;
+
+    setDeletingOrderId(record.id);
+    try {
+      await deleteSingleAdminOrder({
+        dbFirestore,
+        realDb,
+        record,
+        remainingNiagaOrders: allNiagaOrders,
+        driversLocations
+      });
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Pesanan dihapus permanen',
+        showConfirmButton: false,
+        timer: 2000
+      });
+    } catch (error) {
+      console.error('Gagal menghapus pesanan:', error);
+      Swal.fire('Gagal Hapus', error.message || 'Tidak dapat menghapus pesanan.', 'error');
+    } finally {
+      setDeletingOrderId(null);
+    }
+  };
 
   // Fetch Admin Settings
   useEffect(() => {
@@ -2130,6 +2325,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
     { id: 'transactions', label: 'Verifikasi Transaksi', icon: <ShoppingBag size={20} />, badge: stats.pendingTransactions + niagaOrdersToVerify.length },
+    { id: 'order_control', label: 'Kontrol & Reset Pesanan', icon: <Trash2 size={20} />, badge: orderStageCounts.total },
     { id: 'drivers', label: 'Verifikasi Driver', icon: <Bike size={20} />, badge: driverRequests.length },
     { id: 'sellers', label: 'Manajemen Saldo', icon: <Users size={20} /> },
     { id: 'finance', label: 'Laporan Keuangan', icon: <TrendingUp size={20} /> },
@@ -2638,6 +2834,13 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('order_control')}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-all"
+                  >
+                    <Trash2 size={15} /> Kontrol & Reset Pesanan ({orderStageCounts.total})
+                  </button>
                   {/* Button Filter Tanggal */}
                   <button 
                     onClick={handleTrxDateFilter}
@@ -2812,6 +3015,214 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* --- KONTROL PENUH & RESET PESANAN --- */}
+          {activeTab === 'order_control' && (
+            <div className="space-y-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold flex items-center gap-2">
+                    <AlertTriangle className="text-rose-500" size={24} />
+                    Kontrol Penuh & Reset Pesanan
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Bersihkan total pesanan dari konsumen maupun driver (termasuk pesanan tersembunyi atau akun terhapus) berdasarkan 3 tahap pesanan atau reset keseluruhan.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleResetOrdersScope('all')}
+                  disabled={isResettingOrders || (orderStageCounts.total === 0 && niagaChatIds.length === 0)}
+                  className="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg shadow-rose-500/20 flex items-center justify-center gap-2 transition-all"
+                >
+                  {isResettingOrders ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                  Reset Total Semua Pesanan ({orderStageCounts.total})
+                </button>
+              </div>
+
+              {/* 3 Kartu Kategori Pesanan */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[
+                  ORDER_RESET_STAGES.UNPROCESSED,
+                  ORDER_RESET_STAGES.IN_PROGRESS,
+                  ORDER_RESET_STAGES.COMPLETED
+                ].map((stageKey, index) => {
+                  const meta = ORDER_STAGE_META[stageKey];
+                  const count = orderStageCounts[stageKey] || 0;
+                  return (
+                    <div
+                      key={stageKey}
+                      className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 ${
+                        isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}>
+                            {index + 1}. {meta.title}
+                          </span>
+                          <span className="text-2xl font-black tabular-nums">{count}</span>
+                        </div>
+                        <p className="text-xs text-gray-500">{meta.subtitle}</p>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setOrderControlStageFilter(stageKey)}
+                          className={`flex-1 py-2 rounded-xl border text-xs font-bold transition-colors ${
+                            orderControlStageFilter === stageKey
+                              ? 'bg-sky-600 text-white border-sky-600'
+                              : isDarkMode
+                                ? 'border-slate-600 text-gray-300 hover:bg-slate-700'
+                                : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                          }`}
+                        >
+                          Lihat ({count})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleResetOrdersScope(stageKey)}
+                          disabled={isResettingOrders || count === 0}
+                          className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center gap-1 transition-colors"
+                        >
+                          <Trash2 size={13} /> Reset
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Filter & Search Bar */}
+              <div className={`p-4 rounded-2xl border flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'}`}>
+                <div className="relative flex-1">
+                  <Search size={16} className="absolute left-3 top-3 text-gray-400" />
+                  <input
+                    type="text"
+                    value={orderControlSearch}
+                    onChange={(e) => setOrderControlSearch(e.target.value)}
+                    placeholder="Cari ID pesanan, nama konsumen, driver, atau rute..."
+                    className={`w-full pl-9 pr-3 py-2 rounded-xl border text-sm outline-none ${
+                      isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'
+                    }`}
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={orderControlStageFilter}
+                    onChange={(e) => setOrderControlStageFilter(e.target.value)}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold outline-none ${
+                      isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'
+                    }`}
+                  >
+                    <option value="all">Semua Tahap ({orderStageCounts.total})</option>
+                    <option value={ORDER_RESET_STAGES.UNPROCESSED}>1. Belum Diproses ({orderStageCounts[ORDER_RESET_STAGES.UNPROCESSED]})</option>
+                    <option value={ORDER_RESET_STAGES.IN_PROGRESS}>2. Diproses Driver ({orderStageCounts[ORDER_RESET_STAGES.IN_PROGRESS]})</option>
+                    <option value={ORDER_RESET_STAGES.COMPLETED}>3. Sudah Diterima ({orderStageCounts[ORDER_RESET_STAGES.COMPLETED]})</option>
+                  </select>
+
+                  <select
+                    value={orderControlSourceFilter}
+                    onChange={(e) => setOrderControlSourceFilter(e.target.value)}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold outline-none ${
+                      isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'
+                    }`}
+                  >
+                    <option value="all">Semua Layanan</option>
+                    <option value="niagago">NiagaGo (Ojek)</option>
+                    <option value="marketplace">Marketplace & Food</option>
+                    <option value="food_pool">Antrean Food Pool</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Tabel Semua Pesanan */}
+              <div className={`rounded-2xl border overflow-hidden ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'}`}>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className={`text-xs uppercase ${isDarkMode ? 'bg-slate-700 text-gray-300' : 'bg-gray-50 text-gray-700'}`}>
+                      <tr>
+                        <th className="px-4 py-3">Pesanan</th>
+                        <th className="px-4 py-3">Kategori</th>
+                        <th className="px-4 py-3">Konsumen</th>
+                        <th className="px-4 py-3">Driver</th>
+                        <th className="px-4 py-3">Nominal</th>
+                        <th className="px-4 py-3 text-right">Aksi Admin</th>
+                      </tr>
+                    </thead>
+                    <tbody className={`divide-y ${isDarkMode ? 'divide-slate-700' : 'divide-gray-100'}`}>
+                      {filteredAdminOrderRecords.map((rec) => {
+                        const stageMeta = ORDER_STAGE_META[rec.stage];
+                        return (
+                          <tr key={`${rec.source}:${rec.id}`} className="hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
+                            <td className="px-4 py-3 align-middle">
+                              <div className="font-bold text-xs line-clamp-1">{rec.title}</div>
+                              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                <span className="text-[10px] font-mono text-gray-400">#{String(rec.id).slice(-6).toUpperCase()}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                                  {rec.source === 'niagago' ? 'NiagaGo' : rec.source === 'food_pool' ? 'Food Pool' : 'Marketplace'}
+                                </span>
+                                <span className="text-[10px] text-gray-400">({rec.status})</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 align-middle">
+                              <span className={`px-2 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${stageMeta?.badgeClass || ''}`}>
+                                {stageMeta?.title || rec.stage}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 align-middle text-xs">
+                              <div className="font-semibold">{rec.customerName}</div>
+                              {(rec.isHiddenByUser || !rec.customerId) && (
+                                <span className="text-[10px] text-amber-600 font-bold">
+                                  {!rec.customerId ? 'Tanpa User' : 'Disembunyikan User'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 align-middle text-xs">
+                              <div>{rec.driverName}</div>
+                              {rec.isHiddenByDriver && (
+                                <span className="text-[10px] text-amber-600 font-bold">Disembunyikan Driver</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 align-middle text-xs font-bold text-sky-600 whitespace-nowrap">
+                              {formatRupiah(rec.amount)}
+                            </td>
+                            <td className="px-4 py-3 align-middle text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSingleAdminOrder(rec)}
+                                disabled={deletingOrderId === rec.id}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 text-xs font-bold transition-colors disabled:opacity-50"
+                                title="Hapus pesanan ini dari user & driver"
+                              >
+                                {deletingOrderId === rec.id ? (
+                                  <Loader2 size={13} className="animate-spin" />
+                                ) : (
+                                  <Trash2 size={13} />
+                                )}
+                                Hapus
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {filteredAdminOrderRecords.length === 0 && (
+                        <tr>
+                          <td colSpan="6" className="px-6 py-10 text-center text-gray-500 text-sm">
+                            <CheckCircle2 size={32} className="mx-auto mb-2 text-emerald-500 opacity-60" />
+                            Semua bersih! Tidak ada pesanan pada filter ini.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
