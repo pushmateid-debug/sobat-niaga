@@ -19,6 +19,8 @@ if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
     navigator.serviceWorker
       .register('/sw.js')
       .then((reg) => {
+        // Paksa cek versi SW terbaru agar deploy baru tidak tertahan cache lama.
+        reg.update().catch(() => {});
         console.log('ServiceWorker SobatNiaga aktif & siap cache:', reg.scope);
       })
       .catch((err) => {

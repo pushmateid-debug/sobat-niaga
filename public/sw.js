@@ -1,6 +1,8 @@
 // Service Worker untuk Sobat Niaga - Offline-First & Aggressive Caching (Spotify-style)
-const CACHE_NAME = 'sobatniaga-cache-v4';
-const IMAGE_CACHE_NAME = 'sobatniaga-images-v3';
+// PENTING: naikkan CACHE_NAME setiap rilis agar cache lama terhapus saat SW
+// baru aktif. Tanpa bump versi, user terjebak di JS/HTML lama selamanya.
+const CACHE_NAME = 'sobatniaga-cache-v5';
+const IMAGE_CACHE_NAME = 'sobatniaga-images-v4';
 
 // Aset statis inti yang dicache saat install
 const STATIC_ASSETS = [
@@ -101,6 +103,27 @@ self.addEventListener('fetch', (event) => {
             return cachedResponse || new Response('', { status: 408, headers: { 'Content-Type': 'image/svg+xml' } });
           });
       })
+    );
+    return;
+  }
+
+  // Navigasi (memuat halaman/index.html): NETWORK-FIRST agar deploy baru
+  // langsung kepakai. Cache hanya fallback saat offline — stale-while-
+  // revalidate untuk HTML membuat user melihat build lama berulang kali.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', responseClone));
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE_NAME);
+          return (await cache.match('/index.html')) || (await cache.match(request));
+        })
     );
     return;
   }
