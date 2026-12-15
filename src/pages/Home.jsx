@@ -147,42 +147,22 @@ const Home = ({ initialView = 'home' }) => {
 
   // --- LAYANAN CHATBOT ADMIN (BOT RESPONSE LOGIC) ---
   const chatbotMenu = [
-    { label: "💸 Saldo Top Up belum masuk", botResponse: "Halo Sobat! Untuk melakukan Top Up Saldo SobatNiaga, kamu bisa langsung menghubungi admin keuangan kami via WhatsApp di nomor 089517587498. Proses cepat dan aman!" },
-    { label: "📦 Cek status transaksi Rekber", botResponse: "Halo! Jika kamu ingin mengecek status pencairan dana Rekber atau verifikasi pembayaran QRIS, mohon kirimkan ID Transaksi atau Screenshot Bukti Transfer di sini ya. Admin akan segera memproses dalam 5-10 menit." },
-    { label: "🛡️ Laporkan kendala transaksi / penipuan", botResponse: "SobatNiaga sangat menjaga keamanan bertransaksi. Jika kamu menemukan indikasi penipuan, akun palsu, atau masalah transaksi, harap lampirkan kronologi singkat dan bukti foto. Laporanmu akan langsung ditangani tim keamanan kami." },
-    { label: "🤝 Cara daftar menjadi penjual (Seller)", botResponse: "Tertarik buka toko sendiri di SobatNiaga? Caranya gampang banget! Cukup masuk ke menu 'Profil', klik 'Buka Toko Gratis', lalu lengkapi data tokomu. Yuk, mulai jualan dan sukses bareng SobatNiaga!" }
+    { label: "💸 Saldo Top Up belum masuk" },
+    { label: "📦 Cek status transaksi Rekber" },
+    { label: "🛡️ Laporkan kendala transaksi / penipuan" },
+    { label: "🤝 Cara daftar menjadi penjual (Seller)" }
   ];
 
   const [isInstantMenuOpen, setIsInstantMenuOpen] = useState(false);
 
-  const handleChatBotClick = async (option) => {
+  const handleChatBotClick = (option) => {
     if (!requireLogin()) return;
-    const messagesRef = ref(db, `chats/${user.uid}/messages`);
-    const chatRef = ref(db, `chats/${user.uid}`);
-    
-    try {
-      // 1. Pesan User (Pilihan yang diklik)
-      await push(messagesRef, {
-        text: option.label,
-        sender: 'user',
-        timestamp: serverTimestamp(),
-        status: 'sent'
-      });
-
-      // 2. Pesan Balasan Otomatis Admin (Bot)
-      setTimeout(async () => {
-        await push(messagesRef, {
-          text: option.botResponse,
-          sender: 'admin',
-          timestamp: serverTimestamp(),
-          status: 'sent',
-          isBot: true
-        });
-        // Update Metadata Chat agar Admin di Dashboard tau ada aktifitas
-        await update(chatRef, { lastMessageText: option.botResponse, lastMessageTime: serverTimestamp(), hasUnreadAdmin: true });
-      }, 600);
-      setIsInstantMenuOpen(false); // Otomatis tutup menu setelah pilih
-    } catch (error) { console.error("Chatbot Error:", error); }
+    setIsInstantMenuOpen(false); // Otomatis tutup menu setelah pilih
+    // Kirim lewat ChatLayout (tab Admin = Niaga AI): pesan opsi langsung
+    // muncul di chat dan dibalas AI asli, sama seperti mengetik manual.
+    // (Menulis langsung ke RTDB chats/{uid}/messages tidak akan terlihat
+    // karena tab Admin membaca riwayat AI, bukan path tersebut.)
+    window.dispatchEvent(new CustomEvent('sobatniaga:instant-chat', { detail: { text: option.label } }));
   };
 
   useEffect(() => {
@@ -1197,7 +1177,7 @@ const Home = ({ initialView = 'home' }) => {
               {isInstantMenuOpen && chatTab === 'admin' && (
                 <div className="absolute inset-0 z-[210] flex flex-col justify-end animate-in fade-in duration-300">
                     <div className="absolute inset-0 bg-black/40" onClick={() => setIsInstantMenuOpen(false)}></div>
-                    <div className={`relative w-full rounded-t-[2.5rem] p-6 shadow-2xl transition-colors ${isDarkMode ? 'bg-slate-800 border-t border-slate-700' : 'bg-white border-t border-gray-100'}`}>
+                    <div className={`relative w-full rounded-t-[2.5rem] p-6 shadow-2xl transition-colors animate-in slide-in-from-bottom-6 duration-300 ${isDarkMode ? 'bg-slate-800 border-t border-slate-700' : 'bg-white border-t border-gray-100'}`}>
                         <div className="w-12 h-1.5 bg-gray-300 dark:bg-slate-700 rounded-full mx-auto mb-6"></div>
                         
                         <div className="mb-6">
@@ -2168,7 +2148,7 @@ const Home = ({ initialView = 'home' }) => {
             {isInstantMenuOpen && chatTab === 'admin' && (
                 <div className="absolute inset-0 z-[10] flex flex-col justify-end animate-in fade-in duration-300">
                     <div className="absolute inset-0 bg-black/20" onClick={() => setIsInstantMenuOpen(false)}></div>
-                    <div className={`relative w-full rounded-t-2xl p-4 shadow-2xl transition-colors ${isDarkMode ? 'bg-slate-800 border-t border-slate-700' : 'bg-white border-t border-gray-100'}`}>
+                    <div className={`relative w-full rounded-t-2xl p-4 shadow-2xl transition-colors animate-in slide-in-from-bottom-6 duration-300 ${isDarkMode ? 'bg-slate-800 border-t border-slate-700' : 'bg-white border-t border-gray-100'}`}>
                         <div className="w-10 h-1 bg-gray-300 dark:bg-slate-700 rounded-full mx-auto mb-4"></div>
                         
                         <div className="mb-4">

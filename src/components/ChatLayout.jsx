@@ -89,6 +89,7 @@ export const ChatLayout = ({
   const [aiQuota, setAiQuota] = useState({ limit: 20, used: 0, resetAt: null });
   const [quotaNow, setQuotaNow] = useState(Date.now());
   const messagesEndRef = useRef(null);
+  const handleSendAIMessageRef = useRef(null);
 
   const aiQuickPrompts = [
     'Cara melacak status pesanan?',
@@ -808,6 +809,26 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
       setAiThinking(false);
     }
   };
+
+  // Selalu pegang handler AI terbaru untuk dipanggil dari Pesan Instan (Home).
+  useEffect(() => {
+    handleSendAIMessageRef.current = handleSendAIMessage;
+  });
+
+  // Pesan Instan dari Home: klik opsi langsung terkirim ke chat dan dibalas
+  // Niaga AI asli, sama seperti mengetik manual lalu menekan kirim.
+  useEffect(() => {
+    const onInstantChat = (event) => {
+      const text = event?.detail?.text;
+      if (!text || chatTab !== 'admin' || isSellerView) return;
+      // Hindari dobel kirim bila dua instance ChatLayout sama-sama terpasang.
+      if (isMobile && window.innerWidth >= 768) return;
+      if (!isMobile && window.innerWidth < 768) return;
+      handleSendAIMessageRef.current?.(text);
+    };
+    window.addEventListener('sobatniaga:instant-chat', onInstantChat);
+    return () => window.removeEventListener('sobatniaga:instant-chat', onInstantChat);
+  }, [chatTab, isSellerView, isMobile]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
