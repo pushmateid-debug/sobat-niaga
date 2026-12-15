@@ -52,6 +52,18 @@ const formatTime = (ts) => {
   }
 };
 
+// Balasan AI ditulis polos: bersihkan sisa simbol markdown (#, **, *, backtick,
+// penanda bullet) agar tampilan chat bersih dan santai dibaca.
+const cleanAssistantText = (text) => String(text || '')
+  .replace(/^#{1,6}\s*/gm, '')
+  .replace(/\*\*([^*]+)\*\*/g, '$1')
+  .replace(/(^|\s)\*([^*]+)\*/g, '$1$2')
+  .replace(/`{1,3}/g, '')
+  .replace(/^[ \t]*[-*•]\s+/gm, '')
+  .replace(/[ \t]+$/gm, '')
+  .replace(/\n{3,}/g, '\n\n')
+  .trim();
+
 const SecurityAssistant = ({ isDarkMode }) => {
   const [activeSubTab, setActiveSubTab] = useState('analyst');
   const [messages, setMessages] = useState([]);
@@ -320,7 +332,7 @@ const SecurityAssistant = ({ isDarkMode }) => {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'AI keamanan belum dapat menjawab.');
-      setMessages([...next, { role: 'assistant', text: data.reply }]);
+      setMessages([...next, { role: 'assistant', text: cleanAssistantText(data.reply) }]);
     } catch (error) {
       setMessages([...next, { role: 'assistant', isError: true, text: error.message || 'AI keamanan belum dapat menjawab.' }]);
     } finally {
@@ -549,7 +561,7 @@ const SecurityAssistant = ({ isDarkMode }) => {
               <div key={index} className={`flex ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[88%] flex gap-2 rounded-2xl px-4 py-3 text-sm whitespace-pre-wrap ${item.role === 'user' ? 'bg-sky-600 text-white' : (isDarkMode ? 'bg-slate-900' : 'bg-gray-100')}`}>
                   {item.role === 'assistant' ? <Bot size={16} className="mt-0.5 shrink-0 text-emerald-500" /> : <User size={16} className="mt-0.5 shrink-0" />}
-                  <span className="leading-relaxed">{item.text}</span>
+                  <span className="leading-relaxed">{item.role === 'assistant' ? cleanAssistantText(item.text) : item.text}</span>
                 </div>
               </div>
             ))}

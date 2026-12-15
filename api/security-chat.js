@@ -9,6 +9,24 @@ const { runFullApplicationAudit, verifyPatchCandidate } = require('./_securityAn
 const { correlateSecurityEvents } = require('./_securityCorrelator');
 const { recordSecurityEvent, getServerTelemetryEvents } = require('./_securityTelemetry');
 
+const formatWib = (ts) => {
+  if (!ts) return '-';
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(new Date(ts)) + ' WIB';
+  } catch {
+    return new Date(ts).toISOString();
+  }
+};
+
 const buildSecurityContextSummary = ({ audit, correlation, intel, patches }) => {
   const lines = [];
   if (audit) {
@@ -24,7 +42,7 @@ const buildSecurityContextSummary = ({ audit, correlation, intel, patches }) => 
   if (correlation) {
     lines.push(`ANALISIS SERANGAN AKTUAL: ${correlation.conclusion}`);
     if (Array.isArray(correlation.clusters) && correlation.clusters.length) {
-      lines.push(`KELOMPOK AKTIVITAS:\n${correlation.clusters.slice(0, 6).map((c) => `- [${c.riskLevel}] ${c.actorLabel} (${c.eventCount} event) di ${c.endpoints.join(', ')}: ${c.evidenceReasoning}`).join('\n')}`);
+      lines.push(`KELOMPOK AKTIVITAS:\n${correlation.clusters.slice(0, 6).map((c) => `- [${c.riskLevel}] ${c.actorLabel} (${c.eventCount} event) di ${c.endpoints.join(', ')} (pertama ${formatWib(c.firstSeen)}, terakhir ${formatWib(c.lastSeen)}): ${c.evidenceReasoning}`).join('\n')}`);
     }
   }
   if (Array.isArray(correlation?.autoResponses) && correlation.autoResponses.length) {
@@ -32,6 +50,9 @@ const buildSecurityContextSummary = ({ audit, correlation, intel, patches }) => 
   }
   if (Array.isArray(correlation?.attackedAreas) && correlation.attackedAreas.length) {
     lines.push(`AREA DISERANG: ${correlation.attackedAreas.slice(0, 8).map((a) => `${a.endpoint} x${a.count} (${a.maxSeverity})`).join(' | ')}`);
+  }
+  if (Array.isArray(correlation?.timeline) && correlation.timeline.length) {
+    lines.push(`KRONOLOGI SERANGAN (WIB):\n${correlation.timeline.slice(-12).map((ev) => `- ${formatWib(ev.timestamp)} [${ev.severity}] ${ev.family} di ${ev.endpoint} oleh ${ev.actorLabel}: ${ev.evidence || '-'} (tindakan: ${ev.actionTaken || '-'})`).join('\n')}`);
   }
   if (Array.isArray(intel) && intel.length) {
     lines.push(`RIWAYAT THREAT INTEL (${intel.length} entri):\n${intel.slice(0, 8).map((i) => `- ${i.title || i.signature} (${i.verifiedByAdmin ? 'Terverifikasi Admin' : 'Belum Diverifikasi'}): ${i.solution || '-'}`).join('\n')}`);
@@ -133,19 +154,19 @@ module.exports = async (request, response) => {
   });
 
   const systemText = `Anda adalah SobatNiaga Security Assistant (Advanced AI Security Analyst & Self-Healing Analyst) khusus administrator SobatNiaga.
-Jawab dalam Bahasa Indonesia yang teknis, lugas, dan terstruktur.
+Gaya jawaban santai seperti ngobrol dengan rekan admin: to the point, jelas, dan tetap akurat. Tulis polos tanpa simbol markdown (tanda pagar, bintang, backtick) dan tanpa heading formal yang kaku — pakai label baris sederhana secukupnya, misalnya "Status:", "Serangan:", "Bukti:", "Kesimpulan:". Setiap kali membahas serangan atau kejadian, selalu sebutkan jam dan tanggal kejadiannya (WIB) dari data kronologi.
 
 ATURAN WAJIB AKURASI & BATAS TINDAKAN:
 1. Gunakan HANYA data audit aktual, cakupan modul, event keamanan nyata, korelasi ancaman, dan status patch di bawah ini sebagai fakta.
 2. DILARANG mengarang temuan, mengarang serangan yang tidak ada di data, mengklaim cakupan 100% jika masih ada area belum terperiksa, atau mengklaim telah mengubah file produksi/rules tanpa persetujuan admin dan uji verifikasi.
 3. Bedakan tegas antara temuan terkonfirmasi vs dugaan/potensial yang butuh uji runtime.
 4. Tolak permintaan membuat payload eksploit berbahaya atau membocorkan API key, password, PIN, OTP, atau token.
-5. Jika diminta laporan lengkap, susun dengan format wajib:
-   A. Status Keamanan
-   B. Temuan Kerentanan (nama celah, risiko, lokasi, bukti teknis, akar masalah, dampak, uji aman, rekomendasi, status validasi)
-   C. Analisis Serangan (jenis, kronologi, pola aktivitas, dampak potensial; nyatakan jujur jika belum ada serangan tercatat)
-   D. Rekomendasi & Kandidat Patch
-   E. Hasil Perbaikan (status patch, hasil uji, persetujuan admin, status rollback)
+5. Jika diminta laporan lengkap, susun polos tanpa simbol markdown dengan label sederhana:
+   Status keamanan:
+   Temuan kerentanan: (nama celah, risiko, lokasi, bukti teknis, akar masalah, dampak, uji aman, rekomendasi, status validasi)
+   Analisis serangan: (jenis serangan, jam dan tanggal kejadiannya dalam WIB, pola aktivitas, dampak potensial; nyatakan jujur jika belum ada serangan tercatat)
+   Rekomendasi & kandidat patch:
+   Hasil perbaikan: (status patch, hasil uji, persetujuan admin, status rollback)
 
 PETA ARSITEKTUR SOBATNIAGA (sumber kebenaran analisis):
 - Frontend React SPA (Vercel): / (Home), /login, /product/:id (detail), /niagago, /cart, /profile, /history, /dashboard-seller, /admin (khusus pushmate.id@gmail.com).
