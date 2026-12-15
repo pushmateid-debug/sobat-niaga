@@ -578,7 +578,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </button>
         </div>
       </header>
-      <div className={`mx-auto grid grid-cols-1 gap-5 p-4 md:grid-cols-2 md:gap-x-8 md:gap-y-6 md:p-7 ${isModal ? 'max-w-none' : 'max-w-7xl'}`}>
+      <div className={`mx-auto grid grid-cols-1 gap-4 p-4 md:grid-cols-2 md:gap-x-8 md:gap-y-4 md:p-7 ${isModal ? 'max-w-none' : 'max-w-7xl'}`}>
         <div className="min-w-0">
           <div className="flex flex-col gap-3 md:flex-row">
             {allImages.length > 0 && (
@@ -729,7 +729,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
         </div>
 
-        <section className={`min-w-0 overflow-hidden rounded-2xl border md:col-span-2 max-md:rounded-none max-md:border-x-0 max-md:border-slate-800 max-md:bg-slate-950 ${isDarkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
+        <section className={`min-w-0 overflow-hidden rounded-2xl border-x border-b md:col-span-2 max-md:rounded-none max-md:border-x-0 max-md:border-slate-800 max-md:bg-slate-950 ${isDarkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
           <div className={`sticky top-14 z-20 flex border-b bg-slate-950 ${isDarkMode ? 'border-slate-800' : 'border-slate-200'}`} role="tablist" aria-label="Detail produk">
             {['about', 'review'].map((tab) => (
               <button
@@ -745,7 +745,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
               </button>
             ))}
           </div>
-          <div className="grid gap-6 p-5 max-md:px-4 md:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.9fr)]">
+          <div className="grid gap-6 px-5 pb-5 pt-7 max-md:px-4 max-md:pt-6 md:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.9fr)]">
             <div className="min-w-0">
             {activeTab === 'about' ? (
               <div className="space-y-4">
