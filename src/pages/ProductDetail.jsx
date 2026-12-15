@@ -67,6 +67,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
     ? suppliedProduct
     : fetchedProduct?.id === productId ? fetchedProduct : null;
   const [user, setUser] = useState(null);
+  const [isAuthResolved, setIsAuthResolved] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState('about');
@@ -99,6 +100,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+      setIsAuthResolved(true);
     });
     return () => unsubscribe();
   }, []);
@@ -476,6 +478,14 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
 
   const isProductLoading = isLoading || isFetchingProduct || (Boolean(productId) && !product && !fetchError);
   const visibleProductError = productError || fetchError;
+  const isModerationBlocked = Boolean(
+    product
+    && product.moderationStatus
+    && product.moderationStatus !== 'approved'
+    && isAuthResolved
+    && product.sellerId !== user?.uid
+    && user?.email !== 'pushmate.id@gmail.com'
+  );
   const reviewCount = Number(product?.reviewCount || reviews.length);
   const reviewAverage = Number(product?.rating) > 0
     ? Number(product.rating)
@@ -517,7 +527,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   );
 
   // Loading and missing-product states use the same presentation as the detail.
-  if (isProductLoading || !product) {
+  if (isProductLoading || !product || isModerationBlocked) {
     const statusContent = (
       <div className={`flex min-h-[320px] items-center justify-center p-8 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-white text-slate-900'}`}>
         {isProductLoading ? (
@@ -532,7 +542,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
         ) : (
           <div className="text-center px-6">
-            <p className="text-lg font-bold text-red-500 mb-4">{visibleProductError || 'Yah, Produk Gak Ditemukan, Bro! 😢'}</p>
+            <p className="text-lg font-bold text-red-500 mb-4">{visibleProductError || (isModerationBlocked ? 'Produk ini sedang dalam peninjauan admin dan belum dapat ditampilkan.' : 'Yah, Produk Gak Ditemukan, Bro! 😢')}</p>
             <button onClick={onBack} className="px-6 py-2 bg-sky-600 text-white rounded-xl font-bold">Kembali</button>
           </div>
         )}

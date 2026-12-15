@@ -358,8 +358,9 @@ const Home = ({ initialView = 'home' }) => {
     const unsubscribe = onValue(productsRef, (snapshot) => {
       const data = snapshot.val();
       const loadedProducts = data ? Object.keys(data).map(key => ({ id: key, ...data[key] })) : [];
-      // Filter Produk Aktif (isActive !== false) agar produk arsip tidak muncul
-      const activeProducts = loadedProducts.filter(p => p.isActive !== false);
+      // Hanya tampilkan produk aktif yang sudah approved admin. Produk lama
+      // tanpa moderationStatus dianggap approved agar katalog lama tetap tampil.
+      const activeProducts = loadedProducts.filter(p => p.isActive !== false && (!p.moderationStatus || p.moderationStatus === 'approved'));
       // Sort by createdAt descending (Terbaru paling atas/kiri)
       const sortedProducts = activeProducts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setProducts(sortedProducts);

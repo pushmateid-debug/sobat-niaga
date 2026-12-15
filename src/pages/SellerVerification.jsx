@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Swal from 'sweetalert2';
 import { Loader2 } from 'lucide-react';
 import { db } from '../config/firebase';
-import { ref, set } from 'firebase/database';
+import { ref, update } from 'firebase/database';
 import { useTheme } from '../context/ThemeContext';
 
 const SellerVerification = ({ user, onVerificationSuccess }) => {
@@ -32,22 +32,28 @@ const SellerVerification = ({ user, onVerificationSuccess }) => {
 
     try {
       // Simpan data seller ke Firebase Realtime Database
+      // Pendaftaran seller TIDAK langsung terverifikasi: status pending
+      // sampai admin menyetujui dari Admin Dashboard (Monitoring Seller).
+      // isVerifiedSeller:false membuat ini lolos Security Rules (hanya
+      // admin yang boleh mengubahnya menjadi true).
       const sellerData = {
         storeName,
         storeAddress,
         bankName,
         bankAccountNumber,
-        isVerifiedSeller: true, // Tandai sudah verifikasi
+        isVerifiedSeller: false,
+        verificationStatus: 'pending',
+        verificationSubmittedAt: new Date().toISOString(),
       };
 
-      await set(ref(db, `users/${user.uid}/sellerInfo`), sellerData);
+      await update(ref(db, `users/${user.uid}/sellerInfo`), sellerData);
 
       // Tampilkan SweetAlert2 notifikasi sukses
       Swal.fire({
         icon: 'success',
-        title: 'Wih, Toko Lo Resmi Buka!',
-        text: 'Selamat ber jualan di SobatNiaga!',
-        timer: 2000,
+        title: 'Pendaftaran Terkirim!',
+        text: 'Data toko kamu menunggu verifikasi admin. Dashboard seller akan terbuka setelah disetujui.',
+        timer: 3000,
         showConfirmButton: false,
       });
 

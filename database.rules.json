@@ -16,7 +16,7 @@
         ".write": "auth != null && ($uid == auth.uid || auth.token.email == 'pushmate.id@gmail.com')",
         
         "sellerInfo": {
-          ".validate": "auth.token.email == 'pushmate.id@gmail.com' || ( (!newData.hasChild('balance') || newData.child('balance').val() == data.child('balance').val()) && (!newData.hasChild('points_event') || newData.child('points_event').val() == data.child('points_event').val()) )",
+          ".validate": "auth.token.email == 'pushmate.id@gmail.com' || ( (!newData.hasChild('balance') || newData.child('balance').val() == data.child('balance').val()) && (!newData.hasChild('points_event') || newData.child('points_event').val() == data.child('points_event').val()) && (!newData.hasChild('isVerifiedSeller') || newData.child('isVerifiedSeller').val() == false || (data.hasChild('isVerifiedSeller') && newData.child('isVerifiedSeller').val() == data.child('isVerifiedSeller').val())) && (!newData.hasChild('isBlocked') || newData.child('isBlocked').val() == false || (data.hasChild('isBlocked') && newData.child('isBlocked').val() == data.child('isBlocked').val())) && (!newData.hasChild('isHidden') || newData.child('isHidden').val() == false || (data.hasChild('isHidden') && newData.child('isHidden').val() == data.child('isHidden').val())) )",
           "settledOrders": {
             ".validate": "auth.token.email == 'pushmate.id@gmail.com' || newData.val() == data.val()"
           }

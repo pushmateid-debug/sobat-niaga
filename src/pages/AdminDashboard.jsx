@@ -666,6 +666,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
           photoURL: data[uid].photoURL && typeof data[uid].photoURL === 'string' ? data[uid].photoURL : '',
           storeName: data[uid].sellerInfo.storeName || '',
           isVerifiedSeller: data[uid].sellerInfo.isVerifiedSeller === true,
+          isHidden: data[uid].sellerInfo.isHidden === true,
+          isBlocked: data[uid].sellerInfo.isBlocked === true,
           storeAddress: data[uid].sellerInfo.storeAddress || ''
         }))
         .sort((a, b) => (Number(b.isVerifiedSeller) - Number(a.isVerifiedSeller)) || (a.storeName || a.displayName).localeCompare(b.storeName || b.displayName));
@@ -2538,6 +2540,106 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       : date.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
+  const applySellerModerationUpdates = async (updates) => {
+    const entries = Object.entries(updates);
+    for (let i = 0; i < entries.length; i += 400) {
+      const chunk = {};
+      entries.slice(i, i + 400).forEach(([path, value]) => { chunk[path] = value; });
+      await update(ref(realDb), chunk);
+    }
+  };
+
+  const confirmSellerModeration = async (title, text) => {
+    const result = await Swal.fire({
+      title,
+      text,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Ya, Lanjutkan',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#e11d48'
+    });
+    return result.isConfirmed;
+  };
+
+  const handleModerateProduct = async (product, nextStatus) => {
+    const actionLabel = nextStatus === 'approved' ? 'APPROVE' : 'SEMBUNYIKAN';
+    if (!await confirmSellerModeration(`${actionLabel} Produk?`, `"${product.name || 'Produk ini'}" akan berstatus ${nextStatus} di halaman utama.`)) return;
+    try {
+      await applySellerModerationUpdates({
+        [`products/${product.id}/moderationStatus`]: nextStatus,
+        [`products/${product.id}/moderationReviewedAt`]: new Date().toISOString()
+      });
+      Swal.fire({ toast: true, position: 'top', icon: 'success', title: nextStatus === 'approved' ? 'Produk disetujui & tampil di utama' : 'Produk disembunyikan', timer: 1800, showConfirmButton: false });
+    } catch (error) {
+      console.error('Gagal moderasi produk:', error);
+      Swal.fire('Gagal Moderasi', error.message || 'Terjadi kesalahan saat memperbarui produk.', 'error');
+    }
+  };
+
+  const handleApproveSeller = async (seller) => {
+    if (!await confirmSellerModeration('Setujui Seller?', `Akun ${seller.storeName || seller.displayName || seller.email} akan berstatus Terverifikasi.`)) return;
+    try {
+      await applySellerModerationUpdates({
+        [`users/${seller.uid}/sellerInfo/isVerifiedSeller`]: true,
+        [`users/${seller.uid}/sellerInfo/verificationStatus`]: 'approved'
+      });
+      Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'Seller disetujui', timer: 1800, showConfirmButton: false });
+    } catch (error) {
+      console.error('Gagal menyetujui seller:', error);
+      Swal.fire('Gagal', error.message || 'Terjadi kesalahan saat menyetujui seller.', 'error');
+    }
+  };
+
+  const handleToggleSellerHidden = async (seller) => {
+    const nextHidden = !seller.isHidden;
+    const title = nextHidden ? 'Sembunyikan Seller?' : 'Tampilkan Seller?';
+    const text = nextHidden
+      ? `Semua produk approved milik ${seller.storeName || seller.email} akan disembunyikan dari halaman utama.`
+      : `Produk ${seller.storeName || seller.email} yang disembunyikan admin akan tampil lagi di halaman utama.`;
+    if (!await confirmSellerModeration(title, text)) return;
+    try {
+      const updates = { [`users/${seller.uid}/sellerInfo/isHidden`]: nextHidden };
+      (sellerMonitorProducts[seller.uid] || []).forEach((product) => {
+        if (nextHidden && (!product.moderationStatus || product.moderationStatus === 'approved')) {
+          updates[`products/${product.id}/moderationStatus`] = 'hidden';
+        }
+        if (!nextHidden && product.moderationStatus === 'hidden') {
+          updates[`products/${product.id}/moderationStatus`] = 'approved';
+        }
+      });
+      await applySellerModerationUpdates(updates);
+      Swal.fire({ toast: true, position: 'top', icon: 'success', title: nextHidden ? 'Seller disembunyikan' : 'Seller ditampilkan lagi', timer: 1800, showConfirmButton: false });
+    } catch (error) {
+      console.error('Gagal mengubah visibilitas seller:', error);
+      Swal.fire('Gagal', error.message || 'Terjadi kesalahan saat mengubah visibilitas seller.', 'error');
+    }
+  };
+
+  const handleToggleSellerBlocked = async (seller) => {
+    const nextBlocked = !seller.isBlocked;
+    const title = nextBlocked ? 'BLOKIR Seller?' : 'Buka Blokir Seller?';
+    const text = nextBlocked
+      ? `Akun ${seller.storeName || seller.email} diblokir dan semua produknya ditarik dari halaman utama (status blocked).`
+      : `Blokir ${seller.storeName || seller.email} dibuka. Produk yang terblokir kembali ke status pending dan harus di-approve ulang.`;
+    if (!await confirmSellerModeration(title, text)) return;
+    try {
+      const updates = { [`users/${seller.uid}/sellerInfo/isBlocked`]: nextBlocked };
+      (sellerMonitorProducts[seller.uid] || []).forEach((product) => {
+        if (nextBlocked) {
+          updates[`products/${product.id}/moderationStatus`] = 'blocked';
+        } else if (product.moderationStatus === 'blocked') {
+          updates[`products/${product.id}/moderationStatus`] = 'pending';
+        }
+      });
+      await applySellerModerationUpdates(updates);
+      Swal.fire({ toast: true, position: 'top', icon: 'success', title: nextBlocked ? 'Seller diblokir' : 'Blokir seller dibuka', timer: 1800, showConfirmButton: false });
+    } catch (error) {
+      console.error('Gagal memblokir/membuka blokir seller:', error);
+      Swal.fire('Gagal', error.message || 'Terjadi kesalahan saat mengubah blokir seller.', 'error');
+    }
+  };
+
   const copySellerText = async (text, label) => {
     if (!text) return;
     try {
@@ -3838,6 +3940,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-yellow-100 text-yellow-700 text-[10px] font-bold">Belum Terverifikasi</span>
                               )}
+                              {seller.isBlocked && <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">Diblokir</span>}
+                              {seller.isHidden && !seller.isBlocked && <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-600 text-[10px] font-bold">Disembunyikan</span>}
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isDarkMode ? 'bg-slate-700 text-gray-300' : 'bg-gray-100 text-gray-600'}`}>{sellerProducts.length} Produk</span>
                             </div>
                             <p className="text-xs text-gray-500 truncate mt-0.5 flex items-center gap-1"><Mail size={12} className="shrink-0" /> {seller.email || '-'}</p>
@@ -3869,6 +3973,17 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                             {isExpanded ? 'Tutup Produk' : `Lihat Produk (${sellerProducts.length})`}
                             <ChevronDown size={14} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                           </button>
+                          {!seller.isVerifiedSeller && (
+                            <button type="button" onClick={() => handleApproveSeller(seller)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors">
+                              <Check size={13} /> Setujui Seller
+                            </button>
+                          )}
+                          <button type="button" onClick={() => handleToggleSellerHidden(seller)} className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold transition-colors ${isDarkMode ? 'border-slate-600 text-gray-200 hover:bg-slate-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
+                            {seller.isHidden ? 'Tampilkan Seller' : 'Sembunyikan Seller'}
+                          </button>
+                          <button type="button" onClick={() => handleToggleSellerBlocked(seller)} className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold transition-colors ${seller.isBlocked ? 'border-emerald-600 text-emerald-600 hover:bg-emerald-50' : 'border-rose-600 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'}`}>
+                            {seller.isBlocked ? 'Buka Blokir' : 'Blokir Seller'}
+                          </button>
                         </div>
                       </div>
 
@@ -3885,11 +4000,17 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                               )}
                               <div className="min-w-0 flex-1">
                                 <p className="text-sm font-bold truncate">{product.name || 'Tanpa Nama'}</p>
-                                <p className="text-[11px] text-gray-500 truncate">{product.category || 'Tanpa Kategori'} • {formatRupiah(product.price || 0)} • Upload: {formatSellerProductTime(product.createdAt)}</p>
+                                <p className="text-[11px] text-gray-500 truncate">{product.category || 'Tanpa Kategori'} • {formatRupiah(product.price || 0)} • Upload: {formatSellerProductTime(product.createdAt)} • Moderasi: <span className="font-bold">{product.moderationStatus || 'approved'}</span></p>
                               </div>
                               <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${product.isActive === false ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-700'}`}>
                                 {product.isActive === false ? 'Nonaktif' : 'Aktif'}
                               </span>
+                              {product.moderationStatus !== 'approved' && (
+                                <button type="button" onClick={() => handleModerateProduct(product, 'approved')} className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 transition-colors">Approve</button>
+                              )}
+                              {(product.moderationStatus === 'approved' || !product.moderationStatus) && (
+                                <button type="button" onClick={() => handleModerateProduct(product, 'hidden')} className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shrink-0 transition-colors">Sembunyikan</button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => window.open(`/product/${encodeURIComponent(product.id)}`, '_blank', 'noopener')}

@@ -465,7 +465,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
 
   // Callback function dari SellerVerification
   const handleVerificationSuccess = (sellerData) => {
-    setIsVerifiedSeller(true);
+    setIsVerifiedSeller(sellerData.isVerifiedSeller === true);
     setSellerInfo(sellerData);
   };
 
@@ -551,6 +551,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
           return null;
         })(),
         sellerId: user.uid, // Penting buat query
+        ...(editingProductId ? {} : { moderationStatus: 'pending', moderationSubmittedAt: new Date().toISOString() }),
         storeName: sellerInfo?.storeName || 'Toko',
         updatedAt: new Date().toISOString(),
         isActive: productForm.isActive !== undefined ? productForm.isActive : true
@@ -1725,7 +1726,15 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         {/* Dynamic Content Switcher */}
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
           {!isVerifiedSeller ? (
+            (sellerInfo?.verificationStatus === 'pending' ? (
+            <div className={`rounded-2xl border p-6 text-center ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+              <Clock size={32} className="mx-auto text-amber-500 mb-3" />
+              <h3 className="font-bold text-base mb-1">Menunggu Verifikasi Admin</h3>
+              <p className="text-sm text-gray-500">Data toko kamu sudah terkirim dan sedang ditinjau admin. Setelah disetujui, dashboard seller akan terbuka otomatis di sini.</p>
+            </div>
+          ) : (
             <SellerVerification user={user} onVerificationSuccess={handleVerificationSuccess} />
+          ))
           ) : (
             <div className="max-w-6xl mx-auto space-y-8">
               
@@ -2409,7 +2418,15 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
       <div className={`md:hidden flex-1 overflow-y-auto w-full md:flex-1`}>
           {!isVerifiedSeller ? (
             <div className="p-4">
-              <SellerVerification user={user} onVerificationSuccess={handleVerificationSuccess} />
+              (sellerInfo?.verificationStatus === 'pending' ? (
+            <div className={`rounded-2xl border p-6 text-center ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+              <Clock size={32} className="mx-auto text-amber-500 mb-3" />
+              <h3 className="font-bold text-base mb-1">Menunggu Verifikasi Admin</h3>
+              <p className="text-sm text-gray-500">Data toko kamu sudah terkirim dan sedang ditinjau admin. Setelah disetujui, dashboard seller akan terbuka otomatis di sini.</p>
+            </div>
+          ) : (
+            <SellerVerification user={user} onVerificationSuccess={handleVerificationSuccess} />
+          ))
             </div>
           ) : (
             <>
@@ -3110,6 +3127,9 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                         <p className="font-price text-sky-600 font-bold text-xs tracking-wide">Rp {parseInt(prod.price).toLocaleString('id-ID')}</p>
                         <p className="text-xs text-gray-500">Stok: {prod.stock}</p>
                         {!prod.isActive && <span className="text-[10px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-bold">Diarsipkan</span>}
+                        {prod.moderationStatus === 'pending' && <span className="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-bold">Menunggu Moderasi Admin</span>}
+                        {prod.moderationStatus === 'hidden' && <span className="text-[10px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-bold">Disembunyikan Admin</span>}
+                        {prod.moderationStatus === 'blocked' && <span className="text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-bold">Diblokir</span>}
                       </div>
                       <div className="flex flex-col gap-1 justify-center">
                         <button onClick={() => handleEditClick(prod)} className={`p-1.5 rounded-lg shadow-sm border ${isDarkMode ? 'bg-slate-600 border-slate-500 text-gray-300 hover:text-blue-400' : 'bg-white border-gray-100 text-gray-400 hover:text-blue-500'}`}><Edit size={14} /></button>
