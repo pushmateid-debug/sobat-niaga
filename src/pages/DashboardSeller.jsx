@@ -996,7 +996,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
 
   // Handle Proses Pesanan & Generate Resi
   const handleProcessOrder = async (orderIds, isJasa = false) => {
-    const ids = Array.isArray(orderIds) ? orderIds : [orderIds];
+    const ids = (Array.isArray(orderIds) ? orderIds : [orderIds]).filter(Boolean);
     
     // Ambil resi yang sudah ada dari order pertama di batch ini (jika ada)
     const firstOrder = sellerOrders.find(o => o.id === ids[0]);
@@ -1047,7 +1047,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
           Swal.fire('Berhasil!', 'Status pesanan telah diupdate.', 'success');
         } catch (error) {
           console.error("Error processing order:", error);
-          Swal.fire('Error', 'Gagal mengupdate status pesanan.', 'error');
+          Swal.fire('Error', `Gagal mengupdate status pesanan. ${error?.message || 'Coba lagi.'}`, 'error');
         }
       }
     });
@@ -1217,7 +1217,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
 
   // Handle Terima Pesanan Makanan (Niaga Food)
   const handleAcceptFoodOrder = async (orderIds) => {
-    const ids = Array.isArray(orderIds) ? orderIds : [orderIds];
+    const ids = (Array.isArray(orderIds) ? orderIds : [orderIds]).filter(Boolean);
     Swal.fire({
       title: 'Terima Pesanan Ini?',
       text: "Status akan diubah menjadi 'Dimasak'. Pastikan Anda siap menyiapkannya.",
@@ -1274,7 +1274,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
           Swal.fire('Pesanan Diterima!', 'Segera siapkan pesanan untuk pelanggan.', 'success');
         } catch (error) {
           console.error("Error accepting food order:", error);
-          Swal.fire('Error', 'Gagal menerima pesanan.', 'error');
+          Swal.fire('Error', `Gagal menerima pesanan. ${error?.message || 'Coba lagi.'}`, 'error');
         }
       }
     });
@@ -2110,9 +2110,9 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                                     <div className="flex gap-2">
                                                         {order.status === 'processed' ? (
                                                             isNiagaFoodOrder ? (
-                                                                <button onClick={() => handleAcceptFoodOrder(order.orderIds)} className="text-white bg-green-600 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-green-700 transition-colors shadow-sm">Terima & Masak</button>
+                                                                <button onClick={() => handleAcceptFoodOrder(order.orderIds || order.id)} className="text-white bg-green-600 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-green-700 transition-colors shadow-sm">Terima & Masak</button>
                                                             ) : (
-                                                                <button onClick={() => handleProcessOrder(order.orderIds, isJasa)} className="text-white bg-sky-600 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-sky-700 transition-colors shadow-sm">{isJasa ? 'Tandai Selesai' : 'Proses & Kirim'}</button>
+                                                                <button onClick={() => handleProcessOrder(order.orderIds || order.id, isJasa)} className="text-white bg-sky-600 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-sky-700 transition-colors shadow-sm">{isJasa ? 'Tandai Selesai' : 'Proses & Kirim'}</button>
                                                             )
                                                         ) : (
                                                             <button className="p-1.5 rounded-lg bg-gray-100 dark:bg-slate-700 text-gray-500 hover:text-sky-600 transition-colors">
@@ -3193,9 +3193,9 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                 <td className="px-6 py-4">
                                     {order.status === 'processed' && (
                                         isNiagaFoodOrder ? (
-                                            <button onClick={() => handleAcceptFoodOrder(order.orderIds)} className="text-white bg-green-600 px-4 py-2 rounded-lg text-xs font-bold hover:bg-green-700 shadow-sm transition-colors">Terima & Siapkan</button>
+                                            <button onClick={() => handleAcceptFoodOrder(order.orderIds || order.id)} className="text-white bg-green-600 px-4 py-2 rounded-lg text-xs font-bold hover:bg-green-700 shadow-sm transition-colors">Terima & Siapkan</button>
                                         ) : (
-                                            <button onClick={() => handleProcessOrder(order.orderIds, isJasa)} className="text-white bg-sky-600 px-4 py-2 rounded-lg text-xs font-bold hover:bg-sky-700 shadow-sm transition-colors">{isJasa ? 'Tandai Selesai' : 'Proses & Kirim'}</button>
+                                            <button onClick={() => handleProcessOrder(order.orderIds || order.id, isJasa)} className="text-white bg-sky-600 px-4 py-2 rounded-lg text-xs font-bold hover:bg-sky-700 shadow-sm transition-colors">{isJasa ? 'Tandai Selesai' : 'Proses & Kirim'}</button>
                                         )
                                     )}
                                     {order.status === 'waiting_verification' && <span className="text-xs text-gray-400 italic">Menunggu Admin</span>}

@@ -599,28 +599,34 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             </p>
           </div>
           
+          {showCopyToast && (
+            <div className="mb-3 flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-lg copy-toast-anim">
+              <CheckCircle size={14} className="shrink-0" /> Nomor rekening disalin
+            </div>
+          )}
+
           <p className={`text-sm mb-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Transfer ke Rekening Pusat:</p>
 
           {/* Pilihan Metode Bayar */}
-          <div className={`flex p-1 rounded-xl border mb-4 ${isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-gray-100 border-gray-200'}`} role="tablist" aria-label="Metode pembayaran">
+          <p className={`text-xs font-bold mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>Pilih Metode Pembayaran</p>
+          <div className="space-y-2 mb-4" role="radiogroup" aria-label="Metode pembayaran">
             {[
-              { id: 'transfer', label: 'Transfer Bank', Icon: Banknote },
-              { id: 'qris', label: 'Scan QRIS', Icon: CreditCard },
-              { id: 'saldo', label: 'Saldo Profil', Icon: Wallet }
-            ].map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={paymentMethod === id}
-                onClick={() => setPaymentMethod(id)}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-all ${paymentMethod === id ? (isDarkMode ? 'bg-sky-600 text-white shadow-sm' : 'bg-white text-sky-700 shadow-sm') : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}
-              >
-                <Icon size={16} className="shrink-0" />
-                <span className="truncate">{label}</span>
+              { id: 'saldo', label: 'Saldo Profil', Icon: Wallet, hint: 'Bayar instan dari saldo' },
+              { id: 'transfer', label: 'Transfer Bank', Icon: Banknote, hint: 'Ke rekening pusat SobatNiaga' },
+              { id: 'qris', label: 'Scan QRIS', Icon: CreditCard, hint: 'Semua e-wallet & m-banking' }
+            ].map(({ id, label, Icon, hint }) => (
+              <button key={id} type="button" role="radio" aria-checked={paymentMethod === id} onClick={() => setPaymentMethod(id)} className={`w-full flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${paymentMethod === id ? (isDarkMode ? 'border-sky-500 bg-sky-900/30 text-sky-400' : 'border-sky-600 bg-sky-50 text-sky-700') : (isDarkMode ? 'border-slate-700 bg-slate-900/60 text-gray-400 hover:border-slate-600' : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300')}`}>
+                <Icon size={18} className="shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-bold leading-tight">{label}</span>
+                  <span className="block text-[10px] opacity-70 leading-tight">{hint}</span>
+                </span>
+                <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${paymentMethod === id ? 'border-sky-500 bg-sky-500' : 'border-gray-400'}`}>{paymentMethod === id && <span className="h-1.5 w-1.5 rounded-full bg-white" />}</span>
               </button>
             ))}
           </div>
+
+
 
 
           {/* Detail Pembayaran Dinamis */}
@@ -764,15 +770,6 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
           </button>
         </div>
       </div>
-      )}
-
-      {/* Toast berhasil menyalin nomor rekening */}
-      {showCopyToast && (
-        <div className="fixed top-4 inset-x-0 z-[70] flex justify-center pointer-events-none px-4">
-          <div className="flex items-center gap-2 rounded-full bg-slate-900/95 text-white px-4 py-2 text-xs font-bold shadow-2xl animate-in slide-in-from-top-2 fade-in">
-            <CheckCircle size={14} className="text-emerald-400" /> Nomor rekening disalin
-          </div>
-        </div>
       )}
 
       {/* Modal Zoom QRIS */}

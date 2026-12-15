@@ -169,3 +169,20 @@ body {
   overflow-y: auto; /* Allow scrolling inside container */
   height: auto !important; /* Override default height */
 }
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes copy-toast-seq {
+  0% { opacity: 0; transform: translateX(24px); }
+  15% { opacity: 1; transform: translateX(0); }
+  80% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(10px); }
+}
+.copy-toast-anim {
+  animation: copy-toast-seq 2.5s ease forwards;
+}

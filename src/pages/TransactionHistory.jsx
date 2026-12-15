@@ -554,17 +554,6 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
       )}
 
       <div className={`max-w-3xl mx-auto p-4 lg:p-6 space-y-4 ${mainTab === 'food' ? 'mt-0' : ''}`}>
-        {/* Visual Indicator untuk Tab Diverifikasi */}
-        {mainTab === 'products' && activeTab === 'waiting_verification' && (
-          <div className={`p-4 rounded-xl flex gap-3 items-start mb-2 border ${isDarkMode ? 'bg-blue-900/30 border-blue-800/50' : 'bg-blue-50 border-blue-200'}`}>
-            <ShieldAlert className={isDarkMode ? 'text-blue-400' : 'text-blue-600'} size={20} />
-            <div>
-              <p className={`text-sm font-bold ${isDarkMode ? 'text-blue-200' : 'text-blue-800'}`}>Sedang Diverifikasi Admin</p>
-              <p className={`text-xs mt-1 ${isDarkMode ? 'text-blue-300' : 'text-blue-700'}`}>Admin sedang mengecek bukti transfermu. Mohon tunggu sebentar ya, status akan berubah otomatis.</p>
-            </div>
-          </div>
-        )}
-
         {isLoading ? (
           <div className={`text-center py-10 animate-pulse ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Memuat riwayat...</div>
         ) : filteredOrders.length === 0 ? (
