@@ -542,13 +542,13 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   }
 
   const productContent = (
-    <div className={`product-detail-page transition-colors duration-300 ${isModal ? 'min-h-0 pb-0' : `min-h-screen ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-white text-gray-900'} max-md:bg-slate-950 max-md:text-white max-md:pb-24`}`}>
-      {!isModal && <header className="product-mobile-header sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-800 bg-slate-950/95 px-3 text-white backdrop-blur-md md:hidden">
-        <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 items-center justify-center rounded-full text-slate-200"><ArrowLeft size={21} /></button>
+    <div className={`product-detail-page transition-colors duration-300 ${isModal ? 'min-h-0 pb-0' : `min-h-screen ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-white text-gray-900'} max-md:pb-24`}`}>
+      {!isModal && <header className={`product-mobile-header sticky top-0 z-30 flex h-14 items-center justify-between border-b px-3 backdrop-blur-md md:hidden ${isDarkMode ? 'border-slate-800 bg-slate-950/95 text-white' : 'border-slate-200 bg-white/95 text-slate-900'}`}>
+        <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 items-center justify-center rounded-full"><ArrowLeft size={21} /></button>
         <span className="text-base font-black tracking-tight"><span className="text-cyan-400">Sobat</span><span className="text-amber-300">Niaga</span></span>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={handleShareOptions} aria-label="Bagikan produk" className="flex h-10 w-10 items-center justify-center rounded-full text-slate-200"><Share2 size={19} /></button>
-          <button type="button" onClick={() => onGoToCart?.()} aria-label={`Keranjang, ${cartCount} produk`} className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-200"><ShoppingCart size={20} />{cartCount > 0 && <span className="absolute right-0 top-0 min-w-4 rounded-full bg-cyan-400 px-1 text-[10px] font-bold leading-4 text-slate-950">{cartCount > 99 ? '99+' : cartCount}</span>}</button>
+          <button type="button" onClick={handleShareOptions} aria-label="Bagikan produk" className="flex h-10 w-10 items-center justify-center rounded-full"><Share2 size={19} /></button>
+          <button type="button" onClick={() => onGoToCart?.()} aria-label={`Keranjang, ${cartCount} produk`} className="relative flex h-10 w-10 items-center justify-center rounded-full"><ShoppingCart size={20} />{cartCount > 0 && <span className="absolute right-0 top-0 min-w-4 rounded-full bg-cyan-400 px-1 text-[10px] font-bold leading-4 text-slate-950">{cartCount > 99 ? '99+' : cartCount}</span>}</button>
         </div>
       </header>}
       <header className={`hidden border-b backdrop-blur-md md:sticky md:top-0 md:z-30 md:block ${isDarkMode ? 'bg-slate-900/95 border-slate-800' : 'bg-white/95 border-gray-200'}`}>
@@ -631,7 +631,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           <div className="space-y-4">
             <div>
               <span className="inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-500">{product?.category || 'Produk SobatNiaga'}</span>
-              <h1 className={`mt-3 text-2xl font-bold leading-tight max-md:text-white md:text-3xl ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{product?.name || 'Nama Produk'}</h1>
+              <h1 className={`mt-3 text-2xl font-bold leading-tight md:text-3xl ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{product?.name || 'Nama Produk'}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-400">
                 {hasProductRating && (
                   <span className="inline-flex items-center gap-1.5 font-semibold text-amber-500">
@@ -651,7 +651,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             </div>
 
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className={`text-3xl font-black max-md:text-2xl max-md:text-amber-300 ${isDarkMode ? 'text-amber-300' : 'text-sky-700'}`}>Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
+              <span className={`text-3xl font-black max-md:text-2xl ${isDarkMode ? 'text-amber-300' : 'text-sky-700'}`}>Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
               {Number(product?.originalPrice) > Number(product?.price) && (
                 <>
                   <span className="text-sm text-slate-400 line-through">Rp {Number(product.originalPrice).toLocaleString('id-ID')}</span>
@@ -690,21 +690,21 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
 
             <div className="flex items-center gap-3">
               <span className="text-sm font-semibold text-slate-400">Jumlah</span>
-              <div className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1">
+              <div className={`inline-flex items-center gap-1 rounded-xl border p-1 ${isDarkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-300 bg-white'}`}>
                 <button
                   type="button"
                   aria-label="Kurangi jumlah produk"
                   onClick={() => setQuantity((current) => Math.max(1, current - 1))}
                   disabled={quantity <= 1}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-lg font-bold text-white transition hover:bg-slate-700 hover:text-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg text-lg font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${isDarkMode ? 'bg-slate-800 text-white hover:bg-slate-700 hover:text-sky-400' : 'bg-slate-100 text-slate-800 hover:bg-slate-200 hover:text-sky-600'}`}
                 >−</button>
-                <span aria-live="polite" className="min-w-12 text-center text-sm font-bold text-white">{quantity}</span>
+                <span aria-live="polite" className={`min-w-12 text-center text-sm font-bold ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{quantity}</span>
                 <button
                   type="button"
                   aria-label="Tambah jumlah produk"
                   onClick={() => setQuantity((current) => current + 1)}
                   disabled={availableStock > 0 && quantity >= availableStock}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-lg font-bold text-white transition hover:bg-slate-700 hover:text-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg text-lg font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${isDarkMode ? 'bg-slate-800 text-white hover:bg-slate-700 hover:text-sky-400' : 'bg-slate-100 text-slate-800 hover:bg-slate-200 hover:text-sky-600'}`}
                 >+</button>
               </div>
               {Number.isFinite(availableStock) && availableStock > 0 && <span className="text-xs text-slate-500">Stok {availableStock}</span>}
@@ -729,8 +729,8 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
         </div>
 
-        <section className={`min-w-0 overflow-clip rounded-2xl border-x border-b md:col-span-2 max-md:rounded-none max-md:border-x-0 max-md:border-slate-800 max-md:bg-slate-950 ${isDarkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
-          <div className={`sticky top-14 z-20 flex border-b bg-slate-950 ${isDarkMode ? 'border-slate-800' : 'border-slate-200'}`} role="tablist" aria-label="Detail produk">
+        <section className={`min-w-0 overflow-clip rounded-2xl border-x border-b md:col-span-2 max-md:rounded-none max-md:border-x-0 ${isDarkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
+          <div className={`sticky top-14 z-20 flex border-b ${isDarkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-white'}`} role="tablist" aria-label="Detail produk">
             {['about', 'review'].map((tab) => (
               <button
                 key={tab}
@@ -751,7 +751,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
               <div className="space-y-4">
                 <section>
                   <h2 className="mb-2 text-base font-bold">Deskripsi Produk</h2>
-                  <p className={`whitespace-pre-line text-sm leading-6 max-md:text-slate-300 ${isDarkMode ? 'text-slate-300' : 'text-slate-600'} ${!isDescExpanded ? 'line-clamp-5' : ''}`}>
+                  <p className={`whitespace-pre-line text-sm leading-6 ${isDarkMode ? 'text-slate-300' : 'text-slate-600'} ${!isDescExpanded ? 'line-clamp-5' : ''}`}>
                     {product?.description || 'Tidak ada deskripsi untuk produk ini.'}
                   </p>
                   {(product?.description || '').length > 260 && (
@@ -780,7 +780,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                   <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{reviewError}</p>
                 ) : (
                   <>
-                    <section className={`flex scroll-mt-32 flex-col gap-4 rounded-xl p-4 max-md:bg-slate-900 sm:flex-row sm:items-center ${isDarkMode ? 'bg-slate-950' : 'bg-slate-50'}`}>
+                    <section className={`flex scroll-mt-32 flex-col gap-4 rounded-xl p-4 sm:flex-row sm:items-center ${isDarkMode ? 'bg-slate-950' : 'bg-slate-50'}`}>
                       <div className="min-w-32 text-center">
                         <p className="text-3xl font-black">{reviewAverage > 0 ? reviewAverage.toFixed(1) : '—'}</p>
                         <div className="my-1 flex justify-center text-amber-400">{[1, 2, 3, 4, 5].map((star) => <Star key={star} size={14} fill={star <= Math.round(reviewAverage) ? 'currentColor' : 'none'} />)}</div>
@@ -807,7 +807,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                         ...(Array.isArray(review.photos) ? review.photos : [])
                       ].filter(Boolean);
                       return (
-                        <article key={review.id} className={`rounded-xl border p-4 max-md:border-slate-800 ${isDarkMode ? 'border-slate-800' : 'border-slate-200'}`}>
+                        <article key={review.id} className={`rounded-xl border p-4 ${isDarkMode ? 'border-slate-800' : 'border-slate-200'}`}>
                           <div className="flex items-center gap-3">
                             {review.buyerPhoto ? <img src={review.buyerPhoto} alt="" className="h-9 w-9 rounded-full object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-slate-600"><User size={17} /></div>}
                             <div className="min-w-0 flex-1">
@@ -831,7 +831,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
               </div>
             )}
             </div>
-            <section className={`min-w-0 self-start rounded-2xl border p-4 max-md:border-slate-800 max-md:bg-slate-900 ${isDarkMode ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'}`}>
+            <section className={`min-w-0 self-start rounded-2xl border p-4 ${isDarkMode ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'}`}>
               <h2 className="text-base font-bold">Informasi Penjual</h2>
               <div className="mt-3 flex min-w-0 items-center gap-3">
                 {sellerPhoto && (
@@ -870,8 +870,8 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
         </section>
       </div>
-      {!isModal && <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-2 border-t border-slate-800 bg-slate-950/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:hidden">
-        <button type="button" onClick={() => handleAddToCart(false)} disabled={isAdding} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cyan-400 px-2 text-center text-xs font-bold leading-tight text-cyan-300 disabled:opacity-60"><ShoppingCart size={17} />{isAdding ? 'Memproses…' : <>Tambah ke<br />Keranjang</>}</button>
+      {!isModal && <div className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-2 border-t px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:hidden ${isDarkMode ? 'border-slate-800 bg-slate-950/95' : 'border-slate-200 bg-white/95'}`}>
+        <button type="button" onClick={() => handleAddToCart(false)} disabled={isAdding} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cyan-400 px-2 text-center text-xs font-bold leading-tight disabled:opacity-60 ${isDarkMode ? 'text-cyan-300' : 'text-cyan-700'}`}><ShoppingCart size={17} />{isAdding ? 'Memproses…' : <>Tambah ke<br />Keranjang</>}</button>
         <button type="button" onClick={() => handleAddToCart(true)} disabled={isAdding} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 text-center text-xs font-black leading-tight text-slate-950 disabled:opacity-60"><ShoppingBag size={17} />Pesan Sekarang</button>
       </div>}
     </div>
