@@ -5,7 +5,7 @@ import {
   Send, Check, ShoppingBag, Zap, LayoutTemplate, Save, Shield, MoreVertical, Trash2,
   LogOut, TrendingUp, CreditCard, Loader2, ZoomIn, User, ArrowLeft, Search,
   Info, FileText, Lock, HelpCircle, Trophy, Crown, Target, ChevronDown, ChevronRight, Clock,
-  Eye, Mail, HeartHandshake, UtensilsCrossed, Music, Volume2, Upload, Film, Calendar as CalendarIcon, Brain, Bot, Database,
+  Eye, Mail, Copy, HeartHandshake, UtensilsCrossed, Music, Volume2, Upload, Film, Calendar as CalendarIcon, Brain, Bot, Database,
   AlertTriangle, RefreshCw, CheckCircle2
 } from 'lucide-react';
 import { dbFirestore, db as realDb, auth, storage } from '../config/firebase';
@@ -223,6 +223,10 @@ const AdminDashboard = ({ onBack, user }) => {
   const [withdrawalRequests, setWithdrawalRequests] = useState([]); // State Antrean Pencairan
   const [drivers, setDrivers] = useState([]); // State Daftar Driver (Saldo)
   const [sellers, setSellers] = useState([]); // State Daftar Penjual
+  const [sellerMonitorAccounts, setSellerMonitorAccounts] = useState([]);
+  const [sellerMonitorProducts, setSellerMonitorProducts] = useState({});
+  const [sellerMonitorSearch, setSellerMonitorSearch] = useState('');
+  const [expandedSellerUid, setExpandedSellerUid] = useState(null);
   const [payouts, setPayouts] = useState([]); // State Riwayat Pencairan
   const [selectedImage, setSelectedImage] = useState(null);
   const [selectedTransaction, setSelectedTransaction] = useState(null);
@@ -644,6 +648,46 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     });
     return () => unsubscribe();
   }, []);
+
+  // Monitoring Seller: SEMUA akun seller (terverifikasi & belum) + produk per seller.
+  // Produk hanya DIBACA untuk pelacakan; tidak ada produk yang dihapus/diubah di sini.
+  useEffect(() => {
+    if (activeTab !== 'seller_monitoring') return undefined;
+
+    const unsubUsers = onValue(ref(realDb, 'users'), (snapshot) => {
+      const data = snapshot.exists() ? (snapshot.val() || {}) : {};
+      const list = Object.keys(data)
+        .filter((uid) => data[uid]?.sellerInfo && typeof data[uid].sellerInfo === 'object')
+        .map((uid) => ({
+          uid,
+          email: data[uid].email || '',
+          displayName: data[uid].displayName || '',
+          phoneNumber: data[uid].phoneNumber || '',
+          photoURL: data[uid].photoURL && typeof data[uid].photoURL === 'string' ? data[uid].photoURL : '',
+          storeName: data[uid].sellerInfo.storeName || '',
+          isVerifiedSeller: data[uid].sellerInfo.isVerifiedSeller === true,
+          storeAddress: data[uid].sellerInfo.storeAddress || ''
+        }))
+        .sort((a, b) => (Number(b.isVerifiedSeller) - Number(a.isVerifiedSeller)) || (a.storeName || a.displayName).localeCompare(b.storeName || b.displayName));
+      setSellerMonitorAccounts(list);
+    });
+
+    const unsubProducts = onValue(ref(realDb, 'products'), (snapshot) => {
+      const data = snapshot.exists() ? (snapshot.val() || {}) : {};
+      const grouped = {};
+      Object.keys(data).forEach((productId) => {
+        const product = data[productId] || {};
+        const sid = product.sellerId;
+        if (!sid) return;
+        if (!grouped[sid]) grouped[sid] = [];
+        grouped[sid].push({ id: productId, ...product });
+      });
+      Object.values(grouped).forEach((items) => items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+      setSellerMonitorProducts(grouped);
+    });
+
+    return () => { unsubUsers(); unsubProducts(); };
+  }, [activeTab]);
 
   // Fetch Drivers (Realtime DB - Users with role driver)
   useEffect(() => {
@@ -2456,6 +2500,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     { id: 'order_control', label: 'Kontrol & Reset Pesanan', icon: <Trash2 size={20} />, badge: orderStageCounts.total },
     { id: 'drivers', label: 'Verifikasi Driver', icon: <Bike size={20} />, badge: driverRequests.length },
     { id: 'sellers', label: 'Manajemen Saldo', icon: <Users size={20} /> },
+    { id: 'seller_monitoring', label: 'Monitoring Seller', icon: <Eye size={20} /> },
     { id: 'finance', label: 'Laporan Keuangan', icon: <TrendingUp size={20} /> },
     { id: 'images', label: 'Manajemen Gambar', icon: <ImageIcon size={20} /> },
     { id: 'chat', label: 'Pesan Pelanggan', icon: <MessageCircle size={20} />, badge: stats.unreadMessages },
@@ -2464,6 +2509,44 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     { id: 'settings', label: 'Pengaturan', icon: <Settings size={20} /> },
     { id: 'sharing', label: 'Sobat Berbagi', icon: <HeartHandshake size={20} /> },
   ];
+
+  const sellerMonitorFiltered = useMemo(() => {
+    const q = sellerMonitorSearch.trim().toLowerCase();
+    if (!q) return sellerMonitorAccounts;
+    return sellerMonitorAccounts.filter((seller) => {
+      const haystack = [seller.email, seller.storeName, seller.displayName, seller.uid, seller.phoneNumber]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (haystack.includes(q)) return true;
+      return (sellerMonitorProducts[seller.uid] || []).some((product) => String(product.name || '').toLowerCase().includes(q));
+    });
+  }, [sellerMonitorAccounts, sellerMonitorProducts, sellerMonitorSearch]);
+
+  const sellerMonitorStats = useMemo(() => ({
+    total: sellerMonitorAccounts.length,
+    verified: sellerMonitorAccounts.filter((seller) => seller.isVerifiedSeller).length,
+    unverified: sellerMonitorAccounts.filter((seller) => !seller.isVerifiedSeller).length,
+    products: Object.values(sellerMonitorProducts).reduce((sum, items) => sum + items.length, 0)
+  }), [sellerMonitorAccounts, sellerMonitorProducts]);
+
+  const formatSellerProductTime = (value) => {
+    if (!value) return '-';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? '-'
+      : date.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+
+  const copySellerText = async (text, label) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      Swal.fire({ toast: true, position: 'top', icon: 'success', title: `${label} tersalin`, timer: 1500, showConfirmButton: false });
+    } catch {
+      Swal.fire({ toast: true, position: 'top', icon: 'error', title: 'Gagal menyalin', timer: 1800, showConfirmButton: false });
+    }
+  };
 
   return (
     <div className={`h-[100dvh] flex overflow-hidden ${isDarkMode ? 'bg-slate-900 text-white' : 'bg-gray-50 text-gray-800'}`}>
@@ -3689,6 +3772,144 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     </tbody>
                   </table>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* --- MONITORING SELLER (read-only: akun + produk per seller) --- */}
+          {activeTab === 'seller_monitoring' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-bold flex items-center gap-2"><Eye className="text-sky-500" size={24} /> Monitoring Seller</h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  Seluruh akun seller beserta email Gmail, nama toko, UID, dan status verifikasi — lengkap dengan semua produk/jasa yang pernah diunggah akun tersebut. Halaman ini hanya membaca data: produk yang sedang tayang di halaman utama <b>tidak dihapus</b> dan tetap tampil agar sumber akunnya bisa dilacak.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Total Akun Seller</p>
+                  <p className="text-2xl font-black tabular-nums mt-1">{sellerMonitorStats.total}</p>
+                </div>
+                <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-500">Terverifikasi</p>
+                  <p className="text-2xl font-black tabular-nums mt-1 text-emerald-500">{sellerMonitorStats.verified}</p>
+                </div>
+                <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-500">Belum Terverifikasi</p>
+                  <p className="text-2xl font-black tabular-nums mt-1 text-amber-500">{sellerMonitorStats.unverified}</p>
+                </div>
+                <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Total Produk Terpantau</p>
+                  <p className="text-2xl font-black tabular-nums mt-1">{sellerMonitorStats.products}</p>
+                </div>
+              </div>
+
+              <div className="relative">
+                <Search className={`absolute left-4 top-1/2 -translate-y-1/2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} size={20} />
+                <input
+                  type="text"
+                  placeholder="Cari berdasarkan email Gmail, nama toko, nama seller, UID, atau nama produk..."
+                  value={sellerMonitorSearch}
+                  onChange={(e) => setSellerMonitorSearch(e.target.value)}
+                  className={`w-full pl-11 pr-4 py-3.5 rounded-xl border outline-none text-sm font-medium transition-all ${isDarkMode ? 'bg-slate-800 border-slate-700 text-white focus:border-sky-500' : 'bg-white border-gray-200 focus:border-sky-500'}`}
+                />
+              </div>
+
+              <div className="space-y-3">
+                {sellerMonitorFiltered.map((seller) => {
+                  const sellerProducts = sellerMonitorProducts[seller.uid] || [];
+                  const isExpanded = expandedSellerUid === seller.uid;
+                  const title = seller.storeName || seller.displayName || 'Tanpa Nama';
+                  return (
+                    <div key={seller.uid} className={`rounded-2xl border overflow-hidden ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                      <div className="p-4">
+                        <div className="flex items-start gap-3">
+                          {seller.photoURL ? (
+                            <img src={seller.photoURL} alt="" className="h-11 w-11 rounded-full object-cover shrink-0" />
+                          ) : (
+                            <div className={`h-11 w-11 rounded-full shrink-0 flex items-center justify-center font-black ${isDarkMode ? 'bg-slate-700 text-sky-400' : 'bg-sky-100 text-sky-600'}`}>{title.slice(0, 1).toUpperCase()}</div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-bold truncate">{title}</p>
+                              {seller.isVerifiedSeller ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 text-[10px] font-bold"><Check size={10} /> Terverifikasi</span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-yellow-100 text-yellow-700 text-[10px] font-bold">Belum Terverifikasi</span>
+                              )}
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isDarkMode ? 'bg-slate-700 text-gray-300' : 'bg-gray-100 text-gray-600'}`}>{sellerProducts.length} Produk</span>
+                            </div>
+                            <p className="text-xs text-gray-500 truncate mt-0.5 flex items-center gap-1"><Mail size={12} className="shrink-0" /> {seller.email || '-'}</p>
+                            {seller.displayName && seller.storeName && <p className="text-[11px] text-gray-400 truncate">Pemilik: {seller.displayName}</p>}
+                            <p className="text-[11px] text-gray-400 truncate font-mono mt-0.5">UID: {seller.uid}</p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 mt-3">
+                          <button
+                            type="button"
+                            onClick={() => copySellerText(seller.email, 'Email')}
+                            disabled={!seller.email}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-gray-300 disabled:text-gray-500 text-white text-xs font-bold transition-colors"
+                          >
+                            <Copy size={13} /> Salin Email
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => copySellerText(seller.uid, 'UID')}
+                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold transition-colors ${isDarkMode ? 'border-slate-600 text-gray-200 hover:bg-slate-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+                          >
+                            <Copy size={13} /> Salin UID
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedSellerUid(isExpanded ? null : seller.uid)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold transition-colors ${isDarkMode ? 'border-slate-600 text-gray-200 hover:bg-slate-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+                          >
+                            {isExpanded ? 'Tutup Produk' : `Lihat Produk (${sellerProducts.length})`}
+                            <ChevronDown size={14} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div className={`px-4 pb-4 pt-3 border-t space-y-2 ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
+                          {sellerProducts.length === 0 ? (
+                            <p className="text-xs text-gray-500 py-2">Belum ada produk/jasa yang diunggah akun ini.</p>
+                          ) : sellerProducts.map((product) => (
+                            <div key={product.id} className={`flex items-center gap-3 p-2.5 rounded-xl border ${isDarkMode ? 'bg-slate-700/50 border-slate-600' : 'bg-gray-50 border-gray-200'}`}>
+                              {(product.mediaUrl || product.image) ? (
+                                <img src={product.mediaUrl || product.image} alt="" className="h-11 w-11 rounded-lg object-cover shrink-0" />
+                              ) : (
+                                <div className={`h-11 w-11 rounded-lg shrink-0 flex items-center justify-center ${isDarkMode ? 'bg-slate-700 text-gray-400' : 'bg-gray-200 text-gray-400'}`}><ShoppingBag size={16} /></div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-bold truncate">{product.name || 'Tanpa Nama'}</p>
+                                <p className="text-[11px] text-gray-500 truncate">{product.category || 'Tanpa Kategori'} • {formatRupiah(product.price || 0)} • Upload: {formatSellerProductTime(product.createdAt)}</p>
+                              </div>
+                              <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${product.isActive === false ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-700'}`}>
+                                {product.isActive === false ? 'Nonaktif' : 'Aktif'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => window.open(`/product/${encodeURIComponent(product.id)}`, '_blank', 'noopener')}
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0 transition-colors"
+                              >
+                                <Eye size={13} /> Detail
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {sellerMonitorFiltered.length === 0 && (
+                  <div className={`rounded-2xl border p-8 text-center text-sm text-gray-500 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'}`}>
+                    {sellerMonitorSearch ? 'Tidak ada seller yang cocok dengan pencarian. Coba email, nama toko, atau nama produk lain.' : 'Belum ada akun seller yang terdaftar.'}
+                  </div>
+                )}
               </div>
             </div>
           )}
