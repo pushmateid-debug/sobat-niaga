@@ -1,7 +1,7 @@
 // Service Worker untuk Sobat Niaga - Offline-First & Aggressive Caching (Spotify-style)
 // PENTING: naikkan CACHE_NAME setiap rilis agar cache lama terhapus saat SW
 // baru aktif. Tanpa bump versi, user terjebak di JS/HTML lama selamanya.
-const CACHE_NAME = 'sobatniaga-cache-v5';
+const CACHE_NAME = 'sobatniaga-cache-v6';
 const IMAGE_CACHE_NAME = 'sobatniaga-images-v4';
 
 // Aset statis inti yang dicache saat install

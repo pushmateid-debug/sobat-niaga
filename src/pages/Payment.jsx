@@ -331,7 +331,13 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
         title: 'Pembayaran Berhasil Dikirim!',
         text: 'Silakan simpan struk belanja kamu, Bro.',
         confirmButtonText: 'Lihat Struk',
-        confirmButtonColor: '#0ea5e9'
+        buttonsStyling: false,
+        customClass: {
+          popup: `rounded-3xl w-auto p-5 ${isDarkMode ? 'bg-slate-800 text-white' : 'bg-white text-gray-800 shadow-2xl'}`,
+          title: `text-base font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'}`,
+          htmlContainer: `text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`,
+          confirmButton: 'px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 shadow-lg shadow-sky-200 transition-all !opacity-100 active:scale-95'
+        }
       });
 
     } catch (error) {

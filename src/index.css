@@ -192,24 +192,24 @@ body {
    bergantung hover/active/touch). CSS dasar swal2 di-import di
    src/index.js; blok ini menimpanya agar konsisten di semua halaman. */
 .swal2-popup:not(.swal2-toast) {
-  width: 21rem !important;
+  width: 19rem !important;
   max-width: calc(100vw - 2rem) !important;
-  padding: 1.1rem 1rem 1rem !important;
+  padding: 1rem 0.9rem 0.9rem !important;
   border-radius: 1.25rem !important;
 }
 .swal2-popup .swal2-title {
-  font-size: 1.05rem !important;
+  font-size: 1rem !important;
   font-weight: 700 !important;
   line-height: 1.35 !important;
   padding: 0 !important;
 }
 .swal2-popup .swal2-html-container {
-  font-size: 0.88rem !important;
+  font-size: 0.85rem !important;
   line-height: 1.55 !important;
   margin: 0.45rem 0 0 !important;
 }
 .swal2-popup .swal2-icon {
-  font-size: 11px !important;
+  font-size: 9px !important;
   margin: 0.25rem auto 0.65rem !important;
 }
 .swal2-popup .swal2-actions {
@@ -223,8 +223,8 @@ body {
   font-size: 0.85rem !important;
   font-weight: 700 !important;
   line-height: 1.2 !important;
-  padding: 0.6rem 1.15rem !important;
-  min-height: 2.5rem;
+  padding: 0.55rem 1rem !important;
+  min-height: 2.375rem;
   border-radius: 0.7rem !important;
 }
 .swal2-popup .swal2-actions button:hover,
