@@ -4,6 +4,8 @@ import { db } from '../config/firebase';
 import { ref, onValue, remove, update, push, serverTimestamp, get } from 'firebase/database';
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
+import { detectMaliciousChatPattern } from '../utils/chatGuard';
+import { reportClientSecurityEvent } from '../utils/securityTelemetry';
 
 const SummaryComponent = ({ 
   isDarkMode, 
@@ -259,8 +261,44 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
     });
   };
 
+  const showInputPatternWarning = (hit, fieldLabel, rawText) => {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Input Ditolak — Pola Berbahaya Terdeteksi',
+      html: `Kolom ${fieldLabel} terdeteksi sebagai <b>${hit.label}</b>.<br/>${hit.reason}<br/><span style="font-size:12px;opacity:.75">Input tidak digunakan. Aktivitas ini dicatat di Security Assistant admin.</span>`,
+      confirmButtonText: 'Mengerti',
+      buttonsStyling: false,
+      customClass: {
+        popup: `rounded-3xl w-auto p-5 ${isDarkMode ? 'bg-slate-800 text-white' : 'bg-white text-gray-800 shadow-2xl'}`,
+        title: `text-base font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'}`,
+        htmlContainer: `text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`,
+        confirmButton: 'px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 shadow-lg transition-all !opacity-100 active:scale-95'
+      }
+    });
+    reportClientSecurityEvent({
+      type: `input_pattern_${hit.type}_blocked`,
+      severity: hit.severity,
+      endpoint: '/cart-checkout',
+      evidence: `${fieldLabel}: ${rawText || ''}`.slice(0, 180),
+      actionTaken: 'Input ringkasan belanja ditolak + popup peringatan pola serangan',
+    });
+  };
+
+  const findInputPatternHit = (entries) => {
+    for (const [fieldLabel, value] of entries) {
+      const hit = detectMaliciousChatPattern(value, 'seller');
+      if (hit) return { hit, fieldLabel, value };
+    }
+    return null;
+  };
+
   // Handle Apply Voucher
   const handleApplyVoucher = () => {
+    const promoGuardHit = detectMaliciousChatPattern(promoCode, 'seller');
+    if (promoGuardHit) {
+      showInputPatternWarning(promoGuardHit, 'Kode Voucher', promoCode);
+      return;
+    }
     // Cek apakah ada produk di keranjang yang punya kode voucher ini
     const validItem = cartItems?.find(item => item.voucherCode === promoCode && item.selected);
     
@@ -313,6 +351,14 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
 
   const handleFinalCheckout = async () => {
     const selectedItems = cartItems?.filter(item => item?.selected) || [];
+    const checkoutGuardHit = findInputPatternHit([
+      ['Catatan Pesanan', orderNote],
+      ['Alamat Pengiriman', deliveryAddress]
+    ]);
+    if (checkoutGuardHit) {
+      showInputPatternWarning(checkoutGuardHit.hit, checkoutGuardHit.fieldLabel, checkoutGuardHit.value);
+      return;
+    }
     if (selectedItems.length === 0) {
       Swal.fire({
         icon: 'warning',
