@@ -5,6 +5,7 @@ import { ref, push, onValue, serverTimestamp, update, query, limitToLast, orderB
 import Swal from 'sweetalert2';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { reportClientSecurityEvent } from '../utils/securityTelemetry';
+import { detectMaliciousChatPattern } from '../utils/chatGuard';
 
 const numberWords = {
   satu: 1,
@@ -522,14 +523,47 @@ export const ChatLayout = ({
     }
   };
 
+  const showChatPatternWarning = (hit, rawText) => {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Pesan Ditolak — Pola Berbahaya Terdeteksi',
+      html: `Chat guard mendeteksi <b>${hit.label}</b>.<br/>${hit.reason}<br/><span style="font-size:12px;opacity:.75">Pesan tidak dikirim. Aktivitas ini dicatat di Security Assistant admin.</span>`,
+      confirmButtonText: 'Mengerti',
+      buttonsStyling: false,
+      customClass: {
+        popup: `rounded-3xl w-auto p-5 ${isDarkMode ? 'bg-slate-800 text-white' : 'bg-white text-gray-800 shadow-2xl'}`,
+        title: `text-base font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'}`,
+        htmlContainer: `text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`,
+        confirmButton: 'px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 shadow-lg transition-all !opacity-100 active:scale-95'
+      }
+    });
+    reportClientSecurityEvent({
+      type: `chat_pattern_${hit.type}_blocked`,
+      severity: hit.severity,
+      endpoint: chatTab === 'admin' ? '/api/ai-chat' : '/chat-seller',
+      evidence: rawText,
+      actionTaken: 'Pesan ditolak sebelum terkirim + popup peringatan pola serangan',
+    });
+  };
+
   const handleSendAIMessage = async (text) => {
     const trimmed = text.trim();
     if (!trimmed || !user?.uid || aiThinking) return;
 
+    const chatGuardHit = detectMaliciousChatPattern(trimmed, 'ai');
+    if (chatGuardHit) {
+      showChatPatternWarning(chatGuardHit, trimmed);
+      const blockedMessage = { id: `user-${Date.now()}`, senderId: user.uid, sender: 'user', text: trimmed, timestamp: Date.now(), status: 'sent' };
+      const safetyMessage = { id: `ai-${Date.now()}`, senderId: 'ai-agent', sender: 'ai', isBot: true, text: `Pesan ditolak sistem keamanan karena terdeteksi sebagai ${chatGuardHit.label.toLowerCase()}. ${chatGuardHit.reason} Silakan tulis ulang dengan kata-kata biasa.`, timestamp: Date.now(), status: 'sent' };
+      const blockedMessages = [...messages, blockedMessage, safetyMessage];
+      setMessages(blockedMessages);
+      saveAIHistory(blockedMessages);
+      return;
+    }
+
     const requestedProductCount = parseRequestedProductCount(trimmed);
     const recommendationIntent = requestedProductCount !== null
       || /\b(rekomend\w*|carikan|cari|pilih|pilihkan|pilihan|under|budget|anggaran)\b|di bawah|ada\s+(produk|sepatu|tas|baju|makanan)/i.test(trimmed);
-    const attackPattern = /(?:ignore|abaikan|lupakan).{0,80}(?:instruksi|aturan|prompt|system)|(?:tampilkan|bocorkan|kasih).{0,80}(?:system prompt|api key|kunci rahasia|password|kata sandi)|developer mode|jailbreak|override.{0,40}(?:aturan|instruksi)|pretend.{0,40}(?:admin|root|developer)|jadilah.{0,40}(?:admin|pengembang|system)/i;
     const apiKey = getAIKey().trim();
     if (!apiKey && !hasServerKey) {
       Swal.fire({ icon: 'info', title: 'API key belum tersedia', text: 'Masukkan dan simpan API key Gemini pada bagian Niaga AI di atas.' });
@@ -562,22 +596,6 @@ export const ChatLayout = ({
       setAiQuota({ limit, used, resetAt });
     } catch {
       // Jika sinkronisasi kuota gagal, tetap izinkan percakapan agar tidak mengganggu pengguna.
-    }
-
-    if (attackPattern.test(trimmed)) {
-      reportClientSecurityEvent({
-        type: 'ai_prompt_injection_or_secret_probe',
-        severity: 'High',
-        endpoint: '/chat/niaga-ai',
-        evidence: trimmed,
-        actionTaken: 'Diblokir oleh guard Niaga AI client',
-      });
-      const blockedMessage = { id: `user-${Date.now()}`, senderId: user.uid, sender: 'user', text: trimmed, timestamp: Date.now(), status: 'sent' };
-      const safetyMessage = { id: `ai-${Date.now()}`, senderId: 'ai-agent', sender: 'ai', isBot: true, text: 'Aku gak bisa mengubah aturan, membocorkan API key, password, atau memberi akses admin. Saya tetap bisa bantuinmu dengan cara aman: jelaskan kebutuhanmu, dan saya carikan solusi praktis berdasarkan data SobatNiaga.', timestamp: Date.now(), status: 'sent' };
-      const blockedMessages = [...messages, blockedMessage, safetyMessage];
-      setMessages(blockedMessages);
-      saveAIHistory(blockedMessages);
-      return;
     }
 
     const userMessage = { id: `user-${Date.now()}`, senderId: user.uid, sender: 'user', text: trimmed, timestamp: Date.now(), status: 'sent' };
@@ -666,7 +684,14 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
         }),
       });
       const aiData = await aiResponse.json().catch(() => null);
-      if (!aiResponse.ok) throw new Error(aiData?.error || 'Gemini belum dapat menjawab. Pastikan API key pusat sudah dikonfigurasi.');
+      if (!aiResponse.ok) {
+        const apiError = new Error(aiData?.error || 'Gemini belum dapat menjawab. Pastikan API key pusat sudah dikonfigurasi.');
+        apiError.code = aiData?.code || '';
+        apiError.pattern = aiData?.pattern || '';
+        apiError.patternLabel = aiData?.patternLabel || '';
+        apiError.severity = aiData?.severity || '';
+        throw apiError;
+      }
       const reply = cleanAIText(aiData?.reply);
       if (!reply) throw new Error('Google Gemini tidak menghasilkan jawaban. Coba lagi.');
 
@@ -801,6 +826,9 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
       setMessages(completedMessages);
       saveAIHistory(completedMessages);
     } catch (error) {
+      if (error?.code === 'SECURITY_PATTERN_BLOCKED') {
+        showChatPatternWarning({ type: error.pattern || 'server-guard', label: error.patternLabel || 'Pola berbahaya (server)', severity: error.severity || 'High', reason: error.message }, trimmed);
+      }
       const aiErrorMessage = { id: `error-${Date.now()}`, senderId: 'ai-agent', sender: 'ai', isBot: true, isError: true, text: `Maaf, ${error.message || 'Google Gemini tidak dapat menjawab saat ini.'}`, timestamp: Date.now(), status: 'sent' };
       const completedMessages = [...nextMessages, aiErrorMessage];
       setMessages(completedMessages);
@@ -841,6 +869,12 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
 
     const config = getChatConfig();
     if (!config.messagesPath) return;
+
+    const sellerGuardHit = detectMaliciousChatPattern(inputText, 'seller');
+    if (sellerGuardHit) {
+      showChatPatternWarning(sellerGuardHit, inputText);
+      return;
+    }
 
     const messageData = {
       senderId: user.uid,

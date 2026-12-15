@@ -6,6 +6,7 @@ const {
   generateGeminiReply,
 } = require('./_gemini');
 const { recordSecurityEvent, isActorBlocked } = require('./_securityTelemetry');
+const { detectMaliciousChatPattern } = require('./_chatGuard');
 
 module.exports = async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
@@ -43,18 +44,25 @@ module.exports = async (request, response) => {
   if (typeof message !== 'string' || !message.trim()) {
     return response.status(400).json({ error: 'Pesan tidak boleh kosong.' });
   }
-  if (/<\s*\/?\s*(?:script|iframe|object|embed|svg|math)\b|\bjavascript\s*:|data\s*:\s*text\/html|<\s*\?php/i.test(message)) {
+  const chatGuardHit = detectMaliciousChatPattern(message, 'ai');
+  if (chatGuardHit) {
     recordSecurityEvent({
       request,
-      type: 'xss_or_script_payload_blocked',
-      severity: 'High',
+      type: `chat_pattern_${chatGuardHit.type}_blocked`,
+      severity: chatGuardHit.severity,
       endpoint: '/api/ai-chat',
       actorUid: user.localId,
       actorEmail: user.email || null,
       evidence: message.slice(0, 140),
-      actionTaken: 'Payload ditolak HTTP 400 oleh validasi input server',
+      actionTaken: `Pesan ditolak HTTP 400 oleh chat guard server (${chatGuardHit.label})`,
     });
-    return response.status(400).json({ error: 'Permintaan ditolak demi keamanan. Hapus skrip atau kode aktif dari pesan.' });
+    return response.status(400).json({
+      error: `Pesan ditolak: ${chatGuardHit.reason} (pola: ${chatGuardHit.label}).`,
+      code: 'SECURITY_PATTERN_BLOCKED',
+      pattern: chatGuardHit.type,
+      patternLabel: chatGuardHit.label,
+      severity: chatGuardHit.severity,
+    });
   }
   if (message.length > 4000) {
     return response.status(400).json({ error: 'Pesan terlalu panjang. Batasnya 4.000 karakter.' });
