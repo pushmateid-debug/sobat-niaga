@@ -41,6 +41,7 @@ import {
   normalizeAdminOrderRecord,
   resetOrdersByScope
 } from '../utils/adminOrderReset';
+import { buildTotalUserResetUpdates, applyTotalUserReset } from '../utils/adminTotalReset';
 
 ChartJS.register(
   CategoryScale,
@@ -259,6 +260,7 @@ const AdminDashboard = ({ onBack, user }) => {
   const [orderControlSourceFilter, setOrderControlSourceFilter] = useState('all'); // 'all' | 'niagago' | 'marketplace' | 'food_pool'
   const [orderControlSearch, setOrderControlSearch] = useState('');
   const [isResettingOrders, setIsResettingOrders] = useState(false);
+  const [isResettingTotal, setIsResettingTotal] = useState(false);
   const [deletingOrderId, setDeletingOrderId] = useState(null);
 
   // State Chat
@@ -1084,6 +1086,102 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       Swal.fire('Gagal Reset', error.message || 'Terjadi kendala saat menghapus pesanan.', 'error');
     } finally {
       setIsResettingOrders(false);
+    }
+  };
+
+  const handleResetTotalUserData = async () => {
+    const fetchResetSnapshot = async () => {
+      const fetchNode = async (path) => {
+        try {
+          const snap = await get(ref(realDb, path));
+          return snap.exists() ? (snap.val() || {}) : {};
+        } catch (error) {
+          console.warn(`Gagal membaca ${path} untuk reset total:`, error);
+          return {};
+        }
+      };
+      const [users, products, withdrawals, withdrawalRequests, driverEarnings, driverReviews, driversLocations] = await Promise.all([
+        fetchNode('users'),
+        fetchNode('products'),
+        fetchNode('withdrawals'),
+        fetchNode('withdrawal_requests'),
+        fetchNode('driver_earnings'),
+        fetchNode('driver_reviews'),
+        fetchNode('drivers_locations')
+      ]);
+      return { users, products, withdrawals, withdrawalRequests, driverEarnings, driverReviews, driversLocations };
+    };
+
+    const preview = buildTotalUserResetUpdates(await fetchResetSnapshot());
+
+    const confirmResult = await Swal.fire({
+      title: 'RESET TOTAL DATA SEMUA PENGGUNA?',
+      html: `<div class="text-left text-xs space-y-2">
+        <p>Aksi ini <b>tidak bisa dibatalkan</b>. Yang akan di-reset:</p>
+        <ul class="list-disc pl-5 space-y-0.5">
+          <li>Saldo & poin semua pengguna (<b>${preview.counts.usersReset} akun</b>)</li>
+          <li>Semua pesanan (<b>${orderStageCounts.total} pesanan</b>: NiagaGo, marketplace, food pool, chat NiagaGo)</li>
+          <li>Data driver: earnings, ulasan driver, lokasi kembali standby (<b>${preview.counts.driversStandby} driver</b>)</li>
+          <li>Pengajuan penarikan dana (<b>${preview.counts.withdrawalsDeleted} pengajuan</b>)</li>
+          <li>Keranjang, favorit, payout & riwayat settlement (<b>${preview.counts.cartsCleared} keranjang</b>)</li>
+        </ul>
+        <p class="text-emerald-600 font-bold">TIDAK dihapus: akun & profil pengguna, data toko penjual, dan produk penjual beserta gambarnya (${preview.counts.productsPreserved} produk tetap utuh).</p>
+        <p>Ketik <b>RESET</b> di bawah untuk konfirmasi.</p>
+      </div>`,
+      icon: 'warning',
+      input: 'text',
+      inputPlaceholder: 'Ketik RESET untuk konfirmasi',
+      inputAttributes: { autocomplete: 'off' },
+      showCancelButton: true,
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Ya, Reset Total!',
+      confirmButtonColor: '#e11d48',
+      preConfirm: (value) => {
+        if (value !== 'RESET') {
+          Swal.showValidationMessage('Ketik RESET dengan huruf besar untuk konfirmasi.');
+          return false;
+        }
+        return value;
+      }
+    });
+
+    if (!confirmResult.isConfirmed) return;
+
+    setIsResettingTotal(true);
+    try {
+      // 1) Bersihkan semua pesanan dengan logika reset yang sudah ada.
+      const orderSummary = await resetOrdersByScope({
+        dbFirestore,
+        realDb,
+        scope: 'all',
+        niagaOrders: allNiagaOrders,
+        marketplaceOrders: transactions,
+        foodPoolOrders,
+        niagaChatIds,
+        driversLocations
+      });
+
+      // 2) Baca ulang data terbaru, lalu reset saldo/data semua pengguna.
+      //    Produk penjual dan gambarnya tidak ikut terhapus (lihat util).
+      const fresh = buildTotalUserResetUpdates(await fetchResetSnapshot());
+      await applyTotalUserReset({ realDb, updates: fresh.updates });
+      const counts = fresh.counts;
+
+      const totalOrdersRemoved =
+        orderSummary.deletedFirestoreCount +
+        orderSummary.deletedRtdbOrdersCount +
+        orderSummary.deletedFoodPoolCount;
+
+      Swal.fire(
+        'Reset Total Berhasil',
+        `Pesanan dibersihkan: ${totalOrdersRemoved} (NiagaGo: ${orderSummary.deletedFirestoreCount}, Marketplace/Food: ${orderSummary.deletedRtdbOrdersCount}, Pool: ${orderSummary.deletedFoodPoolCount}). Saldo/data ${counts.usersReset} akun di-reset (${counts.balancesReset} saldo dinolkan). Driver standby: ${counts.driversStandby}, earnings driver terhapus: ${counts.driverEarningsDeleted}, penarikan terhapus: ${counts.withdrawalsDeleted}. Produk penjual & gambar TIDAK dihapus (${counts.productsPreserved} produk utuh${counts.productCountersReset ? `, counter terjual di-nol-kan pada ${counts.productCountersReset} produk` : ''}).`,
+        'success'
+      );
+    } catch (error) {
+      console.error('Gagal reset total data:', error);
+      Swal.fire('Reset Total Gagal', error.message || 'Terjadi kendala saat reset total. Cek kembali data & coba lagi.', 'error');
+    } finally {
+      setIsResettingTotal(false);
     }
   };
 
@@ -3071,6 +3169,32 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                   {isResettingOrders ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
                   Reset Total Semua Pesanan ({orderStageCounts.total})
                 </button>
+              </div>
+
+              {/* RESET TOTAL DATA SEMUA PENGGUNA (produk & gambar penjual TIDAK ikut terhapus) */}
+              <div className={`p-5 rounded-2xl border-2 border-rose-600/70 ${isDarkMode ? 'bg-rose-950/40' : 'bg-rose-50'}`}>
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-lg font-black text-rose-600 flex items-center gap-2">
+                      <AlertTriangle size={20} /> RESET TOTAL DATA SEMUA PENGGUNA
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Sekali klik: reset <b>saldo/uang, semua pesanan, data driver (earnings, ulasan, lokasi), penarikan dana, keranjang, favorit &amp; payout</b> seluruh pengguna.
+                    </p>
+                    <p className="text-xs font-bold text-emerald-600 mt-1">
+                      Aman untuk penjual: akun, profil, data toko, produk penjual &amp; gambarnya TIDAK dihapus sama sekali.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetTotalUserData}
+                    disabled={isResettingTotal || isResettingOrders}
+                    className="px-5 py-3 rounded-xl bg-rose-700 hover:bg-rose-800 disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed text-white font-black text-xs shadow-lg shadow-rose-500/30 flex items-center justify-center gap-2 transition-all shrink-0"
+                  >
+                    {isResettingTotal ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                    {isResettingTotal ? 'SEDANG MERESET...' : 'RESET TOTAL DATA'}
+                  </button>
+                </div>
               </div>
 
               {/* 3 Kartu Kategori Pesanan */}
