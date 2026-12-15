@@ -405,13 +405,14 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
     };
 
     return (
-      <div className={`min-h-screen flex flex-col items-center justify-center p-4 transition-colors ${isDarkMode ? 'bg-slate-950' : 'bg-gray-100'}`}>
-        <div className="max-w-md w-full animate-in zoom-in duration-300">
+      <div className={`min-h-screen flex flex-col items-center px-4 pt-4 pb-28 transition-colors ${isDarkMode ? 'bg-slate-950' : 'bg-gray-100'}`}>
+        <div className="w-full max-w-sm animate-in zoom-in duration-300">
           
           {/* KOMPONEN STRUK YANG AKAN DI-CONVERT JADI GAMBAR */}
+          <div className="max-h-[62dvh] overflow-y-auto rounded-sm shadow-2xl">
           <div 
             ref={receiptRef}
-            className="bg-white text-slate-800 p-6 shadow-2xl rounded-sm border-t-[15px] border-sky-600 relative overflow-hidden"
+            className="bg-white text-slate-800 p-5 rounded-sm border-t-[10px] border-sky-600 relative overflow-hidden"
             style={{ fontFamily: "'Inter', sans-serif" }}
           >
             {/* Watermark Background */}
@@ -420,15 +421,15 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             </div>
 
             {/* Header Struk */}
-            <div className="text-center border-b-2 border-dashed border-slate-200 pb-6 mb-6">
+            <div className="text-center border-b-2 border-dashed border-slate-200 pb-4 mb-4">
               {receiptLogo ? (
-                <img src={receiptLogo} alt="Logo" className="h-16 mx-auto mb-2 object-contain" />
+                <img src={receiptLogo} alt="Logo" className="h-12 mx-auto mb-1.5 object-contain" />
               ) : (
-                <h2 className="text-2xl font-black tracking-tighter text-sky-600 mb-1">SOBAT-NIAGA</h2>
+                <h2 className="text-xl font-black tracking-tighter text-sky-600 mb-1">SOBAT-NIAGA</h2>
               )}
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Kantin & Marketplace Mahasiswa</p>
 
-              <div className="mt-5 grid grid-cols-2 gap-4 text-left">
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-left">
                 <div>
                   <p className="text-[9px] font-black text-slate-400 uppercase">No. Resi Otomatis</p>
                   <p className="text-xs font-mono font-bold text-sky-600">{orderData.resi || '-'}</p>
@@ -449,7 +450,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             </div>
 
             {/* Data Alamat (Grid 2 Kolom) */}
-            <div className="grid grid-cols-2 gap-6 mb-6 pb-6 border-b border-dashed border-slate-100">
+            <div className="grid grid-cols-2 gap-4 mb-4 pb-4 border-b border-dashed border-slate-100">
               <div className="space-y-2">
                 <h4 className="text-[10px] font-black text-sky-600 uppercase border-b border-sky-100 pb-1">Pengirim (Seller)</h4>
                 <p className="text-[11px] font-bold text-slate-800">{sellerContact.name}</p>
@@ -465,7 +466,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             </div>
 
             {/* Informasi Transaksi */}
-            <div className="bg-slate-50 p-3 rounded-lg mb-6 flex justify-between items-center">
+            <div className="bg-slate-50 p-2.5 rounded-lg mb-4 flex justify-between items-center">
               <div>
                 <p className="text-[9px] font-black text-slate-400 uppercase">ID Pemesanan</p>
                 <p className="text-xs font-mono font-bold text-slate-700 uppercase tracking-tighter">#{order.id.toUpperCase()}</p>
@@ -477,13 +478,13 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             </div>
 
             {/* Isi Struk Utama */}
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div className="flex justify-between items-start">
                 <h4 className="text-[10px] font-black text-slate-400 uppercase">Detail Produk (Isi Paket)</h4>
                 <span className="text-[9px] font-bold text-slate-400">Berat Total: ~1.0kg</span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {Array.isArray(orderData.items) && orderData.items.map((item, i) => (
                   <div key={i} className="flex justify-between items-center">
                     <div className="flex-1 min-w-0 pr-4">
@@ -502,7 +503,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
                 </div>
               )}
 
-              <div className="pt-4 border-t-2 border-slate-100 space-y-1">
+              <div className="pt-3 border-t-2 border-slate-100 space-y-1">
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-bold text-slate-500">Subtotal</span>
                   <span className="text-xs font-bold text-slate-800">Rp {subtotal.toLocaleString('id-ID')}</span>
@@ -517,22 +518,22 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
               </div>
 
               {/* Total Final */}
-              <div className="pt-4 border-t-2 border-sky-600 flex justify-between items-center">
+              <div className="pt-3 border-t-2 border-sky-600 flex justify-between items-center">
                 <span className="text-sm font-black uppercase">Total Belanja</span>
-                <span className="text-xl font-black text-sky-600 tracking-tight">Rp {orderData.totalPrice.toLocaleString('id-ID')}</span>
+                <span className="text-lg font-black text-sky-600 tracking-tight">Rp {orderData.totalPrice.toLocaleString('id-ID')}</span>
               </div>
             </div>
 
             {/* Footer Struk: Motivasi & QR Code Palsu buat estetik */}
-            <div className="mt-8 pt-6 border-t-2 border-dashed border-slate-200">
-              <div className="flex flex-col items-center text-center mb-6">
-                <CheckCircle className="text-green-600 mb-2" size={32} />
+            <div className="mt-5 pt-4 border-t-2 border-dashed border-slate-200">
+              <div className="flex flex-col items-center text-center mb-4">
+                <CheckCircle className="text-green-600 mb-1.5" size={24} />
                 <p className="text-[10px] text-slate-500 leading-relaxed px-4">
                   Terima kasih telah berbelanja! Pembayaran Anda aman dalam sistem Rekber SobatNiaga.
                 </p>
               </div>
 
-              <div className="mb-6 space-y-1.5 border-l-2 border-sky-500 pl-3">
+              <div className="mb-4 space-y-1.5 border-l-2 border-sky-500 pl-3">
                 <p className="text-[10px] font-black text-slate-600 uppercase mb-1">Sobat Niaga Support:</p>
                 <div className="flex items-center gap-2 text-[10px] text-slate-500">
                   <MessageCircle size={12} className="text-green-600 fill-green-50" />
@@ -546,31 +547,35 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
               </div>
               
               {/* RANDOM MOTIVASI SECTION */}
-              <div className="p-4 bg-sky-50 rounded-xl border border-sky-100 relative text-center">
-                <h4 className="text-[10px] font-black text-sky-600 mb-2 uppercase tracking-tighter flex items-center justify-center gap-1"><Sparkles size={12}/> Pesan Hangat Sobat-Niaga</h4>
+              <div className="p-3 bg-sky-50 rounded-xl border border-sky-100 relative text-center">
+                <h4 className="text-[10px] font-black text-sky-600 mb-1 uppercase tracking-tighter flex items-center justify-center gap-1"><Sparkles size={12}/> Pesan Hangat Sobat-Niaga</h4>
                 <p className="text-[11px] font-bold text-sky-700 italic">"{randomMotivation}"</p>
               </div>
             </div>
           </div>
 
-          {/* Tombol Aksi Luar Struk */}
-          <div className="mt-8 grid grid-cols-2 gap-4">
-            <button 
+          </div>
+
+          <p className="text-center text-[10px] text-gray-500 mt-3 font-medium uppercase tracking-widest opacity-50">SobatNiaga Digital Receipt System v1.0</p>
+        </div>
+
+        <div className={`fixed inset-x-0 bottom-0 z-40 border-t px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-md ${isDarkMode ? 'border-slate-800 bg-slate-950/95' : 'border-gray-200 bg-white/95'}`}>
+          <div className="mx-auto flex w-full max-w-sm gap-2.5">
+            <button
               onClick={downloadReceiptImage}
-              className="flex items-center justify-center gap-2 py-3.5 bg-sky-600 text-white font-bold rounded-2xl shadow-xl shadow-sky-200 active:scale-95 transition-all"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-sky-600/25 active:scale-95 transition-all"
             >
-              <Download size={20} /> Simpan Gambar
+              <Download size={17} /> Simpan Gambar
             </button>
-            <button 
+            <button
               onClick={() => {
                 onPaymentSuccess();
               }}
-              className={`py-3.5 font-bold rounded-2xl border transition-all active:scale-95 flex items-center justify-center gap-2 ${isDarkMode ? 'bg-slate-800 border-slate-700 text-gray-300' : 'bg-white border-gray-200 text-gray-600'}`}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2.5 text-sm font-bold transition-all active:scale-95 ${isDarkMode ? 'border-slate-700 bg-slate-800 text-gray-200' : 'border-gray-300 bg-white text-gray-700'}`}
             >
-              Selesai <ArrowLeft size={18} className="rotate-180" />
+              Selesai <ArrowLeft size={16} className="rotate-180" />
             </button>
           </div>
-          <p className="text-center text-[10px] text-gray-500 mt-6 font-medium uppercase tracking-widest opacity-50">SobatNiaga Digital Receipt System v1.0</p>
         </div>
       </div>
     );
