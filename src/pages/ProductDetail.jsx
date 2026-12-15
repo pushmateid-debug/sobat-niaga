@@ -632,7 +632,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             <div>
               <span className="inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-500">{product?.category || 'Produk SobatNiaga'}</span>
               <h1 className={`mt-3 text-2xl font-bold leading-tight max-md:text-white md:text-3xl ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{product?.name || 'Nama Produk'}</h1>
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-400">
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-400">
                 {hasProductRating && (
                   <span className="inline-flex items-center gap-1.5 font-semibold text-amber-500">
                     <Star size={16} fill="currentColor" />
@@ -729,7 +729,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
         </div>
 
-        <section className={`min-w-0 overflow-hidden rounded-2xl border-x border-b md:col-span-2 max-md:rounded-none max-md:border-x-0 max-md:border-slate-800 max-md:bg-slate-950 ${isDarkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
+        <section className={`min-w-0 overflow-clip rounded-2xl border-x border-b md:col-span-2 max-md:rounded-none max-md:border-x-0 max-md:border-slate-800 max-md:bg-slate-950 ${isDarkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
           <div className={`sticky top-14 z-20 flex border-b bg-slate-950 ${isDarkMode ? 'border-slate-800' : 'border-slate-200'}`} role="tablist" aria-label="Detail produk">
             {['about', 'review'].map((tab) => (
               <button
@@ -745,7 +745,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
               </button>
             ))}
           </div>
-          <div className="grid gap-6 px-5 pb-5 pt-7 max-md:px-4 max-md:pt-6 md:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.9fr)]">
+          <div className="grid scroll-mt-32 gap-6 px-5 pb-5 pt-8 max-md:px-4 md:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.9fr)]">
             <div className="min-w-0">
             {activeTab === 'about' ? (
               <div className="space-y-4">
@@ -780,7 +780,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                   <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{reviewError}</p>
                 ) : (
                   <>
-                    <section className={`flex flex-col gap-4 rounded-xl p-4 max-md:bg-slate-900 sm:flex-row sm:items-center ${isDarkMode ? 'bg-slate-950' : 'bg-slate-50'}`}>
+                    <section className={`flex scroll-mt-32 flex-col gap-4 rounded-xl p-4 max-md:bg-slate-900 sm:flex-row sm:items-center ${isDarkMode ? 'bg-slate-950' : 'bg-slate-50'}`}>
                       <div className="min-w-32 text-center">
                         <p className="text-3xl font-black">{reviewAverage > 0 ? reviewAverage.toFixed(1) : '—'}</p>
                         <div className="my-1 flex justify-center text-amber-400">{[1, 2, 3, 4, 5].map((star) => <Star key={star} size={14} fill={star <= Math.round(reviewAverage) ? 'currentColor' : 'none'} />)}</div>
