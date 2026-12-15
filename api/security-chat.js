@@ -27,6 +27,12 @@ const buildSecurityContextSummary = ({ audit, correlation, intel, patches }) => 
       lines.push(`KELOMPOK AKTIVITAS:\n${correlation.clusters.slice(0, 6).map((c) => `- [${c.riskLevel}] ${c.actorLabel} (${c.eventCount} event) di ${c.endpoints.join(', ')}: ${c.evidenceReasoning}`).join('\n')}`);
     }
   }
+  if (Array.isArray(correlation?.autoResponses) && correlation.autoResponses.length) {
+    lines.push(`REKOMENDASI AUTO-HEALING: ${correlation.autoResponses.map((r) => `${r.type} untuk ${r.actorLabel} (${r.riskLevel}, ${r.ttlHours} jam): ${r.reason}`).slice(0, 6).join(' | ')}`);
+  }
+  if (Array.isArray(correlation?.attackedAreas) && correlation.attackedAreas.length) {
+    lines.push(`AREA DISERANG: ${correlation.attackedAreas.slice(0, 8).map((a) => `${a.endpoint} x${a.count} (${a.maxSeverity})`).join(' | ')}`);
+  }
   if (Array.isArray(intel) && intel.length) {
     lines.push(`RIWAYAT THREAT INTEL (${intel.length} entri):\n${intel.slice(0, 8).map((i) => `- ${i.title || i.signature} (${i.verifiedByAdmin ? 'Terverifikasi Admin' : 'Belum Diverifikasi'}): ${i.solution || '-'}`).join('\n')}`);
   }
@@ -140,6 +146,16 @@ ATURAN WAJIB AKURASI & BATAS TINDAKAN:
    C. Analisis Serangan (jenis, kronologi, pola aktivitas, dampak potensial; nyatakan jujur jika belum ada serangan tercatat)
    D. Rekomendasi & Kandidat Patch
    E. Hasil Perbaikan (status patch, hasil uji, persetujuan admin, status rollback)
+
+PETA ARSITEKTUR SOBATNIAGA (sumber kebenaran analisis):
+- Frontend React SPA (Vercel): / (Home), /login, /product/:id (detail), /niagago, /cart, /profile, /history, /dashboard-seller, /admin (khusus pushmate.id@gmail.com).
+- API Vercel (wajib Firebase ID token): /api/ai-chat (Niaga AI pelanggan), /api/security-chat (KHUSUS ADMIN: audit/correlate/verify-patch/chat), /api/image-upload (scan malware), /api/cloudinary-signature, /api/product-share (OG metadata).
+- Cloud Functions asia-southeast1 (Admin SDK): updateSellerOrderStatus (seller processed->shipped/being_prepared dengan cek kepemilikan produk), completeOrderTransaction, completeFoodDelivery, openNiagaGoChat.
+- RTDB node sensitif: users (saldo & sellerInfo.balance/points_event/isVerifiedSeller/isBlocked/isHidden terkunci non-admin di rules; role terkunci), products (moderasi: baru=pending, katalog publik hanya approved, produk lama tanpa field dianggap approved), orders (transisi status ketat), driver_earnings, niagago_chats (members), security_event_reports (write aktor=diri sendiri), security_center (admin), security_blocklist (dibaca server untuk enforcement, tulis hanya admin), security_autoactions (log auto-healing admin).
+- Firestore: ojek_orders, driver_registrations, users (FCM), withdrawals.
+- Alur uang: Payment Rekber ke admin/paymentInfo (hanya admin bisa ubah QRIS/rekening), atau saldo atomik via transaction; penyelesaian order oleh Cloud Functions.
+- Telemetri: client-guard melaporkan prompt injection, error runtime, dan rejection ke security_event_reports; server mencatat probe tak sah. Korelator mengelompokkan per aktor, mendeteksi burst/multi-vector/perubahan perilaku, menghasilkan rekomendasi auto-healing (blocklist sementara) yang diterapkan admin dari dashboard dan ditegakkan di /api/ai-chat.
+- Batas tegas: sistem TIDAK mengubah kode/rules secara otomatis. Perbaikan permanen memerlukan patch terverifikasi (verify-patch) + persetujuan admin. Auto-healing runtime hanya menahan serangan (blokir aktor, penolakan payload), bukan menulis ulang aplikasi.
 
 DATA KEAMANAN AKTUAL SOBATNIAGA:
 ${telemetrySummary}`;

@@ -73,6 +73,10 @@ const SecurityAssistant = ({ isDarkMode }) => {
   const [intelForm, setIntelForm] = useState({ title: '', signature: '', endpoint: '', solution: '', verifiedByAdmin: true });
 
   const [patchStates, setPatchStates] = useState({});
+  const [blocklistEntries, setBlocklistEntries] = useState({});
+  const [autoActions, setAutoActions] = useState([]);
+  const [applyingBlockUid, setApplyingBlockUid] = useState('');
+  const [actionFeedback, setActionFeedback] = useState('');
   const [patchVerifications, setPatchVerifications] = useState({});
   const [verifyingPatchId, setVerifyingPatchId] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
@@ -135,6 +139,69 @@ const SecurityAssistant = ({ isDarkMode }) => {
     return [...map.values()].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
   }, [serverEvents, clientEvents]);
 
+  const flashActionFeedback = useCallback((msg) => {
+    setActionFeedback(msg);
+    window.setTimeout(() => setActionFeedback(''), 4000);
+  }, []);
+
+  const logAutoAction = useCallback(async (payload) => {
+    try {
+      await push(ref(db, 'security_autoactions'), { ...payload, appliedAt: Date.now(), appliedBy: auth.currentUser?.email || 'admin' });
+    } catch {}
+  }, []);
+
+  const applyAutoResponse = useCallback(async (response) => {
+    if (!response?.actorUid || applyingBlockUid) return;
+    setApplyingBlockUid(response.actorUid);
+    try {
+      const expiresAt = Date.now() + (Number(response.ttlHours) || 24) * 3600 * 1000;
+      await set(ref(db, `security_blocklist/${response.actorUid}`), {
+        uid: response.actorUid,
+        email: String(response.actorLabel || '').includes('@') ? response.actorLabel : '',
+        reason: response.reason || 'Korelasi otomatis Security Assistant',
+        riskLevel: response.riskLevel || 'High',
+        expiresAt,
+        createdAt: Date.now(),
+      });
+      await logAutoAction({ type: 'blocklist', actorUid: response.actorUid, actorLabel: response.actorLabel || '', reason: response.reason || '', ttlHours: response.ttlHours || 24, expiresAt, status: 'applied' });
+      flashActionFeedback(`Auto-healing diterapkan: ${response.actorLabel || response.actorUid} diblokir ${response.ttlHours || 24} jam di endpoint AI.`);
+    } catch (err) {
+      flashActionFeedback(err?.message || 'Gagal menerapkan blokir.');
+    } finally {
+      setApplyingBlockUid('');
+    }
+  }, [applyingBlockUid, logAutoAction, flashActionFeedback]);
+
+  const liftBlocklist = useCallback(async (uid) => {
+    if (!uid) return;
+    try {
+      await set(ref(db, `security_blocklist/${uid}`), null);
+      await logAutoAction({ type: 'unblock', actorUid: uid, reason: 'Blokir dibuka manual oleh admin', status: 'applied' });
+      flashActionFeedback('Blokir dibuka untuk UID tersebut.');
+    } catch (err) {
+      flashActionFeedback(err?.message || 'Gagal membuka blokir.');
+    }
+  }, [logAutoAction, flashActionFeedback]);
+
+  const learnClusterPattern = useCallback(async (cluster) => {
+    const family = cluster.families?.[0] || 'Pola Baru';
+    const endpoint = cluster.endpoints?.[0] || '-';
+    try {
+      await push(ref(db, 'security_center/intel'), {
+        title: `${family} @ ${endpoint}`,
+        signature: `${String(family).toLowerCase()} ${String(endpoint).toLowerCase()}`,
+        endpoint,
+        solution: `Pola dipelajari dari korelasi otomatis: ${cluster.evidenceReasoning || '-'} Tujuan kemungkinan: ${cluster.likelyIntent || '-'}`,
+        verifiedByAdmin: false,
+        autoLearned: true,
+        createdAt: Date.now(),
+      });
+      flashActionFeedback('Pola serangan disimpan ke Threat Intel dan akan dicocokkan pada korelasi berikutnya.');
+    } catch (err) {
+      flashActionFeedback(err?.message || 'Gagal mempelajari pola.');
+    }
+  }, [flashActionFeedback]);
+
   const runCorrelation = useCallback(async (eventsOverride, intelOverride) => {
     setCorrelating(true);
     try {
@@ -168,6 +235,8 @@ const SecurityAssistant = ({ isDarkMode }) => {
     const resolvedRef = ref(db, 'security_center/resolvedEvents');
     const intelRef = ref(db, 'security_center/intel');
     const patchesRef = ref(db, 'security_center/patches');
+    const blocklistRef = ref(db, 'security_blocklist');
+    const autoActionsRef = ref(db, 'security_autoactions');
 
     const unsubReports = onValue(reportsRef, (snap) => {
       const val = snap.val() || {};
@@ -188,11 +257,22 @@ const SecurityAssistant = ({ isDarkMode }) => {
       setPatchStates(snap.val() || {});
     }, () => {});
 
+    const unsubBlocklist = onValue(blocklistRef, (snap) => {
+      setBlocklistEntries(snap.val() || {});
+    }, () => {});
+
+    const unsubAutoActions = onValue(autoActionsRef, (snap) => {
+      const val = snap.val() || {};
+      setAutoActions(Object.keys(val).map((id) => ({ id, ...val[id] })).sort((a, b) => (b.appliedAt || 0) - (a.appliedAt || 0)));
+    }, () => {});
+
     return () => {
       unsubReports();
       unsubResolved();
       unsubIntel();
       unsubPatches();
+      unsubBlocklist();
+      unsubAutoActions();
     };
   }, []);
 
@@ -619,6 +699,63 @@ const SecurityAssistant = ({ isDarkMode }) => {
             </button>
           </div>
 
+          {correlation?.attackedAreas?.length > 0 && (
+            <div className={`p-3 rounded-xl border space-y-1.5 ${cardBg}`}>
+              <h4 className="font-bold text-sm flex items-center gap-1.5"><Radar size={15} className="text-rose-500" /> Area yang Diserang</h4>
+              {correlation.attackedAreas.map((area) => (
+                <div key={area.endpoint} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/20 pb-1">
+                  <span><code className="font-bold">{area.endpoint}</code> <span className={subtleText}>• {area.count} event • {area.families.join(', ')}</span></span>
+                  <span className={`px-2 py-0.5 rounded font-black ${SEVERITY_BADGE[area.maxSeverity] || SEVERITY_BADGE.Low}`}>{area.maxSeverity}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className={`p-4 rounded-xl border space-y-3 ${cardBg}`}>
+            <h4 className="font-bold text-sm flex items-center gap-1.5"><ShieldCheck size={15} className="text-emerald-500" /> Self-Healing: Blokir Otomatis &amp; Riwayat Tindakan</h4>
+            <p className={subtleText}>Rekomendasi dari korelasi (aktor Critical/High) dapat diterapkan satu klik: UID masuk security_blocklist dan langsung ditolak di /api/ai-chat sampai masa blokir habis. Setiap tindakan tercatat di security_autoactions.</p>
+            {actionFeedback && <p className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 font-bold">{actionFeedback}</p>}
+            {correlation?.autoResponses?.length > 0 ? (
+              <div className="space-y-2">
+                {correlation.autoResponses.map((resp) => {
+                  const alreadyBlocked = Boolean(blocklistEntries[resp.actorUid]);
+                  return (
+                    <div key={resp.actorUid} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10">
+                      <div className="min-w-0">
+                        <p className="font-bold">Blokir {resp.actorLabel} ({resp.riskLevel}, {resp.ttlHours} jam)</p>
+                        <p className={subtleText}>{resp.reason}</p>
+                      </div>
+                      <button type="button" disabled={alreadyBlocked || applyingBlockUid === resp.actorUid} onClick={() => applyAutoResponse(resp)} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold disabled:opacity-40 shrink-0">
+                        {alreadyBlocked ? 'Sudah Terblokir' : applyingBlockUid === resp.actorUid ? 'Memblokir...' : 'Terapkan Blokir'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className={subtleText}>Tidak ada rekomendasi blokir aktif dari korelasi terakhir.</p>
+            )}
+            {Object.keys(blocklistEntries).length > 0 && (
+              <div className="space-y-1.5">
+                <p className="font-bold">Blokir Aktif ({Object.keys(blocklistEntries).length})</p>
+                {Object.entries(blocklistEntries).map(([uid, entry]) => (
+                  <div key={uid} className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg border border-slate-700/40">
+                    <span className="min-w-0 truncate"><strong>{entry.email || entry.uid || uid}</strong> <span className={subtleText}>• sampai {formatTime(entry.expiresAt)} • {entry.reason || '-'}</span></span>
+                    <button type="button" onClick={() => liftBlocklist(uid)} className="px-2.5 py-1 rounded-lg border border-emerald-600 text-emerald-600 font-bold shrink-0">Buka Blokir</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {autoActions.length > 0 && (
+              <div className="space-y-1">
+                <p className="font-bold">Riwayat Auto-Healing Terakhir</p>
+                {autoActions.slice(0, 8).map((action) => (
+                  <p key={action.id} className={subtleText}>• [{formatTime(action.appliedAt)}] {action.type === 'unblock' ? 'Buka blokir' : 'Blokir'}: {action.actorLabel || action.actorUid} — {action.reason || '-'}</p>
+                ))}
+              </div>
+            )}
+          </div>
+
           {correlation?.clusters?.length > 0 && (
             <div className="space-y-2">
               <h4 className="font-bold text-sm">Kelompok Aktivitas Mencurigakan ({correlation.clusters.length})</h4>
@@ -635,6 +772,7 @@ const SecurityAssistant = ({ isDarkMode }) => {
                   <p><span className="font-bold">Endpoint Sasaran:</span> {c.endpoints.join(', ')}</p>
                   <p><span className="font-bold">Pola &amp; Bukti:</span> {c.evidenceReasoning}</p>
                   <p><span className="font-bold">Kemungkinan Tujuan:</span> {c.likelyIntent}</p>
+                  <button type="button" onClick={() => learnClusterPattern(c)} className="mt-1 px-2.5 py-1 rounded-lg bg-amber-500 text-slate-900 font-bold">Pelajari Pola Ini ke Threat Intel</button>
                 </div>
               ))}
             </div>

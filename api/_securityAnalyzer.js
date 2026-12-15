@@ -26,6 +26,15 @@ const KNOWN_AUDIT_TARGETS = [
   { id: 'src/pages/Cart.jsx', label: 'Shopping Cart Flow', module: 'E-Commerce Checkout', relPath: 'src/pages/Cart.jsx' },
   { id: 'src/pages/NiagaGo.jsx', label: 'NiagaGo Ride & Delivery Flow', module: 'E-Commerce Delivery', relPath: 'src/pages/NiagaGo.jsx' },
   { id: 'src/pages/SearchPage.jsx', label: 'Search Page', module: 'Frontend Search', relPath: 'src/pages/SearchPage.jsx' },
+  { id: 'src/pages/DashboardSeller.jsx', label: 'Dashboard Seller & Upload Produk (Moderasi)', module: 'Seller Console', relPath: 'src/pages/DashboardSeller.jsx' },
+  { id: 'src/pages/SellerVerification.jsx', label: 'Pendaftaran Seller (Pending Verification)', module: 'Seller Console', relPath: 'src/pages/SellerVerification.jsx' },
+  { id: 'src/pages/TransactionHistory.jsx', label: 'Transaction History & Order Status Tabs', module: 'E-Commerce History', relPath: 'src/pages/TransactionHistory.jsx' },
+  { id: 'src/utils/securityTelemetry.js', label: 'Client Security Telemetry Reporter', module: 'Frontend Security', relPath: 'src/utils/securityTelemetry.js' },
+  { id: 'src/utils/adminOrderReset.js', label: 'Admin Order Reset Utility', module: 'Admin Console', relPath: 'src/utils/adminOrderReset.js' },
+  { id: 'src/utils/adminTotalReset.js', label: 'Admin Total Reset Utility', module: 'Admin Console', relPath: 'src/utils/adminTotalReset.js' },
+  { id: 'api/_securityTelemetry.js', label: 'Server Security Telemetry & Blocklist', module: 'API Endpoints', relPath: 'api/_securityTelemetry.js' },
+  { id: 'api/_securityAnalyzer.js', label: 'Static Security Analyzer', module: 'API Endpoints', relPath: 'api/_securityAnalyzer.js' },
+  { id: 'api/_securityCorrelator.js', label: 'Attack Correlator & Auto-Response', module: 'API Endpoints', relPath: 'api/_securityCorrelator.js' },
 ];
 
 const UNVERIFIABLE_RUNTIME_AREAS = [
@@ -227,6 +236,46 @@ const auditDatabaseRules = (content, findings) => {
       recommendation: 'Batasi `.read` untuk `auth != null` dan `.write` per `$orderId` hanya untuk seller/driver terkait atau Cloud Functions.',
     }));
   }
+  const productValidateText = String(rules.products?.$productId?.['.validate'] || '');
+  if (!productValidateText.includes('moderationStatus')) {
+    findings.push(createFinding({
+      id: 'rtdb-products-moderation-not-locked',
+      title: 'Status Moderasi Produk Belum Dikunci di Rules (pending/approved)',
+      category: 'E-Commerce Vulnerabilities',
+      severity: 'High',
+      location: 'database.rules.json products/$productId',
+      evidence: 'Validasi products/$productId tidak memeriksa moderationStatus; user login dapat menulis moderationStatus approved langsung via client.',
+      rootCause: 'Rules belum membatasi perubahan moderationStatus hanya untuk admin dan pembuatan produk wajib pending.',
+      impact: 'Seller/pengguna jahat dapat melewati moderasi admin (anti-judol/scam) dengan menulis status approved dari browser.',
+      safeVerification: 'Di Firebase Emulator, akun seller membuat produk dengan moderationStatus approved dan pastikan ditolak; update moderationStatus pada produk orang lain juga harus PERMISSION_DENIED.',
+      recommendation: 'Tambahkan validasi moderationStatus pada products/$productId: create oleh non-admin wajib pending, update status hanya admin, sellerId immutable untuk non-admin. Lalu deploy: firebase deploy --only database.',
+      patchCandidate: {
+        id: 'patch-rtdb-products-moderation',
+        targetFile: 'database.rules.json',
+        targetSymbol: 'rules.products.$productId',
+        beforeCode: '      "$productId": {\n        ".write": "auth != null",\n        ".validate": "newData.hasChildren([\'name\', \'price\'])",',
+        afterCode: '      "$productId": {\n        ".write": "auth != null && (auth.token.email == \'pushmate.id@gmail.com\' || !data.exists() && newData.child(\'sellerId\').val() == auth.uid || data.exists() && data.child(\'sellerId\').val() == auth.uid)",\n        ".validate": "newData.hasChildren([\'name\', \'price\']) && (auth.token.email == \'pushmate.id@gmail.com\' || (!data.exists() && newData.child(\'moderationStatus\').val() == \'pending\' && newData.child(\'sellerId\').val() == auth.uid) || (data.exists() && data.child(\'sellerId\').val() == auth.uid && newData.child(\'sellerId\').val() == data.child(\'sellerId\').val() && newData.child(\'moderationStatus\').val() == data.child(\'moderationStatus\').val()))",',
+        explanation: 'Mengunci moderasi produk di level rules: produk baru wajib pending, perubahan status hanya admin, kepemilikan sellerId tidak bisa dipindah.',
+        crossModuleNote: 'Sinkron dengan filter katalog Home (hanya approved tampil) dan aksi moderasi di Admin Dashboard Monitoring Seller.',
+      },
+    }));
+  }
+
+  if (!rules.security_blocklist) {
+    findings.push(createFinding({
+      id: 'rtdb-security-blocklist-missing',
+      title: 'Node security_blocklist Belum Ada di Rules (Auto-Healing Belum Aktif Penuh)',
+      category: 'Security Misconfiguration',
+      severity: 'Medium',
+      location: 'database.rules.json',
+      evidence: 'Tidak ditemukan node security_blocklist; enforcement blokir aktor di API AI belum dapat membaca daftar blokir.',
+      rootCause: 'Rules belum mendefinisikan node keamanan untuk daftar blokir sementara yang dibaca server.',
+      impact: 'Rekomendasi auto-healing dari korelasi tidak dapat ditegakkan otomatis di endpoint AI sampai node ini ada dan ter-deploy.',
+      safeVerification: 'Setelah deploy rules, blokir satu UID uji lalu panggil /api/ai-chat dengan token UID tersebut dan pastikan HTTP 403.',
+      recommendation: 'Tambahkan node security_blocklist (read: true untuk dibaca server, write: hanya email admin) dan security_autoactions (read/write hanya admin), lalu deploy.',
+    }));
+  }
+
 };
 
 const auditFirestoreRules = (content, findings) => {

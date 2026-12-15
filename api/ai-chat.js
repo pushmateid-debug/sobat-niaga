@@ -5,7 +5,7 @@ const {
   verifyFirebaseUser,
   generateGeminiReply,
 } = require('./_gemini');
-const { recordSecurityEvent } = require('./_securityTelemetry');
+const { recordSecurityEvent, isActorBlocked } = require('./_securityTelemetry');
 
 module.exports = async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
@@ -24,6 +24,20 @@ module.exports = async (request, response) => {
     return response.status(authResult.status).json({ error: authResult.error });
   }
   const { user } = authResult;
+  const blockedEntry = await isActorBlocked(user.localId);
+  if (blockedEntry) {
+    recordSecurityEvent({
+      request,
+      type: 'blocked_actor_attempt',
+      severity: 'Critical',
+      endpoint: '/api/ai-chat',
+      actorUid: user.localId,
+      actorEmail: user.email || null,
+      evidence: `Aktor terblokir mencoba memakai AI lagi. Alasan: ${blockedEntry.reason || '-'}`,
+      actionTaken: 'Ditolak HTTP 403 oleh security_blocklist (auto-healing)',
+    });
+    return response.status(403).json({ error: 'Akun Anda dibatasi sementara karena aktivitas mencurigakan. Hubungi admin SobatNiaga.' });
+  }
 
   const { message, history = [], context = '', mode = 'niaga', apiKey } = request.body || {};
   if (typeof message !== 'string' || !message.trim()) {

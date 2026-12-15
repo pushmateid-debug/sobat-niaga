@@ -8,6 +8,8 @@ const sanitizeSnippet = (text) => String(text || '')
   .trim()
   .slice(0, 180);
 
+const recentReports = new Map();
+
 export const reportClientSecurityEvent = async ({
   type,
   severity = 'Medium',
@@ -16,6 +18,10 @@ export const reportClientSecurityEvent = async ({
   actionTaken = 'Diblokir oleh validasi client',
 }) => {
   try {
+    const dedupeKey = `${type}|${endpoint}|${sanitizeSnippet(evidence).slice(0, 80)}`;
+    const nowTs = Date.now();
+    if (recentReports.has(dedupeKey) && nowTs - recentReports.get(dedupeKey) < 30000) return false;
+    recentReports.set(dedupeKey, nowTs);
     const user = auth.currentUser;
     if (!user?.uid) return false;
     await push(ref(db, 'security_event_reports'), {
@@ -33,4 +39,35 @@ export const reportClientSecurityEvent = async ({
   } catch {
     return false;
   }
+};
+
+// Telemetri global: error runtime & promise rejection di seluruh aplikasi
+// dilaporkan ke pusat keamanan agar korelator dapat mengenali pola yang
+// sama lintas halaman (bukan hanya dari satu fitur). Dedupe 30 detik per
+// jenis+bukti yang sama mencegah banjir laporan saat satu error berulang.
+export const initGlobalSecurityTelemetry = () => {
+  if (typeof window === 'undefined' || window.__sobatniagaSecurityTelemetryInit) return;
+  window.__sobatniagaSecurityTelemetryInit = true;
+  window.addEventListener('error', (event) => {
+    const message = event?.message || '';
+    if (!message || /ResizeObserver|Script error/i.test(message)) return;
+    reportClientSecurityEvent({
+      type: 'runtime_client_error',
+      severity: 'Low',
+      endpoint: window.location.pathname,
+      evidence: `${message} @ ${event.filename || ''}:${event.lineno || ''}`,
+      actionTaken: 'Dicatat telemetri global client',
+    });
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event?.reason?.message || String(event?.reason || '');
+    if (!reason || /ResizeObserver/i.test(reason)) return;
+    reportClientSecurityEvent({
+      type: 'unhandled_promise_rejection',
+      severity: 'Low',
+      endpoint: window.location.pathname,
+      evidence: reason,
+      actionTaken: 'Dicatat telemetri global client',
+    });
+  });
 };

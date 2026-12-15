@@ -119,6 +119,7 @@ const correlateSecurityEvents = (rawEvents = [], intelHistory = []) => {
       id: `cluster-${actorKey}-${lastTs}`,
       actorKey,
       actorLabel: actorEvents[0].actorLabel || actorKey,
+      actorUid: actorEvents.find((e) => e.actorUid)?.actorUid || null,
       sourceIpMasked: actorEvents.find((e) => e.sourceIpMasked && e.sourceIpMasked !== 'tidak tersedia')?.sourceIpMasked || 'tidak tersedia',
       riskLevel: clusterRisk,
       eventCount: actorEvents.length,
@@ -182,6 +183,31 @@ const correlateSecurityEvents = (rawEvents = [], intelHistory = []) => {
       basis: `Berdasarkan pola progresi ancaman terbaru (skor korelasi ${score}; bersifat indikatif, bukan prediksi mutlak).`,
     }));
 
+  const autoResponses = clusters
+    .filter((cluster) => cluster.actorUid && (cluster.riskLevel === 'Critical' || cluster.riskLevel === 'High'))
+    .map((cluster) => ({
+      type: 'blocklist',
+      actorUid: cluster.actorUid,
+      actorLabel: cluster.actorLabel,
+      riskLevel: cluster.riskLevel,
+      reason: `Korelasi otomatis: ${cluster.evidenceReasoning}`,
+      ttlHours: cluster.riskLevel === 'Critical' ? 72 : 24,
+      requiresAdminApply: true,
+    }));
+
+  const attackedAreaMap = new Map();
+  for (const ev of events) {
+    const key = ev.endpoint || 'tidak diketahui';
+    const cur = attackedAreaMap.get(key) || { endpoint: key, count: 0, maxSeverity: 'Low', families: new Set() };
+    cur.count += 1;
+    if (severityWeight(ev.severity) > severityWeight(cur.maxSeverity)) cur.maxSeverity = ev.severity;
+    if (ev.family) cur.families.add(ev.family);
+    attackedAreaMap.set(key, cur);
+  }
+  const attackedAreas = [...attackedAreaMap.values()]
+    .map((area) => ({ endpoint: area.endpoint, count: area.count, maxSeverity: area.maxSeverity, families: [...area.families] }))
+    .sort((a, b) => severityWeight(b.maxSeverity) - severityWeight(a.maxSeverity) || b.count - a.count);
+
   return {
     analyzedAt: Date.now(),
     totalEvents: events.length,
@@ -190,6 +216,8 @@ const correlateSecurityEvents = (rawEvents = [], intelHistory = []) => {
     behavioralShifts,
     intelMatches,
     likelyNextTargets,
+    autoResponses,
+    attackedAreas,
     alertsSummary: {
       critical: clusters.filter((c) => c.riskLevel === 'Critical').length,
       high: clusters.filter((c) => c.riskLevel === 'High').length,

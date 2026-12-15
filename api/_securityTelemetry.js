@@ -56,9 +56,44 @@ const recordSecurityEvent = ({
 
 const getServerTelemetryEvents = () => [...eventBuffer];
 
+const FIREBASE_DATABASE_URL = 'https://sobatniaga-default-rtdb.asia-southeast1.firebasedatabase.app';
+let blocklistCache = { at: 0, map: new Map() };
+
+// Daftar blokir dibaca server dari RTDB (node security_blocklist,
+// read publik untuk server, tulis hanya admin). Di-cache 60 detik;
+// jika rules belum ter-deploy / fetch gagal, cache terakhir dipakai
+// (fail-open) agar layanan AI tidak ikut mati saat database bermasalah.
+const getActiveBlocklist = async () => {
+  const now = Date.now();
+  if (blocklistCache.map.size && now - blocklistCache.at < 60000) return blocklistCache.map;
+  try {
+    const res = await fetch(`${FIREBASE_DATABASE_URL}/security_blocklist.json`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const map = new Map();
+    if (data && typeof data === 'object') {
+      Object.entries(data).forEach(([uid, entry]) => {
+        if (entry && (!entry.expiresAt || entry.expiresAt > now)) map.set(uid, entry);
+      });
+    }
+    blocklistCache = { at: now, map };
+    return map;
+  } catch {
+    return blocklistCache.map;
+  }
+};
+
+const isActorBlocked = async (uid) => {
+  if (!uid) return null;
+  const map = await getActiveBlocklist();
+  return map.get(uid) || null;
+};
+
 module.exports = {
   getClientIp,
   sanitizeSnippet,
   recordSecurityEvent,
   getServerTelemetryEvents,
+  getActiveBlocklist,
+  isActorBlocked,
 };

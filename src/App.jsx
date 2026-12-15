@@ -5,6 +5,7 @@ import ProductDetailPage from './pages/ProductDetailPage';
 import PublicPreview from './pages/PublicPreview';
 import Login from './pages/Login';
 import { db } from './config/firebase';
+import { initGlobalSecurityTelemetry } from './utils/securityTelemetry';
 import { ref, onValue } from 'firebase/database';
 import { WifiOff } from 'lucide-react';
 
@@ -102,6 +103,12 @@ function App() {
       if (typeof unsubscribe === 'function') unsubscribe();
       link.onerror = null;
     };
+  }, []);
+
+  // Telemetri keamanan global: error runtime & promise rejection dilaporkan
+  // ke security_event_reports untuk dikorelasikan di Admin Security Assistant.
+  useEffect(() => {
+    initGlobalSecurityTelemetry();
   }, []);
 
   // Monitor Status Internet (Realtime)
