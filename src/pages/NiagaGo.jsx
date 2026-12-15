@@ -8,7 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import Swal from 'sweetalert2';
 import { auth, db as realDb, dbFirestore, functions } from '../config/firebase';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
-import { ref, onValue, update, get, push, runTransaction, query as realQuery, orderByChild, equalTo } from 'firebase/database';
+import { ref, onValue, update, set as setDbValue, get, push, runTransaction, query as realQuery, orderByChild, equalTo } from 'firebase/database';
 import { collection, addDoc, query, where, onSnapshot, updateDoc, getDoc, getDocs, writeBatch, doc, orderBy, serverTimestamp, arrayUnion, runTransaction as runFirestoreTransaction } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import NiagaGoChat from '../components/NiagaGoChat';
@@ -2799,9 +2799,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         });
       },
       preConfirm: () => {
-        const val = parseInt(document.getElementById('passenger-rating-val').value, 10);
+        const val = parseInt(document.getElementById('passenger-rating-val')?.value, 10);
         if (!val) { Swal.showValidationMessage('Pilih bintang dulu ya!'); return false; }
-        const comment = document.getElementById('passenger-rating-comment').value.trim();
+        const comment = document.getElementById('passenger-rating-comment')?.value.trim() || '';
         return { rating: val, comment };
       }
     });
@@ -2810,7 +2810,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
     const nowMs = Date.now();
     try {
-      await update(pReviewRef, {
+      await setDbValue(pReviewRef, {
         orderId: order.id,
         orderType: isFoodOrder ? 'food' : 'ojek',
         rating: Number(passengerRating.rating),
@@ -2868,8 +2868,15 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       return true;
     } catch (pReviewErr) {
       console.error('Gagal menyimpan rating penumpang:', pReviewErr);
-      await Swal.fire('Rating Penumpang Gagal Terkirim', pReviewErr.message || 'Coba kirim ulang melalui tombol Beri Rating di riwayat pesanan.', 'error');
-      return false;
+      const isPermissionDenied = /PERMISSION_DENIED|permission denied/i.test(pReviewErr?.message || '');
+      await Swal.fire(
+        'Rating Penumpang Gagal Terkirim',
+        isPermissionDenied
+          ? 'Izin database (passenger_reviews) belum aktif di Firebase. Admin perlu deploy database.rules.json lewat `firebase deploy --only database`, lalu coba kirim ulang lewat tombol Beri Rating di riwayat pesanan.'
+          : (pReviewErr.message || 'Coba kirim ulang melalui tombol Beri Rating di riwayat pesanan.'),
+        'error'
+      );
+      return 'failed';
     }
   };
 
@@ -3096,6 +3103,14 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           rated = await promptDriverToRatePassenger(order);
         } finally {
           driverRatingPromptInFlightRef.current = false;
+        }
+        if (rated === 'failed') {
+          // Kirim rating gagal (mis. izin database belum deploy): jangan timpa
+          // popup error dengan "Terima kasih", dan jangan kunci order ini —
+          // hapus dari daftar "sudah ditanya" agar bisa dicoba lagi dari
+          // tombol Beri Rating Penumpang / prompt otomatis berikutnya.
+          driverRatingPromptedRef.current.delete(order.id);
+          return;
         }
         if (rated) return;
       }
