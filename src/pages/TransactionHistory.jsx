@@ -22,6 +22,20 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(initialTab || 'waiting_payment');
   const [mainTab, setMainTab] = useState('products'); // 'products' | 'food'
+  const tabButtonRefs = useRef({});
+  const [statusIndicator, setStatusIndicator] = useState({ left: 0, width: 0 });
+  useEffect(() => {
+    const el = tabButtonRefs.current[activeTab];
+    if (el) setStatusIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [activeTab, mainTab]);
+  useEffect(() => {
+    const onResize = () => {
+      const el = tabButtonRefs.current[activeTab];
+      if (el) setStatusIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [activeTab]);
   const [flashingOrderId, setFlashingOrderId] = useState(null);
   // State Review Modal
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
@@ -487,7 +501,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
       {mainTab === 'products' && (
       <div className={`shadow-sm mb-4 mt-2 transition-colors ${isDarkMode ? 'bg-slate-800 border-b border-slate-700' : 'bg-white'}`}>
         <div className="max-w-3xl mx-auto px-4">
-          <div className="flex overflow-x-auto scrollbar-hide">
+          <div className="relative flex overflow-x-auto scrollbar-hide">
             {[
               { id: 'waiting_payment', label: 'Belum Bayar' },
               { id: 'waiting_verification', label: 'Diverifikasi' },
@@ -497,12 +511,14 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
             ].map(tab => (
               <button
                 key={tab.id}
+                ref={(el) => { tabButtonRefs.current[tab.id] = el; }}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 py-3 text-sm font-bold whitespace-nowrap border-b-2 transition-colors px-4 ${activeTab === tab.id ? 'border-sky-600 text-sky-600' : (isDarkMode ? 'border-transparent text-gray-400 hover:text-gray-200' : 'border-transparent text-gray-500 hover:text-gray-700')}`}
+                className={`flex-1 py-3 text-sm font-bold whitespace-nowrap border-b-2 border-transparent transition-colors px-4 ${activeTab === tab.id ? (isDarkMode ? 'text-sky-400' : 'text-sky-600') : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}
               >
                 {tab.label}
               </button>
             ))}
+            <span aria-hidden="true" className="absolute bottom-0 left-0 h-[2px] bg-sky-600 transition-all duration-300 ease-out" style={{ width: statusIndicator.width, transform: `translateX(${statusIndicator.left}px)` }} />
           </div>
         </div>
       </div>
@@ -512,7 +528,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
       {mainTab === 'food' && (
       <div className={`shadow-sm mb-4 mt-2 transition-colors ${isDarkMode ? 'bg-slate-800 border-b border-slate-700' : 'bg-white'}`}>
         <div className="max-w-3xl mx-auto px-4">
-          <div className="flex overflow-x-auto scrollbar-hide">
+          <div className="relative flex overflow-x-auto scrollbar-hide">
             {[
               { id: 'waiting_payment', label: 'Belum Bayar' },
               { id: 'waiting_verification', label: 'Verifikasi' },
@@ -524,12 +540,14 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
             ].map(tab => (
               <button
                 key={tab.id}
+                ref={(el) => { tabButtonRefs.current[tab.id] = el; }}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 py-3 text-sm font-bold whitespace-nowrap border-b-2 transition-colors px-4 ${activeTab === tab.id ? 'border-orange-500 text-orange-600' : (isDarkMode ? 'border-transparent text-gray-400 hover:text-gray-200' : 'border-transparent text-gray-500 hover:text-gray-700')}`}
+                className={`flex-1 py-3 text-sm font-bold whitespace-nowrap border-b-2 border-transparent transition-colors px-4 ${activeTab === tab.id ? (isDarkMode ? 'text-orange-400' : 'text-orange-600') : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}
               >
                 {tab.label}
               </button>
             ))}
+            <span aria-hidden="true" className="absolute bottom-0 left-0 h-[2px] bg-orange-500 transition-all duration-300 ease-out" style={{ width: statusIndicator.width, transform: `translateX(${statusIndicator.left}px)` }} />
           </div>
         </div>
       </div>
@@ -545,17 +563,6 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
               <p className={`text-xs mt-1 ${isDarkMode ? 'text-blue-300' : 'text-blue-700'}`}>Admin sedang mengecek bukti transfermu. Mohon tunggu sebentar ya, status akan berubah otomatis.</p>
             </div>
           </div>
-        )}
-
-        {/* Warning Video Unboxing */}
-        {mainTab === 'products' && (
-        <div className={`p-4 rounded-xl flex gap-3 items-start border mb-4 ${isDarkMode ? 'bg-yellow-900/30 border-yellow-800/50' : 'bg-yellow-50 border-yellow-200'}`}>
-          <Video className={isDarkMode ? 'text-yellow-500' : 'text-yellow-600'} size={20} />
-          <div>
-            <p className={`text-sm font-bold ${isDarkMode ? 'text-yellow-200' : 'text-yellow-800'}`}>Wajib Video Unboxing!</p>
-            <p className={`text-xs mt-1 ${isDarkMode ? 'text-yellow-300' : 'text-yellow-700'}`}>Rekam video saat membuka paket. Tanpa video, klaim garansi/retur tidak akan diproses.</p>
-          </div>
-        </div>
         )}
 
         {isLoading ? (

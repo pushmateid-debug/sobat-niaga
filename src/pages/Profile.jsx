@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Camera, Save, User, Mail, Phone, AtSign, Loader2, ShoppingBag, Moon, Sun, Wallet, PlusCircle, Info, ChevronRight, Store, AlertCircle, Star, Bike } from 'lucide-react';
+import { ArrowLeft, Camera, Save, User, Mail, Phone, AtSign, Loader2, ShoppingBag, Moon, Sun, Wallet, PlusCircle, Info, ChevronRight, Store, AlertCircle, Star, Bike, MapPin } from 'lucide-react';
 import { auth, db } from '../config/firebase';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { updateProfile, signOut } from 'firebase/auth';
@@ -17,7 +17,7 @@ const normalizePhoneNumber = (value) => {
   return cleanedNumber;
 };
 
-const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashboard }) => {
+const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashboard, onOpenAddress }) => {
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
@@ -29,6 +29,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
   const [sellerBalance, setSellerBalance] = useState(0);
   const [driverMetrics, setDriverMetrics] = useState({ rating: 5, totalTrips: 0, isDriver: false });
   const [passengerMetrics, setPassengerMetrics] = useState({ rating: 5, totalTrips: 0 });
+  const [savedAddress, setSavedAddress] = useState(null);
   const { theme, toggleTheme } = useTheme() || { theme: 'light', toggleTheme: () => {} }; // 🛡️ Safety check context
   const isDarkMode = theme === 'dark'; // Helper variable biar kodingan lebih bersih
   const normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
@@ -60,6 +61,11 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
             rating: Number(data.passengerRating || 5),
             totalTrips: Number(data.totalPassengerTrips || 0)
           });
+          if (data.addresses) {
+            const addressKeys = Object.keys(data.addresses).sort();
+            const latestAddress = data.addresses[addressKeys[addressKeys.length - 1]];
+            if (latestAddress) setSavedAddress(latestAddress);
+          }
         }
       });
       return () => unsubscribe();
@@ -348,6 +354,23 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
             <button onClick={onViewHistory} className={`w-full py-3 border rounded-xl flex items-center justify-between px-4 transition-all ${isDarkMode ? 'bg-slate-700 border-slate-600 hover:bg-slate-600' : 'bg-white border-gray-200 hover:bg-gray-50'}`}>
                 <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}><ShoppingBag size={18} className={isDarkMode ? 'text-sky-400' : 'text-sky-600'}/> Riwayat Transaksi</span>
             </button>
+
+            {/* Alamat Pengiriman Utama (tersimpan di profil) */}
+            <div className={`w-full py-3 border rounded-xl px-4 ${isDarkMode ? 'bg-slate-700 border-slate-600' : 'bg-white border-gray-200'}`}>
+              <div className="flex items-start justify-between gap-3">
+                <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}><MapPin size={18} className={isDarkMode ? 'text-sky-400 shrink-0' : 'text-sky-600 shrink-0'} /> Alamat Pengiriman</span>
+                <button type="button" onClick={onOpenAddress} className="text-xs font-bold text-sky-500 shrink-0">{savedAddress ? 'Ubah Alamat' : 'Tambah Alamat'}</button>
+              </div>
+              {savedAddress ? (
+                <div className={`text-xs mt-2 leading-relaxed ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                  <p className="font-bold">{savedAddress.recipientName || user?.displayName}{savedAddress.phoneNumber ? ` • ${savedAddress.phoneNumber}` : ''}</p>
+                  <p>{[savedAddress.fullAddress, savedAddress.districtName, savedAddress.cityName, savedAddress.provinceName, savedAddress.postalCode].filter(Boolean).join(', ')}</p>
+                  {savedAddress.label && <p className="mt-0.5 opacity-70">Label: {savedAddress.label}</p>}
+                </div>
+              ) : (
+                <p className={`text-xs mt-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Belum ada alamat tersimpan. Tambahkan alamat pengiriman utama agar checkout lebih cepat.</p>
+              )}
+            </div>
           </div>
 
           {/* Form Edit Data */}

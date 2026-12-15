@@ -4,6 +4,7 @@ import { db, auth } from '../config/firebase';
 import { ref, get, update, onValue, push, serverTimestamp, runTransaction } from 'firebase/database';
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
+import { onAuthStateChanged } from 'firebase/auth';
 import { toPng } from 'html-to-image';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { formatRupiah } from '../utils/formatIdNumber';
@@ -53,6 +54,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
   const [isZoomed, setIsZoomed] = useState(false);
   const [countdown, setCountdown] = useState("");
   const [adminPaymentInfo, setAdminPaymentInfo] = useState(null);
+  const [showCopyToast, setShowCopyToast] = useState(false);
   const [showReceipt, setShowReceipt] = useState(false);
   const [randomMotivation] = useState(() => motivations[Math.floor(Math.random() * motivations.length)]);
   const [receiptLogo, setReceiptLogo] = useState(null);
@@ -76,15 +78,25 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
     }
   }, [order?.id]);
 
-  // Ambil Data Profil Pembeli (Saldo) secara Real-time
+  // Ambil Data Profil Pembeli (Saldo) secara Real-time.
+  // Sengaja memakai onAuthStateChanged (bukan auth.currentUser sekali cek) agar
+  // saldo tidak tampil 0 saat session Firebase belum selesai ter-restore.
   useEffect(() => {
-    if (auth.currentUser) {
-      const userRef = ref(db, `users/${auth.currentUser.uid}`);
-      const unsubscribe = onValue(userRef, (snap) => {
+    let unsubscribeProfile = () => {};
+    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+      unsubscribeProfile();
+      if (!currentUser) {
+        setUserProfile(null);
+        return;
+      }
+      unsubscribeProfile = onValue(ref(db, `users/${currentUser.uid}`), (snap) => {
         if (snap.exists()) setUserProfile(snap.val());
       });
-      return () => unsubscribe();
-    }
+    });
+    return () => {
+      unsubscribeAuth();
+      unsubscribeProfile();
+    };
   }, []);
 
   // Ambil Logo Struk dari Manajemen Gambar Admin
@@ -161,6 +173,25 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
 
     return () => clearInterval(interval);
   }, [orderData]);
+
+  const handleCopyBankAccount = async () => {
+    const accountNumber = adminPaymentInfo?.bankAccount || '';
+    if (!accountNumber) return;
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = accountNumber;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setShowCopyToast(true);
+    window.setTimeout(() => setShowCopyToast(false), 2500);
+  };
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
@@ -540,7 +571,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
   }
 
   return (
-    <div className={`min-h-screen pb-20 transition-colors duration-300 ${isDarkMode ? 'bg-slate-900' : 'bg-gray-50'}`}>
+    <div className={`min-h-screen pb-28 transition-colors duration-300 ${isDarkMode ? 'bg-slate-900' : 'bg-gray-50'}`}>
       {/* Header */}
       <div className={`shadow-sm sticky top-0 z-50 transition-colors ${isDarkMode ? 'bg-slate-800 border-b border-slate-700' : 'bg-white border-gray-100'}`}>
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-4">
@@ -564,39 +595,36 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
           <div className="mb-4 p-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 flex gap-3 items-start">
             <ShieldAlert className="text-red-600 shrink-0" size={18} />
             <p className="text-[10px] font-extrabold text-red-700 dark:text-red-400 leading-tight uppercase">
-              PENTING: Pastikan nama tujuan transfer adalah "SOBAT NIAGA" atau "PUSH MATE". Jika nama berbeda, JANGAN LANJUTKAN PEMBAYARAN!
+              PENTING: Pastikan nama tujuan transfer adalah "{adminPaymentInfo?.accountHolder || 'SOBAT NIAGA'}". Jika berbeda, JANGAN LANJUTKAN PEMBAYARAN!
             </p>
           </div>
           
           <p className={`text-sm mb-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Transfer ke Rekening Pusat:</p>
 
           {/* Pilihan Metode Bayar */}
-          <div className="grid grid-cols-3 gap-2 mb-6">
-            <button 
-              onClick={() => setPaymentMethod('transfer')}
-              className={`p-3 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${paymentMethod === 'transfer' ? (isDarkMode ? 'border-sky-500 bg-sky-900/30 text-sky-400' : 'border-sky-600 bg-sky-50 text-sky-700') : (isDarkMode ? 'border-slate-700 bg-slate-900 text-gray-400 hover:border-slate-600' : 'border-gray-100 bg-white text-gray-500 hover:border-gray-200')}`}
-            >
-              <Banknote size={24} />
-              <span className="text-xs font-bold">Transfer Bank</span>
-            </button>
-            <button 
-              onClick={() => setPaymentMethod('qris')}
-              className={`p-3 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${paymentMethod === 'qris' ? (isDarkMode ? 'border-sky-500 bg-sky-900/30 text-sky-400' : 'border-sky-600 bg-sky-50 text-sky-700') : (isDarkMode ? 'border-slate-700 bg-slate-900 text-gray-400 hover:border-slate-600' : 'border-gray-100 bg-white text-gray-500 hover:border-gray-200')}`}
-            >
-              <CreditCard size={24} />
-              <span className="text-xs font-bold">Scan QRIS</span>
-            </button>
-            <button 
-              onClick={() => setPaymentMethod('saldo')}
-              className={`p-3 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${paymentMethod === 'saldo' ? (isDarkMode ? 'border-sky-500 bg-sky-900/30 text-sky-400' : 'border-sky-600 bg-sky-50 text-sky-700') : (isDarkMode ? 'border-slate-700 bg-slate-900 text-gray-400 hover:border-slate-600' : 'border-gray-100 bg-white text-gray-500 hover:border-gray-200')}`}
-            >
-              <Wallet size={24} />
-              <span className="text-[10px] font-bold text-center leading-tight">Saldo Profil</span>
-            </button>
+          <div className={`flex p-1 rounded-xl border mb-4 ${isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-gray-100 border-gray-200'}`} role="tablist" aria-label="Metode pembayaran">
+            {[
+              { id: 'transfer', label: 'Transfer Bank', Icon: Banknote },
+              { id: 'qris', label: 'Scan QRIS', Icon: CreditCard },
+              { id: 'saldo', label: 'Saldo Profil', Icon: Wallet }
+            ].map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={paymentMethod === id}
+                onClick={() => setPaymentMethod(id)}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-all ${paymentMethod === id ? (isDarkMode ? 'bg-sky-600 text-white shadow-sm' : 'bg-white text-sky-700 shadow-sm') : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}
+              >
+                <Icon size={16} className="shrink-0" />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
           </div>
 
+
           {/* Detail Pembayaran Dinamis */}
-          <div className={`rounded-xl p-4 border min-h-[160px] flex items-center justify-center transition-colors ${isDarkMode ? 'bg-slate-700 border-slate-600' : 'bg-gray-50 border-gray-200'}`}>
+          <div className={`rounded-xl p-3 border min-h-[120px] flex items-center justify-center transition-colors ${isDarkMode ? 'bg-slate-700 border-slate-600' : 'bg-gray-50 border-gray-200'}`}>
             {orderData?.status === 'waiting_verification' ? (
               <div className="text-center py-4">
                 <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-3 animate-bounce">
@@ -632,13 +660,13 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
               <div className="flex justify-between items-center w-full animate-in fade-in duration-300">
                 <div>
                   <p className={`text-xs mb-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Transfer ke Bank {adminPaymentInfo?.bankName || '...'}</p>
-                  <p className={`text-xl font-mono font-bold tracking-wider ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>
+                  <p className={`text-lg sm:text-xl font-mono font-bold tracking-wide ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>
                     {adminPaymentInfo?.bankAccount || 'Loading...'}
                   </p>
                   <p className={`text-xs mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>a.n {adminPaymentInfo?.accountHolder || '...'}</p>
                 </div>
                 <button 
-                  onClick={() => navigator.clipboard.writeText(adminPaymentInfo?.bankAccount || '')}
+                  onClick={handleCopyBankAccount}
                   className={`p-2 rounded-lg shadow-sm transition-colors ${isDarkMode ? 'bg-slate-800 text-sky-400 hover:bg-slate-600' : 'bg-white text-sky-600 hover:bg-sky-50'}`}
                 >
                   <Copy size={20} />
@@ -667,12 +695,12 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             )}
           </div>
 
-          <div className="mt-6 text-center">
+          <div className="mt-5 text-center flex flex-col items-center gap-1.5">
             <p className={`text-sm mb-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
               {orderData?.status === 'waiting_verification' ? 'Total Pembayaran' : 'Total Tagihan'}
             </p>
-            <h2 className={`font-price text-3xl font-black tracking-tight ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>Rp {(orderData?.totalPrice || 0).toLocaleString('id-ID')}</h2>
-            <div className={`mt-2 text-xs font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+            <h2 className={`font-price text-2xl sm:text-3xl font-black leading-tight tracking-tight [overflow-wrap:anywhere] ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>Rp {(orderData?.totalPrice || 0).toLocaleString('id-ID')}</h2>
+            <div className={`text-xs font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
               Harga: Rp {((orderData?.totalPrice || 0) - calculateAdminFee(orderData?.totalPrice || 0)).toLocaleString('id-ID')} +
               Admin: Rp {calculateAdminFee(orderData?.totalPrice || 0).toLocaleString('id-ID')}
             </div>
@@ -686,10 +714,10 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
 
         {/* Upload Bukti */}
         {['waiting_payment', 'payment_rejected'].includes(orderData?.status) && paymentMethod !== 'saldo' && (
-        <div className={`p-6 rounded-2xl shadow-sm border transition-colors ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
-          <h3 className={`font-bold mb-4 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Upload Bukti Transfer</h3>
+        <div className={`p-5 rounded-2xl shadow-sm border transition-colors ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+          <h3 className={`font-bold mb-3 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Upload Bukti Transfer</h3>
           
-          <div className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center transition-all relative ${isDarkMode ? 'border-slate-600 hover:bg-slate-700' : 'border-gray-300 hover:bg-gray-50'}`}>
+          <div className={`border-2 border-dashed rounded-xl px-4 py-6 flex flex-col items-center justify-center text-center transition-all relative ${isDarkMode ? 'border-slate-600 hover:bg-slate-700' : 'border-gray-300 hover:bg-gray-50'}`}>
             <input 
               type="file" 
               accept="image/jpeg,image/png,image/webp"
@@ -736,6 +764,15 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
           </button>
         </div>
       </div>
+      )}
+
+      {/* Toast berhasil menyalin nomor rekening */}
+      {showCopyToast && (
+        <div className="fixed top-4 inset-x-0 z-[70] flex justify-center pointer-events-none px-4">
+          <div className="flex items-center gap-2 rounded-full bg-slate-900/95 text-white px-4 py-2 text-xs font-bold shadow-2xl animate-in slide-in-from-top-2 fade-in">
+            <CheckCircle size={14} className="text-emerald-400" /> Nomor rekening disalin
+          </div>
+        </div>
       )}
 
       {/* Modal Zoom QRIS */}

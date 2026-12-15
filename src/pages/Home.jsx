@@ -1053,7 +1053,7 @@ const Home = ({ initialView = 'home' }) => {
         onBack={() => startTransition(() => setCurrentView('home'))} 
         user={user} 
         onCheckout={handleCheckout}
-        onGoToAddress={() => startTransition(() => setCurrentView('address'))}
+        onGoToAddress={() => { setPreviousView('cart'); startTransition(() => setCurrentView('address')); }}
       />;
       case 'niaga-video': return (
         <NiagaVideo 
@@ -1091,9 +1091,10 @@ const Home = ({ initialView = 'home' }) => {
           onUpdateUser={(updatedUser) => setUser({ ...user, ...updatedUser })}
           onViewHistory={() => startTransition(() => setCurrentView('history'))} 
           onViewSellerDashboard={() => startTransition(() => setCurrentView('dashboard-seller'))}
+          onOpenAddress={() => { setPreviousView('profile'); startTransition(() => setCurrentView('address')); }}
         />
       );
-      case 'address': return <Address user={user} onBack={() => startTransition(() => setCurrentView('home'))} />;
+      case 'address': return <Address user={user} onBack={() => startTransition(() => setCurrentView(previousView && previousView !== 'address' ? previousView : 'home'))} />;
       case 'dashboard-seller': return <DashboardSeller user={user} onBack={() => startTransition(() => setCurrentView('home'))} playCustomNotificationSound={playCustomNotificationSound} onViewInbox={() => startTransition(() => setCurrentView('seller-inbox'))} />;
       case 'search-page': return (
         <SearchPage 
@@ -1267,7 +1268,7 @@ const Home = ({ initialView = 'home' }) => {
               { label: user?.sellerInfo?.isVerifiedSeller ? 'Toko Saya (Dashboard)' : 'Mulai Jualan', icon: <Store size={20} />, action: () => startTransition(() => setCurrentView('dashboard-seller')) },
               { label: 'Chat Pelanggan', icon: <MessageCircle size={20} />, action: () => startTransition(() => setCurrentView('seller-inbox')), hidden: !user?.sellerInfo?.isVerifiedSeller },
               { label: 'Pesanan Saya', icon: <ShoppingBag size={20} />, action: () => startTransition(() => setCurrentView('history')) },
-              { label: 'Alamat & Lokasi', icon: <MapPin size={20} />, action: () => startTransition(() => setCurrentView('address')) },
+              { label: 'Alamat & Lokasi', icon: <MapPin size={20} />, action: () => { setPreviousView('account-menu'); startTransition(() => setCurrentView('address')); } },
               { label: 'Admin Panel', icon: <LayoutDashboard size={20} />, action: () => startTransition(() => setCurrentView('admin-dashboard')), hidden: user?.email !== 'pushmate.id@gmail.com' },
               { label: 'Pusat Bantuan', icon: <HelpCircle size={20} />, action: () => startTransition(() => setCurrentView('help')) },
             ].map((item, idx) => (
@@ -2053,7 +2054,7 @@ const Home = ({ initialView = 'home' }) => {
                   {user?.email === 'pushmate.id@gmail.com' && ( // Admin Dashboard
                     <button onClick={() => startTransition(() => { setCurrentView('admin-dashboard'); setIsProfileOpen(false); })} className="block w-full text-left px-4 py-2 text-sm theme-text hover:text-sky-600">Admin Dashboard</button>
                   )}
-                  <button onClick={() => startTransition(() => { setCurrentView('address'); setIsProfileOpen(false); })} className="block w-full text-left px-4 py-2 text-sm theme-text hover:text-sky-600">Alamat Lokasi</button>
+                  <button onClick={() => startTransition(() => { setPreviousView(currentView); setCurrentView('address'); setIsProfileOpen(false); })} className="block w-full text-left px-4 py-2 text-sm theme-text hover:text-sky-600">Alamat Lokasi</button>
                   <div className="border-t border-gray-100 my-1"></div>
                   <button onClick={() => signOut(auth)} className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-medium">Log Out</button>
                 </div>

@@ -604,7 +604,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
               setTouchStartX(null);
             }}>
               {selectedImage ? (
-                <img src={selectedImage} onClick={() => setIsZoomOpen(true)} className="h-full w-full rounded-2xl object-contain md:cursor-zoom-in" alt={product?.name || 'Foto produk'} />
+                <img src={selectedImage} onClick={() => setIsZoomOpen(true)} className="h-full w-full rounded-2xl object-cover md:cursor-zoom-in" alt={product?.name || 'Foto produk'} />
               ) : (
                 <div className="text-sm text-slate-400">Foto produk belum tersedia</div>
               )}
@@ -631,14 +631,14 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           <div className="space-y-4">
             <div>
               <span className="inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-500">{product?.category || 'Produk SobatNiaga'}</span>
-              <h1 className={`mt-3 text-2xl font-bold leading-tight md:text-3xl ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{product?.name || 'Nama Produk'}</h1>
+              <h1 className={`mt-3 text-xl font-bold leading-snug md:text-3xl ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{product?.name || 'Nama Produk'}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-400">
                 {hasProductRating && (
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-amber-500">
+                  <button type="button" onClick={() => { setActiveTab('review'); document.getElementById('product-detail-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} aria-label="Lihat ulasan produk" className="inline-flex items-center gap-1.5 font-semibold text-amber-500">
                     <Star size={16} fill="currentColor" />
                     <span>{Number(product?.rating || (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length)).toFixed(1)}</span>
-                    <span className="font-normal text-slate-500">({formatReviewCount(reviewCount)} Ulasan)</span>
-                  </span>
+                    <span className="font-normal text-slate-500 underline underline-offset-2">({formatReviewCount(reviewCount)} Ulasan)</span>
+                  </button>
                 )}
                 {hasProductRating && soldCount > 0 && <span aria-hidden="true" className="h-4 border-l border-slate-600" />}
                 {soldCount > 0 && (
@@ -651,7 +651,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             </div>
 
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className={`text-3xl font-black max-md:text-2xl ${isDarkMode ? 'text-amber-300' : 'text-sky-700'}`}>Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
+              <span className={`text-2xl font-black md:text-3xl ${isDarkMode ? 'text-amber-300' : 'text-sky-700'}`}>Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
               {Number(product?.originalPrice) > Number(product?.price) && (
                 <>
                   <span className="text-sm text-slate-400 line-through">Rp {Number(product.originalPrice).toLocaleString('id-ID')}</span>
@@ -729,7 +729,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
         </div>
 
-        <section className={`min-w-0 overflow-clip rounded-2xl border-x border-b md:col-span-2 max-md:rounded-none max-md:border-x-0 ${isDarkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
+        <section id="product-detail-tabs" className={`scroll-mt-28 min-w-0 overflow-clip rounded-2xl border-x border-b md:col-span-2 max-md:rounded-none max-md:border-x-0 ${isDarkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
           <div className={`sticky top-14 z-20 flex border-b ${isDarkMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-white'}`} role="tablist" aria-label="Detail produk">
             {['about', 'review'].map((tab) => (
               <button
@@ -870,9 +870,17 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
         </section>
       </div>
-      {!isModal && <div className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-2 border-t px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:hidden ${isDarkMode ? 'border-slate-800 bg-slate-950/95' : 'border-slate-200 bg-white/95'}`}>
-        <button type="button" onClick={() => handleAddToCart(false)} disabled={isAdding} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cyan-400 px-2 text-center text-xs font-bold leading-tight disabled:opacity-60 ${isDarkMode ? 'text-cyan-300' : 'text-cyan-700'}`}><ShoppingCart size={17} />{isAdding ? 'Memproses…' : <>Tambah ke<br />Keranjang</>}</button>
-        <button type="button" onClick={() => handleAddToCart(true)} disabled={isAdding} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 text-center text-xs font-black leading-tight text-slate-950 disabled:opacity-60"><ShoppingBag size={17} />Pesan Sekarang</button>
+            {!isModal && <div className={`fixed inset-x-0 bottom-0 z-40 border-t px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:hidden ${isDarkMode ? 'border-slate-800 bg-slate-950/95' : 'border-slate-200 bg-white/95'}`}>
+        <div className="flex items-stretch gap-2">
+          <button type="button" onClick={handleInternalChat} aria-label="Chat penjual" className={`flex min-h-12 w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-[10px] font-bold leading-none transition-all active:scale-95 ${isDarkMode ? 'border-slate-700 text-gray-200 hover:bg-slate-800' : 'border-gray-300 text-gray-700 hover:bg-gray-100'}`}>
+            <MessageCircle size={18} />Chat
+          </button>
+          <button type="button" onClick={() => onVisitStore?.(product.sellerId)} aria-label="Kunjungi toko" className={`flex min-h-12 w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-[10px] font-bold leading-none transition-all active:scale-95 ${isDarkMode ? 'border-slate-700 text-gray-200 hover:bg-slate-800' : 'border-gray-300 text-gray-700 hover:bg-gray-100'}`}>
+            <Store size={18} />Toko
+          </button>
+          <button type="button" onClick={() => handleAddToCart(false)} disabled={isAdding} className={`flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-cyan-400 px-2 text-center text-xs font-bold leading-tight disabled:opacity-60 ${isDarkMode ? 'text-cyan-300' : 'text-cyan-700'}`}>{isAdding ? 'Memproses…' : <>Tambah<br />Keranjang</>}</button>
+          <button type="button" onClick={() => handleAddToCart(true)} disabled={isAdding} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 text-center text-xs font-black leading-tight text-slate-950 transition-all active:scale-95 disabled:opacity-60">{isAdding ? 'Memproses…' : 'Pesan Sekarang'}</button>
+        </div>
       </div>}
     </div>
   );

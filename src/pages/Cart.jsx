@@ -45,17 +45,20 @@ const SummaryComponent = ({
           </button>
       </div>
 
-      {/* Alamat Pengiriman (Khusus Niaga Food) */}
-      {isNiagaFoodInCart && (
+      {/* Alamat Pengiriman — otomatis dari profil tersimpan, bisa diganti saat checkout */}
+      {(
         <div className="mb-4">
           <label className={`block text-xs font-bold mb-2 flex items-center gap-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}><MapPin size={14}/> Alamat Pengiriman</label>
           {deliveryAddress ? (
+            <>
             <textarea 
               value={deliveryAddress}
               onChange={(e) => setDeliveryAddress(e.target.value)}
               className={`w-full px-3 py-2 text-xs border rounded-lg focus:outline-none h-20 resize-none leading-relaxed ${isDarkMode ? 'bg-slate-700 border-slate-600 text-gray-200 focus:border-indigo-400' : 'border-gray-200 focus:border-indigo-500'}`}
               required
             />
+            <button type="button" onClick={onGoToAddress} className={`mt-1.5 inline-flex items-center gap-1 text-xs font-bold ${isDarkMode ? 'text-sky-400' : 'text-sky-600'}`}><MapPin size={12} /> Ganti Alamat</button>
+            </>
           ) : (
             <button 
               onClick={onGoToAddress}
@@ -368,7 +371,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
         buyerName: user.displayName,
         items: selectedItems,
         deliveryFee: deliveryFee,
-        deliveryAddress: isNiagaFoodInCart ? deliveryAddress : null,
+        deliveryAddress: deliveryAddress || null,
         totalPrice: totalPrice,
         appliedVoucher: appliedVoucher, // Simpan info voucher yang dipakai
         note: orderNote, // Simpan Catatan
