@@ -63,7 +63,10 @@ export const uploadToCloudinary = async (file, folder, resourceType, options = {
   const token = await user.getIdToken();
 
   if (resolvedResourceType === 'image') {
-    const optimizedFile = await optimizeImage(file, options.onOptimizing);
+    // skipOptimize: file animasi (GIF/WebP animasi/APNG) dikirim apa adanya
+    // agar semua frame & transparansinya utuh — canvas hanya mengambil
+    // satu frame diam dan akan membunuh animasinya.
+    const optimizedFile = options.skipOptimize ? file : await optimizeImage(file, options.onOptimizing);
     const formData = new FormData();
     formData.append('file', optimizedFile, optimizedFile.name);
     formData.append('folder', folder);

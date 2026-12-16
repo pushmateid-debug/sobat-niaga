@@ -13,7 +13,7 @@ const USER_FOLDERS = new Set([
   'sobatniaga/payments', 'sobatniaga/profiles', 'sobatniaga/reviews',
 ]);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const SUPPORTED_MAGIC_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const SUPPORTED_MAGIC_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/apng']);
 
 function readMultipart(request) {
   return new Promise((resolve, reject) => {
@@ -191,12 +191,20 @@ module.exports = async (request, response) => {
     }
     let webp;
     try {
-      const image = sharp(file.bytes, { limitInputPixels: 25_000_000 });
+      const image = sharp(file.bytes, { limitInputPixels: 25_000_000, animated: true });
       const metadata = await image.metadata();
-      if (!['jpeg', 'png', 'webp'].includes(metadata.format)) {
+      if (!['jpeg', 'png', 'webp', 'gif'].includes(metadata.format)) {
         return response.status(400).json({ error: 'Format gambar tidak didukung.' });
       }
-      webp = await image.rotate().resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+      // Animasi (GIF / WebP animasi / APNG multi-halaman) dipertahankan:
+      // semua frame di-encode sebagai WebP animasi transparan berulang
+      // (loop: 0), bukan hanya frame pertama. Transparansi ikut terjaga
+      // karena tidak ada flatten/background yang ditambahkan.
+      const isAnimated = (metadata.pages || 1) > 1 || metadata.format === 'gif';
+      if (isAnimated && file.bytes.length > 5 * 1024 * 1024) {
+        return response.status(413).json({ error: 'Ukuran file animasi maksimal 5 MB.' });
+      }
+      webp = await image.rotate().resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).webp(isAnimated ? { quality: 80, animated: true, loop: 0 } : { quality: 80 }).toBuffer();
     } catch {
       return response.status(400).json({ error: 'File yang diunggah bukan gambar yang valid.' });
     }

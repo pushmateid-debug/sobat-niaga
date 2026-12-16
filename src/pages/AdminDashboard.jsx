@@ -1975,6 +1975,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
   const [promoImageUrl, setPromoImageUrl] = useState('');
   const [promoLinkUrl, setPromoLinkUrl] = useState('');
   const [promoIsActive, setPromoIsActive] = useState(false);
+  const [promoType, setPromoType] = useState('static');
   const [promoUploading, setPromoUploading] = useState(false);
   const promoSyncedAtRef = useRef(null);
 
@@ -1985,6 +1986,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       setPromoImageUrl(typeof promo.imageUrl === 'string' ? promo.imageUrl : '');
       setPromoLinkUrl(typeof promo.linkUrl === 'string' ? promo.linkUrl : '');
       setPromoIsActive(promo.isActive === true);
+      setPromoType(promo.type === 'animation' ? 'animation' : 'static');
     }
   }, [banners]);
 
@@ -1993,6 +1995,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       imageUrl: promoImageUrl,
       linkUrl: promoLinkUrl.trim(),
       isActive: promoIsActive,
+      type: promoType,
       updatedAt: Date.now(),
       ...overrides
     };
@@ -2003,17 +2006,29 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
 
   const handlePromoPopupUpload = async (file) => {
     if (!file) return;
-    if (!['image/png', 'image/webp'].includes(file.type)) {
-      Swal.fire('Format Tidak Didukung', 'Upload hanya untuk gambar PNG transparan (.png) atau WebP (.webp) agar transparansi tetap terjaga.', 'warning');
+    const isAnimation = promoType === 'animation';
+    const maxBytes = isAnimation ? 5 * 1024 * 1024 : 1 * 1024 * 1024;
+    const fileNameLower = String(file.name || '').toLowerCase();
+    const isAnimationFile = ['image/gif', 'image/webp', 'image/png'].includes(file.type) || /\.(gif|webp|apng|png)$/.test(fileNameLower);
+    const isStaticFile = ['image/png', 'image/webp'].includes(file.type) || /\.(png|webp)$/.test(fileNameLower);
+    if (isAnimation ? !isAnimationFile : !isStaticFile) {
+      Swal.fire('Format Tidak Didukung', isAnimation ? 'Untuk tipe Animasi, gunakan file GIF, WebP animasi, atau APNG (.apng) agar latar transparan tetap terjaga.' : 'Upload hanya untuk gambar PNG transparan (.png) atau WebP (.webp) agar transparansi tetap terjaga.', 'warning');
+      return;
+    }
+    if (file.size > maxBytes) {
+      Swal.fire('File Terlalu Besar', isAnimation ? 'Ukuran maksimal animasi adalah 5 MB agar pop-up tetap ringan dimuat.' : 'Ukuran maksimal gambar statis adalah 1 MB agar pop-up tetap ringan dimuat.', 'warning');
       return;
     }
     setPromoUploading(true);
     try {
-      const url = await uploadCloudinaryFile(file, 'sobatniaga/promo-popup');
+      // Animasi dikirim apa adanya (tanpa konversi canvas) supaya semua
+      // frame dan transparansinya utuh; server meng-encode ulang sebagai
+      // WebP animasi transparan berulang.
+      const url = await uploadCloudinaryFile(file, 'sobatniaga/promo-popup', undefined, { skipOptimize: isAnimation });
       setPromoImageUrl(url);
       setPromoIsActive(true);
-      await savePromoPopupToDb({ imageUrl: url, isActive: true });
-      Swal.fire({ icon: 'success', title: 'Gambar Pop-up Terunggah', text: 'Transparansi PNG/WebP tetap terjaga. Pop-up langsung AKTIF dan tampil di beranda — atur link kapan saja lalu simpan.', timer: 2200, showConfirmButton: false, toast: true, position: 'top' });
+      await savePromoPopupToDb({ imageUrl: url, isActive: true, type: promoType });
+      Swal.fire({ icon: 'success', title: 'Gambar Pop-up Terunggah', text: 'Transparansi dan animasi tetap terjaga. Pop-up langsung AKTIF dan tampil di beranda — atur link kapan saja lalu simpan.', timer: 2200, showConfirmButton: false, toast: true, position: 'top' });
     } catch (error) {
       console.error('Gagal upload pop-up promo:', error);
       Swal.fire('Gagal Upload', error.message || 'Terjadi kesalahan saat mengunggah gambar pop-up.', 'error');
@@ -3088,18 +3103,28 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
               <section className={`rounded-2xl border p-5 ${isDarkMode ? 'border-slate-700 bg-slate-800' : 'border-gray-200 bg-white'}`}>
                 <div className="mb-4">
                   <h3 className="font-bold text-lg flex items-center gap-2"><Zap size={20} className="text-amber-500" /> Custom Pop-up Promo Beranda</h3>
-                  <p className="text-sm text-gray-500 mt-1">Gambar transparan (PNG/WebP) tampil melayang di tengah beranda saat pertama dibuka — tanpa latar kotak, dengan bayangan mengikuti bentuk objeknya. Transparansi/alphanya tetap terjaga saat diunggah.</p>
+                  <p className="text-sm text-gray-500 mt-1">Gambar transparan tampil melayang di tengah beranda saat pertama dibuka — tanpa latar kotak, dengan bayangan mengikuti bentuk objeknya. Transparansi/alphanya tetap terjaga saat diunggah.</p>
+                  <div className="mt-4">
+                    <label className="block text-xs font-bold opacity-70 mb-2">Tipe Pop-up</label>
+                    <div className={`flex p-1 rounded-xl border ${isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-gray-100 border-gray-200'}`} role="radiogroup" aria-label="Tipe pop-up">
+                      {[{ id: 'static', label: 'Gambar Statis (PNG/WebP, maks 1 MB)' }, { id: 'animation', label: 'Animasi (GIF/WebP/APNG, maks 5 MB)' }].map((opt) => (
+                        <button key={opt.id} type="button" role="radio" aria-checked={promoType === opt.id} onClick={() => setPromoType(opt.id)} className={`flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all ${promoType === opt.id ? 'bg-sky-600 text-white shadow-sm' : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}>
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="block text-xs font-bold opacity-70">Gambar Pop-up (PNG transparan / WebP)</label>
+                    <label className="block text-xs font-bold opacity-70">{promoType === 'animation' ? 'Animasi Pop-up (GIF / WebP animasi / APNG)' : 'Gambar Pop-up (PNG transparan / WebP)'}</label>
                     <div
                       className="relative h-56 w-full rounded-xl overflow-hidden border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center cursor-pointer group"
                       style={{ backgroundImage: 'linear-gradient(45deg, #0f172a 25%, transparent 25%), linear-gradient(-45deg, #0f172a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #0f172a 75%), linear-gradient(-45deg, transparent 75%, #0f172a 75%)', backgroundSize: '16px 16px', backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px', backgroundColor: '#334155' }}
                     >
                       <input
                         type="file"
-                        accept=".png,.webp,image/png,image/webp"
+                        accept={promoType === 'animation' ? '.gif,.webp,.apng,image/gif,image/webp,image/png' : '.png,.webp,image/png,image/webp'}
                         onChange={(e) => { if (e.target.files[0]) handlePromoPopupUpload(e.target.files[0]); e.target.value = ''; }}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
                         title=""
@@ -3112,7 +3137,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                       ) : (
                         <div className="text-center text-gray-400 px-4 pointer-events-none">
                           <Upload size={22} className="mx-auto mb-1" />
-                          <span className="text-[11px] font-bold block">Klik untuk upload PNG transparan / WebP</span>
+                          <span className="text-[11px] font-bold block">{promoType === 'animation' ? 'Klik untuk upload GIF / WebP animasi / APNG (maks 5 MB)' : 'Klik untuk upload PNG transparan / WebP (maks 1 MB)'}</span>
                         </div>
                       )}
                     </div>
