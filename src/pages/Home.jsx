@@ -338,7 +338,7 @@ const Home = ({ initialView = 'home' }) => {
 
   const promoPopupData = useMemo(() => {
     const promo = bannerImages?.promoPopup;
-    return promo && typeof promo === 'object' && promo.isActive === true && typeof promo.imageUrl === 'string' && promo.imageUrl ? promo : null;
+    return promo && typeof promo === 'object' && promo.isActive !== false && typeof promo.imageUrl === 'string' && promo.imageUrl ? promo : null;
   }, [bannerImages]);
 
   const homeBgStatic = useMemo(() => {

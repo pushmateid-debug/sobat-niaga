@@ -2011,8 +2011,9 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     try {
       const url = await uploadCloudinaryFile(file, 'sobatniaga/promo-popup');
       setPromoImageUrl(url);
-      await savePromoPopupToDb({ imageUrl: url });
-      Swal.fire({ icon: 'success', title: 'Gambar Pop-up Terunggah', text: 'Transparansi PNG/WebP tetap terjaga. Atur link & status aktif lalu simpan.', timer: 2200, showConfirmButton: false, toast: true, position: 'top' });
+      setPromoIsActive(true);
+      await savePromoPopupToDb({ imageUrl: url, isActive: true });
+      Swal.fire({ icon: 'success', title: 'Gambar Pop-up Terunggah', text: 'Transparansi PNG/WebP tetap terjaga. Pop-up langsung AKTIF dan tampil di beranda — atur link kapan saja lalu simpan.', timer: 2200, showConfirmButton: false, toast: true, position: 'top' });
     } catch (error) {
       console.error('Gagal upload pop-up promo:', error);
       Swal.fire('Gagal Upload', error.message || 'Terjadi kesalahan saat mengunggah gambar pop-up.', 'error');
