@@ -2233,7 +2233,7 @@ const Home = ({ initialView = 'home' }) => {
               alt="Promo SobatNiaga"
               onClick={handlePromoPopupClick}
               draggable={false}
-              className="max-h-[76dvh] w-auto max-w-[88vw] object-contain bg-transparent drop-shadow-[0px_10px_25px_rgba(0,0,0,0.45)] cursor-pointer select-none"
+              className={`max-h-[76dvh] w-auto max-w-[88vw] object-contain bg-transparent drop-shadow-[0px_10px_25px_rgba(0,0,0,0.45)] cursor-pointer select-none ${promoPopupData.type === 'animation' ? '' : 'promo-popup-swing'}`}
             />
             <button
               type="button"

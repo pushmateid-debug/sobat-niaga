@@ -3107,7 +3107,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                   <div className="mt-4">
                     <label className="block text-xs font-bold opacity-70 mb-2">Tipe Pop-up</label>
                     <div className={`flex p-1 rounded-xl border ${isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-gray-100 border-gray-200'}`} role="radiogroup" aria-label="Tipe pop-up">
-                      {[{ id: 'static', label: 'Gambar Statis (PNG/WebP, maks 1 MB)' }, { id: 'animation', label: 'Animasi (GIF/WebP/APNG, maks 5 MB)' }].map((opt) => (
+                      {[{ id: 'static', label: 'Gambar Statis Berayun (PNG/WebP, maks 1 MB)' }, { id: 'animation', label: 'Animasi (GIF/WebP/APNG, maks 5 MB)' }].map((opt) => (
                         <button key={opt.id} type="button" role="radio" aria-checked={promoType === opt.id} onClick={() => setPromoType(opt.id)} className={`flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all ${promoType === opt.id ? 'bg-sky-600 text-white shadow-sm' : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}>
                           {opt.label}
                         </button>

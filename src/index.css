@@ -265,3 +265,16 @@ body {
 .promo-popup-anim {
   animation: promo-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
+
+/* Ayunan lembut pop-up promo: titik tumpu di atas tengah (seolah digantung),
+   berayun pelan -3deg sampai 3deg tanpa henti setelah animasi muncul selesai. */
+@keyframes promo-swing {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg); }
+  75% { transform: rotate(3deg); }
+  100% { transform: rotate(0deg); }
+}
+.promo-popup-swing {
+  transform-origin: top center;
+  animation: promo-swing 3.2s ease-in-out 0.45s infinite;
+}
