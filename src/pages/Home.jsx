@@ -433,14 +433,17 @@ const Home = ({ initialView = 'home' }) => {
   };
 
   useEffect(() => {
-    if (!promoPopupData) return undefined;
+    if (!promoPopupData || currentView !== 'home' || location.pathname !== '/') return undefined;
     const dismissedKey = `sobatniaga-promo-dismissed-${promoPopupData.updatedAt || promoPopupData.imageUrl}`;
     try {
       if (sessionStorage.getItem(dismissedKey)) return undefined;
     } catch {}
-    const timer = window.setTimeout(() => setShowPromoPopup(true), 700);
+    const timer = window.setTimeout(() => {
+      try { sessionStorage.setItem(dismissedKey, '1'); } catch {}
+      setShowPromoPopup(true);
+    }, 700);
     return () => window.clearTimeout(timer);
-  }, [promoPopupData]);
+  }, [promoPopupData, currentView, location.pathname]);
 
   // Fetch Flash Deal Data dengan Local Persistence
   useEffect(() => {
@@ -2221,7 +2224,7 @@ const Home = ({ initialView = 'home' }) => {
       )}
 
       {/* Custom Pop-up Promo: gambar transparan melayang, overlay redup, bayangan mengikuti objek */}
-      {showPromoPopup && promoPopupData && (
+      {showPromoPopup && promoPopupData && currentView === 'home' && (
         <div className="fixed inset-0 z-[2600] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Promo SobatNiaga">
           <div className="absolute inset-0 bg-black/60 animate-in fade-in duration-300" onClick={closePromoPopup} />
           <div className="relative promo-popup-anim">
