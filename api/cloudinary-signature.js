@@ -7,6 +7,7 @@ const ADMIN_FOLDERS = new Set([
   'sobatniaga/banners',
   'sobatniaga/login',
   'sobatniaga/payouts',
+  'sobatniaga/promo-popup',
 ]);
 const USER_FOLDERS = new Set([
   'sobatniaga/drivers',
@@ -70,8 +71,13 @@ module.exports = async (request, response) => {
     : USER_FOLDERS.has(folder);
   // Image uploads must go through /api/image-upload so scanning and WebP
   // conversion cannot be bypassed with a client-side Cloudinary signature.
-  const allowedResourceType = resourceType === 'video'
-    && ['sobatniaga/login', 'sobatniaga/products', 'sobatniaga/reviews'].includes(folder);
+  // Folder khusus pop-up promo (admin saja) boleh signed upload gambar
+  // langsung: file besar/animasi tidak mentok batas body Vercel dan tidak
+  // melewati konversi canvas yang membunuh animasi/transparansi. Folder
+  // lain tetap wajib lewat /api/image-upload (scan + re-encode server).
+  const isPromoDirectImageUpload = isAdmin && folder === 'sobatniaga/promo-popup' && resourceType === 'image';
+  const allowedResourceType = isPromoDirectImageUpload || (resourceType === 'video'
+    && ['sobatniaga/login', 'sobatniaga/products', 'sobatniaga/reviews'].includes(folder));
 
   if (!isAllowedFolder || !allowedResourceType) {
     return response.status(403).json({ error: 'Akses upload tidak diizinkan.' });

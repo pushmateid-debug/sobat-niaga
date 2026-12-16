@@ -2007,7 +2007,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
   const handlePromoPopupUpload = async (file) => {
     if (!file) return;
     const isAnimation = promoType === 'animation';
-    const maxBytes = isAnimation ? 5 * 1024 * 1024 : 1 * 1024 * 1024;
+    const maxBytes = 10 * 1024 * 1024;
     const fileNameLower = String(file.name || '').toLowerCase();
     const isAnimationFile = ['image/gif', 'image/webp', 'image/png'].includes(file.type) || /\.(gif|webp|apng|png)$/.test(fileNameLower);
     const isStaticFile = ['image/png', 'image/webp'].includes(file.type) || /\.(png|webp)$/.test(fileNameLower);
@@ -2016,7 +2016,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       return;
     }
     if (file.size > maxBytes) {
-      Swal.fire('File Terlalu Besar', isAnimation ? 'Ukuran maksimal animasi adalah 5 MB agar pop-up tetap ringan dimuat.' : 'Ukuran maksimal gambar statis adalah 1 MB agar pop-up tetap ringan dimuat.', 'warning');
+      Swal.fire('File Terlalu Besar', 'Ukuran maksimal file pop-up adalah 10 MB.', 'warning');
       return;
     }
     setPromoUploading(true);
@@ -3107,7 +3107,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                   <div className="mt-4">
                     <label className="block text-xs font-bold opacity-70 mb-2">Tipe Pop-up</label>
                     <div className={`flex p-1 rounded-xl border ${isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-gray-100 border-gray-200'}`} role="radiogroup" aria-label="Tipe pop-up">
-                      {[{ id: 'static', label: 'Gambar Statis Berayun (PNG/WebP, maks 1 MB)' }, { id: 'animation', label: 'Animasi (GIF/WebP/APNG, maks 5 MB)' }].map((opt) => (
+                      {[{ id: 'static', label: 'Gambar Statis Berayun (PNG/WebP)' }, { id: 'animation', label: 'Animasi (GIF/WebP/APNG)' }].map((opt) => (
                         <button key={opt.id} type="button" role="radio" aria-checked={promoType === opt.id} onClick={() => setPromoType(opt.id)} className={`flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all ${promoType === opt.id ? 'bg-sky-600 text-white shadow-sm' : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')}`}>
                           {opt.label}
                         </button>
@@ -3137,7 +3137,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                       ) : (
                         <div className="text-center text-gray-400 px-4 pointer-events-none">
                           <Upload size={22} className="mx-auto mb-1" />
-                          <span className="text-[11px] font-bold block">{promoType === 'animation' ? 'Klik untuk upload GIF / WebP animasi / APNG (maks 5 MB)' : 'Klik untuk upload PNG transparan / WebP (maks 1 MB)'}</span>
+                          <span className="text-[11px] font-bold block">{promoType === 'animation' ? 'Klik untuk upload GIF / WebP animasi / APNG' : 'Klik untuk upload PNG transparan / WebP'}</span>
                         </div>
                       )}
                     </div>
