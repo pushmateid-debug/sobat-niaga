@@ -112,6 +112,7 @@ const Home = ({ initialView = 'home' }) => {
   const [historyTab, setHistoryTab] = useState('waiting_payment');
   const [highlightOrderId, setHighlightOrderId] = useState(null);
   const [bannerImages, setBannerImages] = useState(readCachedBanners); // State buat nampung URL banner dari database
+  const [showPromoPopup, setShowPromoPopup] = useState(false);
   const [selectedSellerId, setSelectedSellerId] = useState(routeParams.sellerId || null); // ID Toko yang sedang dilihat
   const [searchQuery, setSearchQuery] = useState(''); // State untuk input pencarian
   const [activeSearchQuery, setActiveSearchQuery] = useState(''); // State untuk query yang aktif dicari
@@ -335,6 +336,11 @@ const Home = ({ initialView = 'home' }) => {
     return (typeof data === 'object' && data !== null) ? data?.url : data;
   }, [bannerImages]);
 
+  const promoPopupData = useMemo(() => {
+    const promo = bannerImages?.promoPopup;
+    return promo && typeof promo === 'object' && promo.isActive === true && typeof promo.imageUrl === 'string' && promo.imageUrl ? promo : null;
+  }, [bannerImages]);
+
   const homeBgStatic = useMemo(() => {
     const data = bannerImages.home_bg_static;
     return (typeof data === 'object' && data !== null) ? data?.url : data;
@@ -405,6 +411,36 @@ const Home = ({ initialView = 'home' }) => {
     });
     return () => unsubscribe();
   }, []);
+
+  // Custom Pop-up Promo: tampil sekali per sesi untuk versi promo terbaru.
+  const closePromoPopup = () => {
+    setShowPromoPopup(false);
+    const promo = bannerImages?.promoPopup;
+    if (promo) {
+      try { sessionStorage.setItem(`sobatniaga-promo-dismissed-${promo.updatedAt || promo.imageUrl}`, '1'); } catch {}
+    }
+  };
+
+  const handlePromoPopupClick = () => {
+    const link = String(bannerImages?.promoPopup?.linkUrl || '').trim();
+    closePromoPopup();
+    if (!link) return;
+    if (/^https?:\/\//i.test(link)) {
+      window.open(link, '_blank', 'noopener,noreferrer');
+    } else {
+      navigate(link.startsWith('/') ? link : `/${link}`);
+    }
+  };
+
+  useEffect(() => {
+    if (!promoPopupData) return undefined;
+    const dismissedKey = `sobatniaga-promo-dismissed-${promoPopupData.updatedAt || promoPopupData.imageUrl}`;
+    try {
+      if (sessionStorage.getItem(dismissedKey)) return undefined;
+    } catch {}
+    const timer = window.setTimeout(() => setShowPromoPopup(true), 700);
+    return () => window.clearTimeout(timer);
+  }, [promoPopupData]);
 
   // Fetch Flash Deal Data dengan Local Persistence
   useEffect(() => {
@@ -2181,6 +2217,30 @@ const Home = ({ initialView = 'home' }) => {
                     </div>
                 </div>
             )}
+        </div>
+      )}
+
+      {/* Custom Pop-up Promo: gambar transparan melayang, overlay redup, bayangan mengikuti objek */}
+      {showPromoPopup && promoPopupData && (
+        <div className="fixed inset-0 z-[2600] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Promo SobatNiaga">
+          <div className="absolute inset-0 bg-black/60 animate-in fade-in duration-300" onClick={closePromoPopup} />
+          <div className="relative promo-popup-anim">
+            <img
+              src={promoPopupData.imageUrl}
+              alt="Promo SobatNiaga"
+              onClick={handlePromoPopupClick}
+              draggable={false}
+              className="max-h-[76dvh] w-auto max-w-[88vw] object-contain bg-transparent drop-shadow-[0px_10px_25px_rgba(0,0,0,0.45)] cursor-pointer select-none"
+            />
+            <button
+              type="button"
+              onClick={closePromoPopup}
+              aria-label="Tutup promo"
+              className="absolute -top-3 -right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-800 shadow-xl transition-transform hover:scale-105 active:scale-90"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
       )}
 
