@@ -1,16 +1,15 @@
 // Service Worker untuk Sobat Niaga - Offline-First & Aggressive Caching (Spotify-style)
 // PENTING: naikkan CACHE_NAME setiap rilis agar cache lama terhapus saat SW
 // baru aktif. Tanpa bump versi, user terjebak di JS/HTML lama selamanya.
-const CACHE_NAME = 'sobatniaga-cache-v7';
+const CACHE_NAME = 'sobatniaga-cache-v8';
 const IMAGE_CACHE_NAME = 'sobatniaga-images-v4';
 
 // Aset statis inti yang dicache saat install
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
   '/favicon.png',
-  '/favicon.svg'
+  '/icon-192x192.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -67,9 +66,9 @@ self.addEventListener('fetch', (event) => {
   // memuat gambar eksternal langsung secara native lewat <img> (img-src).
   if (url.origin !== self.location.origin) return;
 
-  // Jangan intercept endpoint API serverless, Firebase RTDB/Firestore, atau alur Auth/OAuth
+  // Jangan intercept endpoint API serverless, manifest dinamis, Firebase RTDB/Firestore, atau alur Auth/OAuth
   if (
-    url.origin === self.location.origin && url.pathname.startsWith('/api/') ||
+    (url.origin === self.location.origin && (url.pathname.startsWith('/api/') || url.pathname === '/manifest.json' || url.pathname === '/favicon.ico')) ||
     url.hostname.includes('firebaseio.com') ||
     url.hostname.includes('firebasedatabase.app') ||
     url.hostname.includes('firebaseapp.com') ||
