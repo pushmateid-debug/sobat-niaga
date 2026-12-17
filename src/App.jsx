@@ -83,55 +83,47 @@ function App() {
 
   // Logic untuk update Favicon Browser secara Realtime dari admin/masterSettings
   useEffect(() => {
-    let link = document.getElementById('app-favicon');
-    if (!link) {
-      link = document.createElement('link');
+    const applyFaviconLinks = (finalUrl, { isFallback = false } = {}) => {
+      document
+        .querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]')
+        .forEach((existingLink) => existingLink.remove());
+
+      const link = document.createElement('link');
       link.id = 'app-favicon';
       link.rel = 'icon';
-      link.href = FALLBACK_FAVICON;
-      document.head.appendChild(link);
-    }
+      link.type = 'image/png';
+      link.href = finalUrl;
+      link.onerror = () => {
+        console.error('Gagal memuat favicon di browser:', finalUrl);
+        if (!isFallback) {
+          setFallbackFavicon();
+        }
+      };
 
-    // Pasang shortcut icon dan apple-touch-icon jika belum ada
-    let shortcutLink = document.getElementById('app-favicon-shortcut');
-    if (!shortcutLink) {
-      shortcutLink = document.createElement('link');
+      const shortcutLink = document.createElement('link');
       shortcutLink.id = 'app-favicon-shortcut';
       shortcutLink.rel = 'shortcut icon';
-      shortcutLink.href = FALLBACK_FAVICON;
       shortcutLink.type = 'image/png';
-      document.head.appendChild(shortcutLink);
-    }
-    let appleLink = document.getElementById('app-favicon-apple');
-    if (!appleLink) {
-      appleLink = document.createElement('link');
+      shortcutLink.href = finalUrl;
+
+      const appleLink = document.createElement('link');
       appleLink.id = 'app-favicon-apple';
       appleLink.rel = 'apple-touch-icon';
-      appleLink.href = FALLBACK_FAVICON;
+      appleLink.href = finalUrl;
+
+      document.head.appendChild(link);
+      document.head.appendChild(shortcutLink);
       document.head.appendChild(appleLink);
-    }
+    };
 
     const updateFaviconLinks = (urlString) => {
       const cacheBust = '?v=' + Date.now();
-      const finalUrl = urlString + cacheBust;
-      link.removeAttribute('type');
-      link.href = finalUrl;
-      shortcutLink.href = finalUrl;
-      appleLink.href = finalUrl;
+      applyFaviconLinks(urlString + cacheBust, { isFallback: false });
     };
 
     const setFallbackFavicon = () => {
       const cacheBust = '?v=' + Date.now();
-      link.type = 'image/png';
-      link.href = FALLBACK_FAVICON + cacheBust;
-      shortcutLink.href = FALLBACK_FAVICON + cacheBust;
-      appleLink.href = FALLBACK_FAVICON + cacheBust;
-    };
-
-    link.onerror = () => {
-      if (!link.href.includes(FALLBACK_FAVICON)) {
-        setFallbackFavicon();
-      }
+      applyFaviconLinks(FALLBACK_FAVICON + cacheBust, { isFallback: true });
     };
 
     // Real-time listener ke admin/masterSettings (Realtime Database, BUKAN Firestore)
@@ -146,19 +138,24 @@ function App() {
       try {
         const parsedUrl = new URL(faviconUrl);
         if (parsedUrl.protocol !== 'https:' || !parsedUrl.hostname.startsWith('res.cloudinary.com')) {
+          console.error('URL favicon bukan domain Cloudinary HTTPS yang valid:', faviconUrl);
           setFallbackFavicon();
           return;
         }
         const cloudinaryPath = parsedUrl.pathname.match(/^\/([^/]+)\/image\/upload\/(.+)$/);
         if (cloudinaryPath) {
           const [, cloudName, publicId] = cloudinaryPath;
-          const assetPath = publicId.replace(/^(q_auto,f_auto|c_fill,w_256,h_256,r_max,f_png)\//, '');
+          const assetPath = publicId
+            .replace(/^\/+/, '')
+            .replace(/^(?:q_auto,f_auto|c_fill,w_256,h_256,r_max,f_png)\//, '');
           const newUrl = `https://res.cloudinary.com/${cloudName}/image/upload/c_fill,w_256,h_256,r_max,f_png/${assetPath}`;
           updateFaviconLinks(newUrl);
         } else {
+          console.error('Path Cloudinary favicon tidak sesuai format:', parsedUrl.pathname);
           setFallbackFavicon();
         }
-      } catch {
+      } catch (err) {
+        console.error('Gagal mem-parsing URL favicon:', faviconUrl, err);
         setFallbackFavicon();
       }
     }, (error) => {
@@ -168,7 +165,6 @@ function App() {
 
     return () => {
       if (typeof unsubscribe === 'function') unsubscribe();
-      link.onerror = null;
     };
   }, []);
 

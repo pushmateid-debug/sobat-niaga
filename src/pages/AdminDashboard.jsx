@@ -2112,21 +2112,38 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
 
       setMasterFaviconUrl(url);
 
-      // Langsung perbarui favicon tab browser tanpa menunggu refresh
+      // Langsung perbarui favicon tab browser dengan menghapus tag lama dan memasang ulang
       const parsedUrl = new URL(url);
       const cloudinaryPath = parsedUrl.pathname.match(/^\/([^/]+)\/image\/upload\/(.+)$/);
       const cacheBust = '?v=' + Date.now();
       const browserFaviconUrl = cloudinaryPath
-        ? `https://res.cloudinary.com/${cloudinaryPath[1]}/image/upload/c_fill,w_256,h_256,r_max,f_png/${cloudinaryPath[2].replace(/^(q_auto,f_auto|c_fill,w_256,h_256,r_max,f_png)\//, '')}${cacheBust}`
+        ? `https://res.cloudinary.com/${cloudinaryPath[1]}/image/upload/c_fill,w_256,h_256,r_max,f_png/${cloudinaryPath[2].replace(/^\/+/, '').replace(/^(?:q_auto,f_auto|c_fill,w_256,h_256,r_max,f_png)\//, '')}${cacheBust}`
         : `${url}${cacheBust}`;
 
-      ['app-favicon', 'app-favicon-shortcut', 'app-favicon-apple'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.removeAttribute('type');
-          el.href = browserFaviconUrl;
-        }
-      });
+      document
+        .querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]')
+        .forEach((existingLink) => existingLink.remove());
+
+      const iconLink = document.createElement('link');
+      iconLink.id = 'app-favicon';
+      iconLink.rel = 'icon';
+      iconLink.type = 'image/png';
+      iconLink.href = browserFaviconUrl;
+
+      const shortcutLink = document.createElement('link');
+      shortcutLink.id = 'app-favicon-shortcut';
+      shortcutLink.rel = 'shortcut icon';
+      shortcutLink.type = 'image/png';
+      shortcutLink.href = browserFaviconUrl;
+
+      const appleLink = document.createElement('link');
+      appleLink.id = 'app-favicon-apple';
+      appleLink.rel = 'apple-touch-icon';
+      appleLink.href = browserFaviconUrl;
+
+      document.head.appendChild(iconLink);
+      document.head.appendChild(shortcutLink);
+      document.head.appendChild(appleLink);
 
       Swal.fire({
         title: 'Berhasil',
