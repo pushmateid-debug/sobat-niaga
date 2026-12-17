@@ -233,7 +233,9 @@ const AdminDashboard = ({ onBack }) => {
           minPurchase: data.minPurchase || '',
           quota: data.quota || ''
         });
-        if (data.logoUrl) setLogoPreview(data.logoUrl);
+        // Preview prioritas: faviconUrl (icon browser), fallback ke logoUrl lama
+        if (data.faviconUrl) setLogoPreview(data.faviconUrl);
+        else if (data.logoUrl) setLogoPreview(data.logoUrl);
       }
     });
 
@@ -729,6 +731,42 @@ const AdminDashboard = ({ onBack }) => {
     } catch (error) {
       Swal.fire('Error', error.message, 'error');
     } finally {
+      setIsUploading(false);
+    }
+  };
+
+  // Auto Upload Favicon: panggil saat admin klik upload circle. Langsung crop/konversi → upload → save DB → set preview
+  const handleIconAutoUpload = async (e) => {
+    if (!e.target.files || e.target.files.length === 0) return;
+    const file = e.target.files[0];
+    setIsUploading(true);
+    try {
+      // Crop to square first: ambil bagian persegi tengah gambar
+      const image = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+      const size = Math.min(image.width, image.height);
+      const canvas = document.createElement('canvas');
+      // Resize output ke 512x512 PNG agar ringan
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 512, 512);
+      const croppedBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png', 1.0));
+      // Upload ke Cloudinary dengan folder assets
+      const uploadResult = await uploadToCloudinary(croppedBlob, 'sobatniaga/assets');
+      // Simpan URL ke DB masterSettings dengan key faviconUrl (bukan logoUrl)
+      await update(ref(db, 'admin/masterSettings'), { faviconUrl: uploadResult });
+      // Set preview langsung
+      setLogoPreview(uploadResult);
+      setIsUploading(false);
+      Swal.fire('Sukses', 'Favicon berhasil diupload dan diterapkan otomatis!', 'success');
+    } catch (error) {
+      Swal.fire('Error', 'Gagal upload favicon: ' + error.message, 'error');
       setIsUploading(false);
     }
   };
@@ -1472,41 +1510,36 @@ const AdminDashboard = ({ onBack }) => {
         <p className="text-sm text-gray-500">Command Center Visual: Atur semua aset gambar di sini.</p>
       </div>
 
-      {/* 1. Logo Website (Top Priority) */}
+      {/* 1. Logo / Icon Browser / Favicon — 1-Langkah Otomatis */}
       <div className={`p-6 rounded-2xl shadow-sm border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
         <h4 className={`font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-          <ImageIcon size={20} className="text-sky-500" /> Logo Website
+          <ImageIcon size={20} className="text-sky-500" /> Icon Browser / Favicon
         </h4>
-        <div className="flex flex-col md:flex-row items-center gap-6">
-          <div className={`w-32 h-32 rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden relative ${isDarkMode ? 'border-gray-600 bg-gray-900' : 'border-gray-300 bg-gray-50'}`}>
+        <p className={`text-xs mb-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+          Upload sekali → otomatis crop persegi → PNG → simpan ke Realtime Database → langsung jadi favicon tab browser & PWA icon.
+        </p>
+        <div className="relative w-32 h-32 mx-auto mb-4 cursor-pointer group">
+          <div className={`w-full h-full rounded-full border-2 border-dashed flex items-center justify-center overflow-hidden relative transition-all ${isDarkMode ? 'border-gray-500 bg-gray-900' : 'border-sky-300 bg-sky-50'} group-hover:border-sky-500`}>
             {logoPreview ? (
-              <img src={logoPreview} alt="Logo Preview" className="w-full h-full object-contain p-2" />
+              <img src={logoPreview} alt="Icon Preview" className="w-full h-full object-cover" />
             ) : (
-              <span className="text-xs text-gray-400">No Logo</span>
+              <div className="flex flex-col items-center gap-2 text-sky-500">
+                <ImageIcon size={28} />
+                <span className="text-xs font-bold opacity-70 group-hover:opacity-100 transition-opacity">Klik untuk ganti</span>
+              </div>
             )}
           </div>
-          <div className="flex-1 w-full">
-            <p className={`text-sm mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-              Logo utama yang muncul di navigasi atas (Navbar).
-            </p>
-            <p className="text-xs text-sky-600 mb-4 font-mono">Rekomendasi: PNG Transparan, Max 2MB.</p>
-            <div className="flex gap-3">
-              <input 
-                type="file" 
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => { if(e.target.files[0]) { setLogoFile(e.target.files[0]); setLogoPreview(URL.createObjectURL(e.target.files[0])); } }} 
-                className={`block w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:cursor-pointer ${isDarkMode ? 'text-gray-300 file:bg-gray-700 file:text-sky-400 hover:file:bg-gray-600' : 'text-gray-500 file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100'}`} 
-              />
-              <button 
-                onClick={handleSaveLogo} 
-                disabled={isUploading || !logoFile} 
-                className="px-6 py-2 bg-sky-600 text-white text-sm font-bold rounded-xl hover:bg-sky-700 disabled:bg-gray-400 transition-all shadow-lg shadow-sky-200/50"
-              >
-                {isUploading ? 'Saving...' : 'Simpan Logo'}
-              </button>
-            </div>
-          </div>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleIconAutoUpload}
+            className="absolute inset-0 opacity-0 cursor-pointer z-10"
+            aria-label="Upload Icon Browser / Favicon"
+          />
         </div>
+        <p className={`text-center text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+          Format: PNG/JPG/WebP · Otomatis dikonversi PNG persegi 512×512
+        </p>
       </div>
 
       {/* 2. Aset Global */}

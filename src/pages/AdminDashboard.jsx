@@ -240,6 +240,7 @@ const AdminDashboard = ({ onBack, user }) => {
 
   // State Banners & Flash Deal
   const [banners, setBanners] = useState({}); // State tunggal untuk semua manajemen gambar/banner
+  const [masterFaviconUrl, setMasterFaviconUrl] = useState('');
   const [isUploadingLoginCover, setIsUploadingLoginCover] = useState(false);
   const [isUploadingLoginBackground, setIsUploadingLoginBackground] = useState(false);
   const loginCover = banners.login_cover_media;
@@ -248,11 +249,6 @@ const AdminDashboard = ({ onBack, user }) => {
   const loginBackground = banners.login_page_background;
   const loginBackgroundUrl = typeof loginBackground === 'string' ? loginBackground : loginBackground?.url;
   const loginBackgroundType = typeof loginBackground === 'object' && loginBackground !== null ? loginBackground.type : 'image';
-  const faviconDraft = banners.favicon_draft;
-  const faviconDraftUrl = typeof faviconDraft === 'object' && faviconDraft !== null ? faviconDraft.url : faviconDraft;
-  const activeFavicon = banners.favicon;
-  const activeFaviconUrl = typeof activeFavicon === 'object' && activeFavicon !== null ? activeFavicon.url : activeFavicon;
-  const faviconCandidateUrl = faviconDraftUrl || activeFaviconUrl;
   const [flashDeal, setFlashDeal] = useState({ isActive: false, endTime: '', bannerUrl: '', selectedProducts: {}, discountLabel: '' });
   const [niagaOrdersToVerify, setNiagaOrdersToVerify] = useState([]); // Order NiagaGo status 'paid'
   const [verificationQueue, setVerificationQueue] = useState([]); // State khusus untuk verifikasi marketplace
@@ -1356,12 +1352,25 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         }
       );
 
+      const masterSettingsRef = ref(realDb, 'admin/masterSettings');
+      const unsubscribeMasterSettings = onValue(
+        masterSettingsRef,
+        (snapshot) => {
+          const val = snapshot.exists() ? snapshot.val() : null;
+          setMasterFaviconUrl(val?.faviconUrl || '');
+        },
+        (error) => {
+          console.error('Gagal memuat masterSettings:', error);
+        }
+      );
+
       const fdRef = ref(realDb, 'admin/flashDeal');
       const unsubscribe = onValue(fdRef, (snapshot) => {
         if (snapshot.exists()) setFlashDeal(snapshot.val());
       });
       return () => {
         unsubscribeBanners();
+        unsubscribeMasterSettings();
         unsubscribe();
       };
     }
@@ -2066,6 +2075,86 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     }
   };
 
+  const handleFaviconAutoUpload = async (file) => {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      Swal.fire({
+        title: 'Memproses & mengupload favicon...',
+        didOpen: () => Swal.showLoading(),
+        allowOutsideClick: false
+      });
+
+      const image = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('File gambar tidak dapat dibaca.'));
+        img.src = objectUrl;
+      });
+
+      const size = Math.min(image.width, image.height);
+      const sx = (image.width - size) / 2;
+      const sy = (image.height - size) / 2;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Browser tidak mendukung pemrosesan gambar.');
+      ctx.clearRect(0, 0, 512, 512);
+      ctx.drawImage(image, sx, sy, size, size, 0, 0, 512, 512);
+
+      const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 1.0));
+      if (!pngBlob) throw new Error('Gagal mengonversi favicon ke PNG 512x512.');
+      const pngFile = new File([pngBlob], 'favicon.png', { type: 'image/png' });
+
+      const url = await uploadCloudinaryFile(pngFile, 'sobatniaga/assets');
+      await update(ref(realDb, 'admin/masterSettings'), { faviconUrl: url });
+
+      setMasterFaviconUrl(url);
+
+      // Langsung perbarui favicon tab browser tanpa menunggu refresh
+      const parsedUrl = new URL(url);
+      const cloudinaryPath = parsedUrl.pathname.match(/^\/([^/]+)\/image\/upload\/(.+)$/);
+      const cacheBust = '?v=' + Date.now();
+      const browserFaviconUrl = cloudinaryPath
+        ? `https://res.cloudinary.com/${cloudinaryPath[1]}/image/upload/c_fill,w_256,h_256,r_max,f_png/${cloudinaryPath[2].replace(/^(q_auto,f_auto|c_fill,w_256,h_256,r_max,f_png)\//, '')}${cacheBust}`
+        : `${url}${cacheBust}`;
+
+      ['app-favicon', 'app-favicon-shortcut', 'app-favicon-apple'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.removeAttribute('type');
+          el.href = browserFaviconUrl;
+        }
+      });
+
+      Swal.fire({
+        title: 'Berhasil',
+        text: 'Favicon berhasil diupload dan langsung diterapkan!',
+        icon: 'success',
+        confirmButtonText: 'Mantap',
+        buttonsStyling: false,
+        customClass: {
+          confirmButton: 'px-8 py-2.5 rounded-xl text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 shadow-lg shadow-sky-200 transition-all !opacity-100'
+        }
+      });
+    } catch (error) {
+      console.error('Gagal mengupload favicon:', error);
+      Swal.fire({
+        title: 'Gagal',
+        text: `Terjadi kesalahan: ${error.message}`,
+        icon: 'error',
+        confirmButtonText: 'Coba Lagi',
+        buttonsStyling: false,
+        customClass: {
+          confirmButton: 'px-8 py-2.5 rounded-xl text-sm font-bold text-white bg-gray-600 hover:bg-gray-700 shadow-lg transition-all !opacity-100'
+        }
+      });
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  };
+
   const handleFileSelect = (file, key, type = 'banners') => {
     if (!file) return;
 
@@ -2084,6 +2173,12 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       });
       return;
     }
+
+    if (key === 'favicon_draft') {
+      handleFaviconAutoUpload(file);
+      return;
+    }
+
     const url = URL.createObjectURL(file);
     setCropper(null);
     setEditingImage({ 
@@ -2348,39 +2443,6 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
 
   const handleRemoveLoginCover = () => handleRemoveLoginMedia('login_cover_media', 'Cover kartu');
   const handleRemoveLoginBackground = () => handleRemoveLoginMedia('login_page_background', 'Background halaman');
-
-  const handleApplyFavicon = async () => {
-    const candidate = banners.favicon_draft || banners.favicon;
-    const url = typeof candidate === 'object' && candidate !== null ? candidate.url : candidate;
-    if (!url || typeof url !== 'string') {
-      Swal.fire('Favicon belum tersedia', 'Upload gambar favicon terlebih dahulu.', 'warning');
-      return;
-    }
-
-    try {
-      const faviconUrl = new URL(url);
-      const cloudinaryPath = faviconUrl.pathname.match(/^\/([^/]+)\/image\/upload\/(.+)$/);
-      if (faviconUrl.protocol !== 'https:' || faviconUrl.hostname !== 'res.cloudinary.com' || !cloudinaryPath) {
-        throw new Error('Gunakan gambar yang telah diunggah ke Cloudinary.');
-      }
-
-      const [, cloudName, publicId] = cloudinaryPath;
-      const assetPath = publicId.startsWith('q_auto,f_auto/')
-        ? publicId.slice('q_auto,f_auto/'.length)
-        : publicId;
-      faviconUrl.pathname = `/${cloudName}/image/upload/c_fill,w_256,h_256,r_max,f_png/${assetPath}`;
-      faviconUrl.search = '';
-      faviconUrl.hash = '';
-
-      await update(ref(realDb, 'admin/banners'), {
-        favicon: { url: faviconUrl.toString(), updatedAt: serverTimestamp() }
-      });
-      Swal.fire('Berhasil', 'Favicon website telah diterapkan.', 'success');
-    } catch (error) {
-      console.error('Gagal menerapkan favicon:', error);
-      Swal.fire('Gagal menerapkan favicon', error.message || 'Pengaturan favicon tidak dapat disimpan.', 'error');
-    }
-  };
 
   // --- LOGIKA UPLOAD AUDIO NOTIFIKASI GLOBAL ---
   const handleUploadAudioNotif = async (e) => {
@@ -3170,26 +3232,11 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                   <ImageUploader label="Logo Menu Login" currentUrl={banners['login_logo']} onFileSelect={(file) => handleFileSelect(file, 'login_logo')} isIcon />
                   <ImageUploader
-                    label={faviconDraftUrl ? 'Gambar Favicon (Belum Diterapkan)' : 'Upload Gambar Favicon'}
-                    currentUrl={faviconDraft || banners['favicon']}
+                    label="Icon Browser / Favicon"
+                    currentUrl={masterFaviconUrl || banners['favicon'] || banners['favicon_draft']}
                     onFileSelect={(file) => handleFileSelect(file, 'favicon_draft')}
                     rounded
                   />
-                  <div className={`flex flex-col justify-center gap-3 p-4 rounded-xl border ${isDarkMode ? 'border-slate-700 bg-slate-800' : 'border-gray-200 bg-gray-50'}`}>
-                    <p className="text-sm font-bold">Favicon Website</p>
-                    <p className="text-xs text-gray-500">
-                      {activeFaviconUrl ? 'Favicon kustom aktif.' : 'Belum ada favicon kustom; favicon lokal digunakan.'}
-                      {' '}Upload gambar di samping, lalu terapkan secara terpisah.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleApplyFavicon}
-                      disabled={!faviconCandidateUrl}
-                      className="px-4 py-2 rounded-lg bg-sky-600 text-white text-sm font-bold hover:bg-sky-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-                    >
-                      Terapkan sebagai favicon
-                    </button>
-                  </div>
                   <ImageUploader label="Logo Struk (Receipt)" currentUrl={banners['receipt_logo']} onFileSelect={(file) => handleFileSelect(file, 'receipt_logo')} isIcon />
                 </div>
               </div>

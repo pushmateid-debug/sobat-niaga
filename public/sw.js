@@ -40,6 +40,19 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Real-time Firestore listener for favicon/branding updates
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'FAVICON_UPDATED') {
+    const newUrl = event.data.url;
+    const cacheBust = '?v=' + Date.now();
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      clients.forEach((client) => {
+        client.postMessage({ type: 'UPDATE_FAVICON', url: newUrl + cacheBust });
+      });
+    });
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;

@@ -81,58 +81,88 @@ function App() {
     };
   }, []);
 
-  // Logic untuk update Favicon Browser secara Realtime
+  // Logic untuk update Favicon Browser secara Realtime dari admin/masterSettings
   useEffect(() => {
     let link = document.getElementById('app-favicon');
     if (!link) {
       link = document.createElement('link');
       link.id = 'app-favicon';
       link.rel = 'icon';
-      link.href = '/api/favicon';
+      link.href = FALLBACK_FAVICON;
       document.head.appendChild(link);
     }
-    const setFallbackFavicon = () => {
-      link.type = 'image/png';
-      link.href = FALLBACK_FAVICON;
+
+    // Pasang shortcut icon dan apple-touch-icon jika belum ada
+    let shortcutLink = document.getElementById('app-favicon-shortcut');
+    if (!shortcutLink) {
+      shortcutLink = document.createElement('link');
+      shortcutLink.id = 'app-favicon-shortcut';
+      shortcutLink.rel = 'shortcut icon';
+      shortcutLink.href = FALLBACK_FAVICON;
+      shortcutLink.type = 'image/png';
+      document.head.appendChild(shortcutLink);
+    }
+    let appleLink = document.getElementById('app-favicon-apple');
+    if (!appleLink) {
+      appleLink = document.createElement('link');
+      appleLink.id = 'app-favicon-apple';
+      appleLink.rel = 'apple-touch-icon';
+      appleLink.href = FALLBACK_FAVICON;
+      document.head.appendChild(appleLink);
+    }
+
+    const updateFaviconLinks = (urlString) => {
+      const cacheBust = '?v=' + Date.now();
+      const finalUrl = urlString + cacheBust;
+      link.removeAttribute('type');
+      link.href = finalUrl;
+      shortcutLink.href = finalUrl;
+      appleLink.href = finalUrl;
     };
+
+    const setFallbackFavicon = () => {
+      const cacheBust = '?v=' + Date.now();
+      link.type = 'image/png';
+      link.href = FALLBACK_FAVICON + cacheBust;
+      shortcutLink.href = FALLBACK_FAVICON + cacheBust;
+      appleLink.href = FALLBACK_FAVICON + cacheBust;
+    };
+
     link.onerror = () => {
-      if (!link.href.endsWith(FALLBACK_FAVICON)) {
+      if (!link.href.includes(FALLBACK_FAVICON)) {
         setFallbackFavicon();
       }
     };
 
-    const faviconRef = ref(db, 'admin/banners/favicon');
-    const unsubscribe = onValue(faviconRef, (snap) => {
-      const data = snap.exists() ? snap.val() : null;
-      const url = typeof data === 'object' && data !== null ? data.url : data;
-      if (!url || typeof url !== 'string') {
+    // Real-time listener ke admin/masterSettings (Realtime Database, BUKAN Firestore)
+    const faviconRef = ref(db, 'admin/masterSettings');
+    const unsubscribe = onValue(faviconRef, (snapshot) => {
+      const data = snapshot.exists() ? snapshot.val() : null;
+      const faviconUrl = typeof data === 'object' && data !== null ? data.faviconUrl : data;
+      if (!faviconUrl || typeof faviconUrl !== 'string') {
         setFallbackFavicon();
         return;
       }
-
       try {
-        const faviconUrl = new URL(url);
-        if (faviconUrl.protocol !== 'https:' || faviconUrl.hostname !== 'res.cloudinary.com') {
+        const parsedUrl = new URL(faviconUrl);
+        if (parsedUrl.protocol !== 'https:' || !parsedUrl.hostname.startsWith('res.cloudinary.com')) {
           setFallbackFavicon();
           return;
         }
-        const cloudinaryPath = faviconUrl.pathname.match(/^\/([^/]+)\/image\/upload\/(.+)$/);
-        if (!cloudinaryPath) {
+        const cloudinaryPath = parsedUrl.pathname.match(/^\/([^/]+)\/image\/upload\/(.+)$/);
+        if (cloudinaryPath) {
+          const [, cloudName, publicId] = cloudinaryPath;
+          const assetPath = publicId.replace(/^(q_auto,f_auto|c_fill,w_256,h_256,r_max,f_png)\//, '');
+          const newUrl = `https://res.cloudinary.com/${cloudName}/image/upload/c_fill,w_256,h_256,r_max,f_png/${assetPath}`;
+          updateFaviconLinks(newUrl);
+        } else {
           setFallbackFavicon();
-          return;
         }
-        const [, cloudName, publicId] = cloudinaryPath;
-        const assetPath = publicId.replace(/^(q_auto,f_auto|c_fill,w_256,h_256,r_max,f_png)\//, '');
-        faviconUrl.pathname = `/${cloudName}/image/upload/c_fill,w_256,h_256,r_max,f_png/${assetPath}`;
-        faviconUrl.search = '';
-        faviconUrl.hash = '';
-        link.removeAttribute('type');
-        link.href = faviconUrl.toString();
       } catch {
         setFallbackFavicon();
       }
     }, (error) => {
-      console.error('Gagal memuat favicon dari Firebase:', error);
+      console.error('Gagal memuat favicon dari Firebase Realtime Database:', error);
       setFallbackFavicon();
     });
 
