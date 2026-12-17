@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Camera, Save, User, Mail, Phone, AtSign, Loader2, ShoppingBag, Moon, Sun, Wallet, PlusCircle, Info, ChevronRight, Store, AlertCircle, Star, Bike, MapPin } from 'lucide-react';
+import { ArrowLeft, Camera, Save, User, Mail, Phone, AtSign, Loader2, ShoppingBag, Moon, Sun, Wallet, PlusCircle, Info, ChevronRight, Store, AlertCircle, Star, Bike, MapPin, Smartphone, Download } from 'lucide-react';
 import { auth, db } from '../config/firebase';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { updateProfile, signOut } from 'firebase/auth';
@@ -7,6 +7,7 @@ import { ref as dbRef, set, get, update, onValue, query as dbQuery, orderByChild
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext'; // Import Context
 import { addIntegerValues, formatRupiah } from '../utils/formatIdNumber';
+import { pwaInstall, isIOSDevice, isStandaloneMode, isInAppBrowser } from '../utils/pwaInstall';
 
 const PHONE_REGEX = /^(08|\+628)[0-9]{8,11}$/;
 
@@ -77,6 +78,81 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
       const file = e.target.files[0];
       setImageFile(file);
       setPhotoURL(URL.createObjectURL(file)); // Preview lokal
+    }
+  };
+
+  // Fungsi Jadikan Aplikasi (PWA Install)
+  const handleInstallApp = () => {
+    const deferredPrompt = pwaInstall.getDeferredPrompt();
+    const isStandalone = pwaInstall.getIsStandalone();
+    const isAppInstalled = pwaInstall.getIsAppInstalled();
+
+    if (deferredPrompt) {
+      // Android Chrome/Edge/Desktop: tampilkan prompt instalasi native
+      deferredPrompt.prompt();
+    } else if (isIOSDevice()) {
+      // iOS (Safari): panduan 2 langkah via Share menu
+      Swal.fire({
+        title: 'Cara Install di iPhone/iPad',
+        html: `
+          <div class="text-left space-y-3 mt-2">
+            <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+              <p class="text-sm font-bold text-blue-800 flex items-center gap-2"><span class="text-lg">1️⃣</span> Tekan ikon <b>Bagikan (Share)</b> di browser Safari (kotak dengan panah ke atas)</p>
+            </div>
+            <div class="p-3 rounded-xl bg-green-50 border border-green-200">
+              <p class="text-sm font-bold text-green-800 flex items-center gap-2"><span class="text-lg">2️⃣</span> Gulir & pilih <b>"Tambah ke Layar Utama"</b> → <b>Tambah</b></p>
+            </div>
+          </div>
+        `,
+        icon: 'info',
+        confirmButtonText: 'Mengerti',
+        confirmButtonColor: '#0284c7'
+      });
+    } else if (isInAppBrowser()) {
+      // In-app browser (WhatsApp, Instagram, etc.): panduan buka di Chrome
+      Swal.fire({
+        title: 'Buka di Chrome / Browser Utama',
+        html: `
+          <div class="text-left space-y-3 mt-2">
+            <p class="text-sm">Anda membuka via browser dalam aplikasi (WhatsApp, Instagram, dsb). Install PWA tidak tersedia di sini.</p>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+              <p class="text-sm font-bold text-amber-800 flex items-center gap-2"><span class="text-lg">💡</span> Buka link ini di <b>Chrome</b> atau browser utama HP → klik menu <b>⋮</b> → <b>"Install aplikasi"</b> atau <b>"Tambahkan ke layar utama"</b></p>
+            </div>
+          </div>
+        `,
+        icon: 'warning',
+        confirmButtonText: 'Mengerti',
+        confirmButtonColor: '#0284c7'
+      });
+    } else if (isStandalone || isAppInstalled) {
+      // Sudah terpasang / mode standalone: tampilkan badge status
+      Swal.fire({
+        title: 'Aplikasi SobatNiaga Terpasang ✓',
+        text: 'Anda sudah menjalankan SobatNiaga sebagai aplikasi native (standalone mode).',
+        icon: 'success',
+        confirmButtonText: 'Oke',
+        confirmButtonColor: '#0284c7',
+        timer: 2000,
+        showConfirmButton: true
+      });
+    } else {
+      // Fallback: belum ada prompt, bukan iOS, bukan in-app browser
+      Swal.fire({
+        title: 'Belum Siap Install',
+        html: `
+          <div class="text-left space-y-2 mt-2">
+            <p class="text-sm">Prompt instalasi otomatis belum muncul. Coba:</p>
+            <ul class="text-sm space-y-1 list-disc list-inside">
+              <li>Buka di Chrome/Edge desktop/HP</li>
+              <li>Klik menu ⋮ → "Install SobatNiaga"</li>
+              <li>Atau kunjungi halaman ini beberapa kali agar prompt muncul</li>
+            </ul>
+          </div>
+        `,
+        icon: 'info',
+        confirmButtonText: 'Mengerti',
+        confirmButtonColor: '#0284c7'
+      });
     }
   };
 
@@ -330,6 +406,21 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
                 <PlusCircle size={14} /> Top Up
               </button>
             </div>
+
+            {/* Jadikan Aplikasi (Install App) */}
+            <button
+              type="button"
+              onClick={handleInstallApp}
+              className={`w-full flex items-center justify-between gap-4 py-3 border rounded-xl px-4 transition-all ${isDarkMode ? 'bg-slate-700 border-slate-600 hover:bg-slate-600' : 'bg-white border-gray-200 hover:bg-gray-50'}`}
+            >
+              <div className="flex items-center gap-3">
+                <Smartphone size={18} className={isDarkMode ? 'text-sky-400' : 'text-sky-600'} />
+                <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>
+                  Jadikan Aplikasi <span className={`text-xs px-1.5 py-0.5 rounded-full ${isDarkMode ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-100 text-sky-700'}`}>Install App</span>
+                </span>
+              </div>
+              <ChevronRight size={16} className="text-gray-400" />
+            </button>
 
             {/* Dashboard Seller / Mulai Jualan (Baris Menu) */}
             <button onClick={onViewSellerDashboard} className={`w-full py-3 border rounded-xl flex items-center justify-between px-4 transition-all ${isDarkMode ? 'bg-slate-700 border-slate-600 hover:bg-slate-600' : 'bg-white border-gray-200 hover:bg-gray-50'}`}>

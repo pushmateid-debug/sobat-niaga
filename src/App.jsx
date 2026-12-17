@@ -8,6 +8,7 @@ import { db } from './config/firebase';
 import { initGlobalSecurityTelemetry } from './utils/securityTelemetry';
 import { ref, onValue } from 'firebase/database';
 import { WifiOff } from 'lucide-react';
+import { pwaInstall, isIOSDevice, isStandaloneMode, isInAppBrowser } from './utils/pwaInstall';
 
 const FALLBACK_FAVICON = '/favicon.png';
 
@@ -43,6 +44,42 @@ class AppErrorBoundary extends Component {
 
 function App() {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+
+  // Setup PWA Install (root level): tangkap beforeinstallprompt & appinstalled
+  useEffect(() => {
+    // Inisialisasi state awal (standalone mode saat ini)
+    pwaInstall.setStandalone(isStandaloneMode());
+
+    const handleBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      pwaInstall.capturePrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    const handleAppInstalled = () => {
+      pwaInstall.markInstalled();
+      pwaInstall.setStandalone(true);
+    };
+    window.addEventListener('appinstalled', handleAppInstalled);
+
+    const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+    const handleDisplayModeChange = (e) => pwaInstall.setStandalone(e.matches);
+    if (typeof standaloneQuery.addEventListener === 'function') {
+      standaloneQuery.addEventListener('change', handleDisplayModeChange);
+    } else if (typeof standaloneQuery.addListener === 'function') {
+      standaloneQuery.addListener(handleDisplayModeChange);
+    }
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+      if (typeof standaloneQuery.removeEventListener === 'function') {
+        standaloneQuery.removeEventListener('change', handleDisplayModeChange);
+      } else if (typeof standaloneQuery.removeListener === 'function') {
+        standaloneQuery.removeListener(handleDisplayModeChange);
+      }
+    };
+  }, []);
 
   // Logic untuk update Favicon Browser secara Realtime
   useEffect(() => {
