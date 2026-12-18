@@ -364,14 +364,16 @@ const settleOrder = async (request) => {
     const sellerId = item.sellerId;
     const quantity = item.quantity == null ? 1 : Number(item.quantity);
     const price = Number(item.price);
+    const sellerUnitPrice = item.flashSaleId ? Number(item.sellerUnitPrice) : price;
     if (typeof sellerId !== 'string' || !sellerId ||
         !Number.isSafeInteger(quantity) || quantity <= 0 ||
-        !Number.isSafeInteger(price) || price < 0) {
+        !Number.isSafeInteger(price) || price < 0 ||
+        !Number.isSafeInteger(sellerUnitPrice) || sellerUnitPrice < price) {
       throw new HttpsError('failed-precondition', 'Rincian produk pada pesanan tidak valid.');
     }
 
     const totals = sellerTotals.get(sellerId) || { amount: 0, quantity: 0 };
-    totals.amount += price * quantity;
+    totals.amount += sellerUnitPrice * quantity;
     totals.quantity += quantity;
     if (!Number.isSafeInteger(totals.amount) || !Number.isSafeInteger(totals.quantity)) {
       throw new HttpsError('failed-precondition', 'Total rincian pesanan melebihi batas yang didukung.');
@@ -677,6 +679,7 @@ const updateSellerOrderStatus = onCall({ region: 'asia-southeast1' }, async (req
 });
 
 module.exports = {
+  ...require('./flashCheckout'),
   completeOrderTransaction,
   completeFoodDelivery,
   updateSellerOrderStatus,

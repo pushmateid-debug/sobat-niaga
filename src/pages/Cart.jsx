@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Trash2, Minus, Plus, ShoppingBag, TicketPercent, Loader2, ChevronLeft, ChevronRight, MapPin, NotebookPen } from 'lucide-react';
-import { db } from '../config/firebase';
+import { db, functions } from '../config/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { useFlashSale } from '../hooks/useFlashSale';
+import { getFlashPrice } from '../utils/flashSalePricing';
 import { ref, onValue, remove, update, push, serverTimestamp, get } from 'firebase/database';
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
@@ -138,6 +141,24 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [cartItems, setCartItems] = useState([]);
+  const [liveProducts, setLiveProducts] = useState({});
+  const [checkingOut, setCheckingOut] = useState(false);
+  const { event: flashEvent, now: flashNow } = useFlashSale();
+  const productIds = [...new Set(cartItems.map(item => item.productId).filter(Boolean))].sort().join('|');
+  useEffect(() => {
+    const ids = productIds ? productIds.split('|') : [];
+    const subscriptions = ids.map(id => onValue(ref(db, 'products/' + id), snapshot => {
+      setLiveProducts(current => ({ ...current, [id]: snapshot.exists() ? { id, ...snapshot.val() } : null }));
+    }));
+    return () => subscriptions.forEach(unsubscribe => unsubscribe());
+  }, [productIds]);
+  const pricedItems = cartItems.map(item => {
+    const product = liveProducts[item.productId];
+    if (!product) return item;
+    const quote = getFlashPrice(product, flashEvent, flashNow);
+    return { ...item, price: quote.price, originalPrice: quote.sale ? quote.basePrice : Number(product.originalPrice) || 0,
+      flashQuote: quote, category: product.category, voucherCode: product.voucherCode || '', voucherAmount: product.voucherAmount || 0 };
+  });
   const [checkoutStep, setCheckoutStep] = useState(1); // 1: List, 2: Summary
   const [isLoading, setIsLoading] = useState(true);
   const [selectAll, setSelectAll] = useState(false);
@@ -333,11 +354,11 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   };
 
   // Calculate Total
-  const isNiagaFoodInCart = cartItems?.some(item => item?.category === 'Niaga Food') || false;
+  const isNiagaFoodInCart = pricedItems.some(item => item.selected && item?.category === 'Niaga Food');
   const deliveryFee = isNiagaFoodInCart ? 3000 : 0; // Ongkir flat 3rb jika ada Trengdi Food
 
-  const totalItems = cartItems?.filter(item => item?.selected)?.reduce((acc, item) => acc + (Number(item?.quantity) || 0), 0) || 0;
-  let subtotal = cartItems?.filter(item => item?.selected)?.reduce((acc, item) => acc + (Number(item?.price || 0) * Number(item?.quantity || 0)), 0) || 0;
+  const totalItems = pricedItems.filter(item => item?.selected).reduce((acc, item) => acc + (Number(item?.quantity) || 0), 0);
+  let subtotal = pricedItems.filter(item => item?.selected).reduce((acc, item) => acc + (Number(item?.price || 0) * Number(item?.quantity || 0)), 0);
   let totalPrice = totalItems > 0 ? subtotal + deliveryFee : 0;
   
   // Kurangi total dengan voucher jika ada
@@ -350,7 +371,8 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   }
 
   const handleFinalCheckout = async () => {
-    const selectedItems = cartItems?.filter(item => item?.selected) || [];
+    if (checkingOut) return;
+    const selectedItems = pricedItems.filter(item => item?.selected);
     const checkoutGuardHit = findInputPatternHit([
       ['Catatan Pesanan', orderNote],
       ['Alamat Pengiriman', deliveryAddress]
@@ -402,57 +424,37 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
       return;
     }
 
-    const involvedSellerIds = Array.from(new Set(selectedItems.map(item => item.sellerId).filter(Boolean)));
-    const orderData = {
-        // NEW: Collect all unique seller IDs involved in this order
-        // Ini penting agar rules Realtime Database bisa mengecek seller yang terlibat
-        involvedSellerIds,
-        sellerAccess: selectedItems.reduce((access, item) => {
-          if (item.sellerId) access[item.sellerId] = true;
-          return access;
-        }, {}),
-        // Jika order hanya dari satu seller, bisa juga tambahkan sellerId di root untuk kemudahan
-        sellerId: involvedSellerIds.length === 1 ? involvedSellerIds[0] : null,
-        buyerId: user.uid,
-        buyerName: user.displayName,
-        items: selectedItems,
-        deliveryFee: deliveryFee,
-        deliveryAddress: deliveryAddress || null,
-        totalPrice: totalPrice,
-        appliedVoucher: appliedVoucher, // Simpan info voucher yang dipakai
-        note: orderNote, // Simpan Catatan
-        status: 'waiting_payment', // Status awal
-        createdAt: new Date().toISOString(),
-    };
-
-    // Simpan ke Firebase
-    const newOrderRef = await push(ref(db, 'orders'), orderData);
-
-    // --- TRIGGER NOTIFICATIONS (RTDB) ---
-    // 1. Notifikasi untuk setiap Seller yang terlibat
-    for (const sellerId of orderData.involvedSellerIds) {
-      await push(ref(db, 'notifications'), {
-        recipientId: sellerId,
-        title: 'Pesanan Baru Masuk!',
-        message: `Ada pesanan baru #${newOrderRef.key.slice(-6)} dari ${user.displayName}.`,
-        status: 'unread',
-        createdAt: serverTimestamp(),
-        type: 'info',
-        targetView: 'dashboard-seller'
+    setCheckingOut(true);
+    let newOrderRef, involvedSellerIds;
+    try {
+      const checkout = httpsCallable(functions, 'createFlashAwareOrder');
+      const response = await checkout({
+        cartIds: selectedItems.map(item => item.id),
+        voucherCode: appliedVoucher && selectedItems.some(item => item.id === appliedVoucher.itemId) ? appliedVoucher.code : '',
+        deliveryAddress, note: orderNote, expectedTotal: totalPrice
       });
+      newOrderRef = { key: response.data.orderId };
+      involvedSellerIds = response.data.sellerIds;
+    } catch (error) {
+      Swal.fire('Checkout belum berhasil', error.message || 'Periksa harga dan stok terbaru lalu coba lagi.', 'warning');
+      setCheckingOut(false);
+      return;
     }
 
-    // 2. Notifikasi untuk Admin (Memberitahu ada checkout baru)
-    await push(ref(db, 'notifications'), {
-      recipientId: 'ADMIN_GLOBAL',
-      title: 'Checkout Baru',
-      message: `User ${user.displayName} melakukan checkout untuk pesanan #${newOrderRef.key.slice(-6)}.`,
-      status: 'unread',
-      createdAt: serverTimestamp(),
-      type: 'warning'
-    });
-    
+    const notifications = involvedSellerIds.map(sellerId => push(ref(db, 'notifications'), {
+      recipientId: sellerId, title: 'Pesanan Baru Masuk!',
+      message: 'Ada pesanan baru #' + newOrderRef.key.slice(-6) + ' dari ' + (user.displayName || 'pembeli') + '.',
+      status: 'unread', createdAt: serverTimestamp(), type: 'info', targetView: 'dashboard-seller'
+    }));
+    notifications.push(push(ref(db, 'notifications'), {
+      recipientId: 'ADMIN_GLOBAL', title: 'Checkout Baru',
+      message: 'Checkout baru untuk pesanan #' + newOrderRef.key.slice(-6) + '.',
+      status: 'unread', createdAt: serverTimestamp(), type: 'warning'
+    }));
+    await Promise.allSettled(notifications);
+
     // Pindah ke halaman pembayaran
+    setCheckingOut(false);
     onCheckout(newOrderRef.key);
   };
 
@@ -537,7 +539,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                 </div>
 
                 {/* Items List */}
-                {cartItems?.map((item) => (
+                {pricedItems.map((item) => (
                     <div key={item.id} className={`p-4 rounded-xl shadow-sm border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                         {/* Store Name */}
                         <div className={`flex items-center gap-2 mb-3 pb-3 border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-50'}`}>
@@ -626,7 +628,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
             <div className="flex flex-col lg:flex-row gap-6 animate-in fade-in slide-in-from-right-4 duration-300">
                 <div className="flex-1 space-y-4">
                     <h3 className={`font-bold px-1 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>Produk yang dibeli:</h3>
-                    {cartItems?.filter(i => i?.selected)?.map(item => (
+                    {pricedItems.filter(i => i?.selected).map(item => (
                         <div key={item.id} className={`flex items-center gap-4 p-3 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                             <img src={item.image} className="w-12 h-12 rounded-lg object-cover" alt="" />
                             <div className="flex-1 min-w-0">

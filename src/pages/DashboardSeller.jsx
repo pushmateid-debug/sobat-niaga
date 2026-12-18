@@ -9,6 +9,7 @@ import { useTheme } from '../context/ThemeContext';
 import { ref, get, set, push, remove, onValue, query as realQuery, orderByChild, equalTo, update, serverTimestamp } from 'firebase/database';
 import confetti from 'canvas-confetti';
 import SellerVerification from './SellerVerification';
+import FlashSaleSeller from '../components/FlashSaleSeller';
 import NiagaLiveStudio from '../components/NiagaLiveStudio';
 import Swal from 'sweetalert2';
 import { Line } from 'react-chartjs-2';
@@ -1649,6 +1650,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     { id: 'messages', label: 'Pesan Pelanggan', icon: <MessageCircle size={20} /> },
     { id: 'store_settings', label: 'Profil Toko', icon: <Store size={20} /> },
     { id: 'add_product', label: 'Tambah Produk', icon: <PlusSquare size={20} /> },
+    { id: 'promotions', label: 'Promosi / Flash Sale', icon: <Megaphone size={20} /> },
     { id: 'product_list', label: 'Produk Saya', icon: <Package size={20} /> },
     { id: 'orders', label: 'Pesanan Masuk', icon: <ShoppingBag size={20} />, badge: incomingOrdersCount },
     { id: 'finance', label: 'Rekening Pencairan', icon: <CreditCard size={20} /> },
@@ -2031,6 +2033,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
               )}
 
               {/* 3. PRODUK ANDA VIEW */}
+              {activeTab === 'promotions' && <FlashSaleSeller products={products} user={user} />}
               {activeTab === 'product_list' && (
                 <div className="animate-in slide-in-from-right-4 duration-300">
                    {/* Render Kolom Kanan (List Produk) kesini */}
@@ -2614,12 +2617,13 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                         <button onClick={onViewInbox} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-slate-700 text-white group-active:scale-95 transition-transform shadow-md"><MessageCircle size={20}/></div><span className="text-[10px] font-bold text-center leading-tight">Pesan</span></button>
                         <button onClick={() => setMobileView('sharing_recap')} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300 group-active:scale-95 transition-transform"><RotateCcw size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Rekap Bantuan</span></button>
                         <button onClick={() => setMobileView('stats')} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300 group-active:scale-95 transition-transform"><Award size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Poin Seller</span></button>
-                        <button className="flex flex-col items-center gap-2 cursor-default opacity-80"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-400 dark:text-gray-500"><Megaphone size={20}/></div><span className="text-[10px] font-medium text-center leading-tight text-gray-400">Promosi</span></button>
+                        <button onClick={() => setMobileView("promotions")} className="flex flex-col items-center gap-2"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300"><Megaphone size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Promosi</span></button>
                         <button onClick={() => setIsPaymentModalOpen(true)} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300 group-active:scale-95 transition-transform"><Settings size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Pengaturan</span></button>
                         <button className="flex flex-col items-center gap-2 cursor-default opacity-80"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-400 dark:text-gray-500"><HelpCircle size={20}/></div><span className="text-[10px] font-medium text-center leading-tight text-gray-400">Bantuan</span></button>
                     </div>
                 </div>
           </div>
+          {mobileView === "promotions" && <FlashSaleSeller products={products} user={user} />}
           {/* Konten Mobile Dinamis (Bukan Menu Utama) */}
             {/* --- MOBILE STORE EDIT VIEW --- */}
             <div className={`p-4 md:p-6 rounded-2xl shadow-sm border transition-colors animate-in fade-in duration-300 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'} ${mobileView === 'store_settings' ? 'block' : 'hidden'}`}>

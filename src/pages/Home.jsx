@@ -9,6 +9,8 @@ import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 import 'swiper/css/effect-coverflow';
 import ProductCard from '../components/ProductCard';
+import { useFlashSale } from '../hooks/useFlashSale';
+import { getFlashPrice } from '../utils/flashSalePricing';
 import { ChatLayout } from '../components/ChatLayout'; // Import ChatLayout
 import { TopUpModal } from '../components/TopUpModal'; // Import modal baru
 import { auth, db, dbFirestore, messaging } from '../config/firebase';
@@ -137,6 +139,10 @@ const Home = ({ initialView = 'home' }) => {
   const { theme } = useTheme() || { theme: 'light' }; // 🛡️ Safety check biar gak crash pas toggle theme
   const isDarkMode = theme === 'dark';
   const [flashDeal, setFlashDeal] = useState(readCachedFlashDeal);
+  const { event: liveFlashEvent, now: flashNow } = useFlashSale();
+  const flashProducts = useMemo(() => products.map(product => ({
+    ...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow)
+  })).filter(product => product.flashQuote.sale), [products, liveFlashEvent, flashNow]);
   const [timeLeft, setTimeLeft] = useState({ h: 0, m: 0, s: 0 });
   const [isExpired, setIsExpired] = useState(true); // Default true biar gak flicker
   const [pagesContent, setPagesContent] = useState({}); // Konten Halaman Statis
@@ -1168,6 +1174,16 @@ const Home = ({ initialView = 'home' }) => {
         />
       );
       case 'digital-center': return <DigitalCenter onBack={() => startTransition(() => setCurrentView('home'))} onGameSelect={handleGameSelect} />;
+      case 'flash-sale': return (
+        <div className="mx-auto max-w-7xl space-y-4 p-4">
+          <button type="button" onClick={() => setCurrentView('home')} className="flex items-center gap-2 font-bold"><ArrowLeft size={18} /> Kembali</button>
+          <h1 className="text-2xl font-black">Flash Sale</h1>
+          {flashProducts.length === 0 && <p>Belum ada Flash Sale aktif.</p>}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
+            {flashProducts.map(product => <ProductCard key={product.id} product={product} onClick={() => handleProductClick(product)} />)}
+          </div>
+        </div>
+      );
       case 'search-results': return <SearchResults onBack={() => startTransition(() => setCurrentView(previousView))} products={products} query={activeSearchQuery} onProductClick={handleProductClick} />;
       case 'about': return renderStaticPage('about', 'Tentang Kami');
       case 'terms': return renderStaticPage('terms', 'Syarat & Ketentuan');
@@ -1574,94 +1590,25 @@ const Home = ({ initialView = 'home' }) => {
         </div>
       </div>
 
-      {/* FLASH DEAL SECTION (New) */}
-      {flashDeal?.isActive && !isExpired && (
-        <div className="w-full max-w-7xl mx-auto px-4 mt-4 md:mt-6 mb-6 md:mb-8 relative z-10">
-            <div className="rounded-xl md:rounded-2xl overflow-hidden shadow-lg bg-gradient-to-r from-blue-900 to-sky-600 flex flex-row min-h-[160px] md:min-h-[280px]">
-                {/* Left: Banner & Countdown */}
-                <div className="w-[130px] md:w-1/3 relative p-3 md:p-8 flex flex-col justify-center text-white overflow-hidden flex-shrink-0 border-r border-white/10">
-                    {/* Background Image with Overlay */}
-                    <div className="absolute inset-0 z-0">
-                        {flashDeal?.bannerUrl ? (
-                            <img src={flashDeal.bannerUrl} className="w-full h-full object-cover opacity-40" alt="Flash Deal" />
-                        ) : (
-                            <div className="w-full h-full bg-blue-800 opacity-50"></div>
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-b from-blue-900/80 to-blue-900/40 md:bg-gradient-to-r md:from-blue-900/90 md:to-transparent"></div>
-                    </div>
-                    
-                    <div className="relative z-10 flex flex-col items-center md:items-start text-center md:text-left">
-                        <div className="inline-block px-2 py-0.5 md:px-3 md:py-1 bg-yellow-400 text-blue-900 text-[8px] md:text-xs font-extrabold rounded-full mb-1 md:mb-3 shadow-md">
-                            ⚡ <span className="hidden md:inline">LIMITED OFFER</span><span className="md:hidden">FLASH</span>
-                        </div>
-                        <h3 className="text-xl md:text-4xl font-extrabold italic tracking-tighter mb-1 md:mb-2 text-white drop-shadow-lg leading-none">
-                            <span className="md:hidden">SALE</span>
-                            <span className="hidden md:inline">FLASH <span className="text-yellow-400">SALE</span></span>
-                        </h3>
-                        <p className="hidden md:block text-blue-100 text-sm mb-6 font-medium max-w-[200px]">
-                            Serbu diskon gila-gilaan sebelum waktu habis!
-                        </p>
-                        
-                        {/* Countdown Box */}
-                        <div className="flex flex-col md:flex-row items-center gap-1 md:gap-2 mt-1 md:mt-0">
-                            <p className="text-[10px] md:hidden text-blue-200 mb-0.5">Berakhir dlm:</p>
-                            <div className="flex items-center gap-1">
-                                <div className="bg-slate-900/80 backdrop-blur-md text-white p-1.5 md:p-3 rounded-lg md:rounded-xl min-w-[24px] md:min-w-[50px] text-center border border-white/10 shadow-lg">
-                                    <span className="text-xs md:text-xl font-bold block leading-none">{String(timeLeft.h).padStart(2, '0')}</span>
-                                    <span className="hidden md:block text-[10px] text-gray-400 uppercase">Jam</span>
-                                </div>
-                                <span className="text-white font-bold text-xs md:text-xl pb-0 md:pb-4">:</span>
-                                <div className="bg-slate-900/80 backdrop-blur-md text-white p-1.5 md:p-3 rounded-lg md:rounded-xl min-w-[24px] md:min-w-[50px] text-center border border-white/10 shadow-lg">
-                                    <span className="text-xs md:text-xl font-bold block leading-none">{String(timeLeft.m).padStart(2, '0')}</span>
-                                    <span className="hidden md:block text-[10px] text-gray-400 uppercase">Mnt</span>
-                                </div>
-                                <span className="text-white font-bold text-xs md:text-xl pb-0 md:pb-4">:</span>
-                                <div className="bg-slate-900/80 backdrop-blur-md text-white p-1.5 md:p-3 rounded-lg md:rounded-xl min-w-[24px] md:min-w-[50px] text-center border border-white/10 shadow-lg">
-                                    <span className="text-xs md:text-xl font-bold block leading-none">{String(timeLeft.s).padStart(2, '0')}</span>
-                                    <span className="hidden md:block text-[10px] text-gray-400 uppercase">Dtk</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Right: Product List (Horizontal Scroll) */}
-                <div className={`flex-1 p-3 md:p-6 flex gap-3 md:gap-4 overflow-x-auto scrollbar-hide items-center ${isDarkMode ? 'bg-slate-800/50' : 'bg-white/10 backdrop-blur-sm'}`}>
-                    {(!products || products.filter(p => flashDeal?.selectedProducts && flashDeal.selectedProducts[p.id]).length === 0) ? (
-                        <div className="text-white/80 text-xs md:text-sm font-medium w-full text-center">
-                            Produk segera hadir...
-                        </div>
-                    ) : (
-                        products.filter(p => flashDeal?.selectedProducts && flashDeal.selectedProducts[p.id]).map(product => (
-                            <div key={product.id} onClick={() => handleProductClick(product)} className={`min-w-[120px] w-[120px] md:min-w-[160px] md:w-[160px] rounded-lg md:rounded-xl p-2 md:p-3 cursor-pointer transition-all hover:scale-105 hover:shadow-xl ${isDarkMode ? 'bg-slate-800' : 'bg-white'} shadow-md group`}>
-                                <div className="relative aspect-square rounded-md md:rounded-lg overflow-hidden mb-2 md:mb-3 bg-gray-100">
-                                    <img src={product.mediaUrl} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" alt={product.name} />
-                                    <div className="absolute top-0 right-0 bg-red-500 text-white text-[8px] md:text-xs font-bold px-1.5 md:px-2 py-0.5 md:py-1 rounded-bl-lg shadow-sm z-10">
-                                        {flashDeal.discountLabel || '50%'}
-                                    </div>
-                                </div>
-                                <div className="space-y-1.5">
-                                    <p className={`text-xs md:text-sm font-bold line-clamp-2 leading-snug ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{product.name}</p>
-                                    <div className="font-black text-sm md:text-base mt-1 text-[#EE4D2D]">
-                                        <span className="text-xs font-medium mr-0.5">Rp</span>
-                                        <span>{parseInt(product.price).toLocaleString('id-ID')}</span>
-                                    </div>
-                                    
-                                    {/* Progress Bar */}
-                                    <div className="w-full bg-gray-200 rounded-full h-1.5 md:h-2 overflow-hidden relative">
-                                        <div className="bg-gradient-to-r from-red-500 to-orange-500 h-full rounded-full" style={{ width: '85%' }}></div>
-                                    </div>
-                                    <div className="flex justify-between text-[8px] md:text-[10px] text-gray-500 font-medium">
-                                        <span>Terjual 85%</span>
-                                        <span className="text-red-500 hidden md:inline">🔥 Segera Habis</span>
-                                    </div>
-                                </div>
-                            </div>
-                        ))
-                    )}
-                </div>
+      {flashProducts.length > 0 && (
+        <section className="mx-auto mb-6 mt-4 max-w-7xl px-4">
+          <div className="rounded-2xl bg-gradient-to-r from-blue-900 to-sky-600 p-4 text-white shadow-lg md:p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-black italic md:text-3xl">⚡ Flash Sale</h2>
+                {liveFlashEvent?.isActive && !isExpired && <p className="text-xs text-sky-100">Berakhir dalam {String(timeLeft.h).padStart(2, '0')}:{String(timeLeft.m).padStart(2, '0')}:{String(timeLeft.s).padStart(2, '0')}</p>}
+              </div>
+              <button type="button" onClick={() => setCurrentView('flash-sale')} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-blue-800">Lihat Semua</button>
             </div>
-        </div>
+            <div className="flex snap-x gap-3 overflow-x-auto pb-2">
+              {flashProducts.map(product => (
+                <div key={product.id} className="w-36 shrink-0 snap-start md:w-44">
+                  <ProductCard product={product} onClick={() => handleProductClick(product)} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
       )}
 
       {/* 3. Content Sections */}
@@ -1676,7 +1623,7 @@ const Home = ({ initialView = 'home' }) => {
             {products && products.length > 0 ? products.map((product) => (
               <ProductCard 
                 key={product.id} 
-                product={{...product, image: product.mediaUrl || 'https://via.placeholder.com/150', price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}}
+                product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl || 'https://via.placeholder.com/150', price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}}
                 className="product-card-home"
                 onClick={() => handleProductClick(product)}
               />
@@ -1699,7 +1646,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Isi Pulsa').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
             ))}
             {products.filter(p => p.category === 'Isi Pulsa').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1720,7 +1667,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Niaga Food').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
             ))}
             {products.filter(p => p.category === 'Niaga Food').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1741,7 +1688,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Skin Care').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
             ))}
             {products.filter(p => p.category === 'Skin Care').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1762,7 +1709,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Fashion').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
             ))}
             {products.filter(p => p.category === 'Fashion').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1783,7 +1730,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Jasa').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
             ))}
             {products.filter(p => p.category === 'Jasa').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>

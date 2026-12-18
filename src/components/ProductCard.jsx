@@ -27,8 +27,8 @@ const ProductCard = ({ product, onClick, className }) => {
   const [storeLocation, setStoreLocation] = useState(
     product.storeAddress || product.storeLocation || product.location || ''
   );
-  const currentPrice = Number(String(product.price || '').replace(/[^\d]/g, '')) || 0;
-  const originalPrice = Number(product.originalPrice) || 0;
+  const currentPrice = product.flashQuote?.sale ? product.flashQuote.price : Number(String(product.price || '').replace(/[^\d]/g, '')) || 0;
+  const originalPrice = product.flashQuote?.sale ? product.flashQuote.basePrice : Number(product.originalPrice) || 0;
   const discountPercent = originalPrice > currentPrice && currentPrice > 0
     ? Math.round((1 - currentPrice / originalPrice) * 100)
     : 0;
@@ -85,9 +85,10 @@ const ProductCard = ({ product, onClick, className }) => {
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
-          <p className="font-price min-w-0 truncate text-sm font-black tracking-wide text-[#EE4D2D]">{product.price}</p>
+          <p className="font-price min-w-0 truncate text-sm font-black tracking-wide text-[#EE4D2D]">{product.flashQuote?.sale ? 'Rp ' + currentPrice.toLocaleString('id-ID') : product.price}</p>
           <span className={`shrink-0 text-[10px] ${isDarkMode ? 'text-white' : 'text-slate-600'}`}>Terjual {product.sold ?? product.soldCount ?? '0'}</span>
         </div>
+        {originalPrice > currentPrice && <p className="text-xs text-slate-400 line-through">Rp {originalPrice.toLocaleString('id-ID')}</p>}
         <div className={`mt-1 flex min-w-0 items-center gap-1 text-[10px] ${isDarkMode ? 'text-white' : 'text-slate-600'}`}>
           <MapPin size={10} className="shrink-0" />
           <span className="truncate">{storeLocation || 'Lokasi belum diatur'}</span>

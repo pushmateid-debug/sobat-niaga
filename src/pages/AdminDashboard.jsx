@@ -33,6 +33,7 @@ import { normalizeCompetitionSettings, isCompetitionVisible } from '../utils/com
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { formatRupiah } from '../utils/formatIdNumber';
 import ImageWithFallback from '../components/ImageWithFallback';
+import FlashSaleAdmin from '../components/FlashSaleAdmin';
 import SecurityAssistant from '../components/SecurityAssistant';
 import {
   ORDER_RESET_STAGES,
@@ -764,6 +765,17 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
              }
         }
 
+        const subsidy = Number(s.platformSubsidy || 0);
+        const saleItems = Array.isArray(s.items) ? s.items : Object.values(s.items || {});
+        const sellerGross = {};
+        saleItems.forEach(item => {
+          if (!item?.sellerId) return;
+          sellerGross[item.sellerId] = (sellerGross[item.sellerId] || 0) +
+            Number(item.flashSaleId ? item.sellerUnitPrice : item.price) * Number(item.quantity || 1);
+        });
+        const fee = subsidy > 0
+          ? Object.values(sellerGross).reduce((sum, gross) => sum + calculateAdminFee(gross), 0)
+          : calculateAdminFee(parseInt(s.totalPrice || 0));
         records.push({
             id: s.id,
             title: s.items ? (Array.isArray(s.items) ? s.items[0].name : Object.values(s.items)[0].name) : 'Order Marketplace',
@@ -771,7 +783,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
             date: s.createdAt,
             type: 'in',
             category: 'Marketplace',
-            adminFee: calculateAdminFee(parseInt(s.totalPrice || 0)),
+            adminFee: fee - subsidy,
+            platformSubsidy: subsidy,
             sellerId, 
             storeName
         });
@@ -824,9 +837,10 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
   // Hitung Ringkasan Keuangan
   const financeSummary = useMemo(() => {
     const totalIn = financialRecords.filter(r => r.type === 'in').reduce((acc, curr) => acc + curr.amount, 0);
-    const totalOut = financialRecords.filter(r => r.type === 'out').reduce((acc, curr) => acc + curr.amount, 0);
+    const totalSubsidy = financialRecords.reduce((sum, record) => sum + (record.platformSubsidy || 0), 0);
+    const totalOut = financialRecords.filter(r => r.type === 'out').reduce((acc, curr) => acc + curr.amount, 0) + totalSubsidy;
     const totalProfit = financialRecords.filter(r => r.type === 'in').reduce((acc, curr) => acc + curr.adminFee, 0);
-    return { totalIn, totalOut, totalProfit };
+    return { totalIn, totalOut, totalProfit, totalSubsidy };
   }, [financialRecords]);
 
   // NEW: Grouped Income Logic (Smart Table per Toko)
@@ -2717,16 +2731,6 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     }
   };
 
-  // Fungsi Simpan Flash Deal
-  const handleSaveFlashDeal = async () => {
-    try {
-      await update(ref(realDb, 'admin/flashDeal'), flashDeal);
-      Swal.fire('Sukses', 'Flash Deal diperbarui!', 'success');
-    } catch (error) {
-      Swal.fire('Error', 'Gagal menyimpan Flash Deal.', 'error');
-    }
-  };
-
   // Fungsi Simpan Pengaturan Admin
   const handleSaveSettings = async (e) => {
     e.preventDefault();
@@ -4564,6 +4568,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                         <h3 className="text-sm md:text-lg font-bold text-sky-500 truncate">Rp {financeSummary.totalProfit.toLocaleString('id-ID')}</h3>
                     </div>
                   </div>
+                  <p className="mt-2 text-xs text-slate-500">Subsidi Flash Sale pada periode ini · Rp {financeSummary.totalSubsidy.toLocaleString('id-ID')}</p>
               </div>
 
               {/* Content Tables (Normal Flow) */}
@@ -4763,89 +4768,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     <ArrowLeft size={18} /> Kembali ke Menu
                   </button>
               
-              {/* --- PENGATURAN FLASH DEAL (NEW) --- */}
-              {settingsView === 'flash_deal' && (
-              <div className={`p-6 rounded-2xl border animate-in fade-in slide-in-from-bottom-4 duration-300 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
-                  <div className="flex justify-between items-center mb-4">
-                    <h3 className="font-bold text-lg flex items-center gap-2"><Zap size={20} className="text-yellow-500"/> Pengaturan Flash Deal</h3>
-                      <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold">Status:</span>
-                          <button 
-                              type="button" 
-                              onClick={() => setFlashDeal({...flashDeal, isActive: !flashDeal.isActive})} 
-                              className={`w-12 h-6 rounded-full transition-colors relative ${flashDeal.isActive ? 'bg-green-500' : 'bg-gray-300'}`}
-                          >
-                              <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${flashDeal.isActive ? 'left-7' : 'left-1'}`}></div>
-                          </button>
-                      </div>
-                  </div>
-                  
-                  <form onSubmit={(e) => { e.preventDefault(); handleSaveFlashDeal(); }} className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div>
-                              <label className={labelClass}>Waktu Berakhir (Countdown)</label>
-                              <input 
-                                  type="datetime-local" 
-                                  value={flashDeal.endTime || ''} 
-                                  onChange={e => setFlashDeal({...flashDeal, endTime: e.target.value})} 
-                                  className={inputClass} 
-                              />
-                          </div>
-                          <div>
-                              <label className={labelClass}>Label Diskon (Global)</label>
-                              <input 
-                                  type="text" 
-                                  placeholder="Contoh: 50%" 
-                                  value={flashDeal.discountLabel || ''} 
-                                  onChange={e => setFlashDeal({...flashDeal, discountLabel: e.target.value})} 
-                                  className={inputClass} 
-                              />
-                          </div>
-                      </div>
+              {settingsView === "flash_deal" && <FlashSaleAdmin products={allProducts} />}
 
-                      <div>
-                          <label className={labelClass}>Pilih Produk Flash Deal</label>
-                          <div className={`h-60 overflow-y-auto border rounded-xl p-2 ${isDarkMode ? 'border-slate-600 bg-slate-900' : 'border-gray-200 bg-gray-50'}`}>
-                              {allProducts.length === 0 ? (
-                                  <p className="text-center text-gray-500 text-xs py-4">Memuat produk...</p>
-                              ) : (
-                                  allProducts.map(product => (
-                                      <div key={product.id} className={`flex items-center gap-3 p-2 border-b last:border-0 ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
-                                          <input 
-                                              type="checkbox" 
-                                              checked={flashDeal.selectedProducts?.[product.id] ? true : false}
-                                              onChange={(e) => {
-                                                  const newSelected = { ...(flashDeal.selectedProducts || {}) };
-                                                  if (e.target.checked) {
-                                                      newSelected[product.id] = true;
-                                                  } else {
-                                                      delete newSelected[product.id];
-                                                  }
-                                                  setFlashDeal({...flashDeal, selectedProducts: newSelected});
-                                              }}
-                                              className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
-                                          />
-                                          <div className="w-10 h-10 rounded overflow-hidden bg-gray-200 flex-shrink-0">
-                                              <img src={product.mediaUrl} className="w-full h-full object-cover" alt="" />
-                                          </div>
-                                          <div className="flex-1 min-w-0">
-                                              <p className={`text-xs font-bold truncate ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{product.name}</p>
-                                              <p className="text-[10px] text-gray-500">Rp {parseInt(product.price).toLocaleString('id-ID')}</p>
-                                          </div>
-                                      </div>
-                                  ))
-                              )}
-                          </div>
-                          <p className="text-[10px] text-gray-400 mt-1">*Produk yang diceklis akan muncul di section Flash Deal Home.</p>
-                      </div>
-
-                      <button type="submit" className="w-full py-3 bg-sky-600 text-white font-bold rounded-xl hover:bg-sky-700 transition-colors shadow-lg shadow-sky-200 dark:shadow-none">
-                          Simpan Pengaturan Flash Deal
-                      </button>
-                  </form>
-              </div>
-              )}
-              
                 {/* Identitas Rekber */}
                 {settingsView === 'rekber' && (
                 <div className={`p-6 rounded-2xl border animate-in fade-in slide-in-from-bottom-4 duration-300 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>

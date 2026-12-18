@@ -8,6 +8,8 @@ import { doc, onSnapshot, writeBatch, arrayUnion, arrayRemove, increment } from 
 import { onAuthStateChanged } from 'firebase/auth';
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
+import { useFlashSale } from '../hooks/useFlashSale';
+import { getFlashPrice } from '../utils/flashSalePricing';
 
 const PRODUCT_SHARE_ORIGIN = 'https://sobat-niaga.vercel.app';
 
@@ -61,11 +63,20 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   const isDarkMode = theme === 'dark';
 
   const [fetchedProduct, setFetchedProduct] = useState(null);
+  const [liveProduct, setLiveProduct] = useState(null);
   const [isFetchingProduct, setIsFetchingProduct] = useState(false);
   const [fetchError, setFetchError] = useState('');
-  const product = suppliedProduct && String(suppliedProduct.id) === String(productId)
+  const product = liveProduct?.id === productId ? liveProduct : suppliedProduct && String(suppliedProduct.id) === String(productId)
     ? suppliedProduct
     : fetchedProduct?.id === productId ? fetchedProduct : null;
+  const { event: flashEvent, now: flashNow } = useFlashSale();
+  const flashQuote = getFlashPrice(product, flashEvent, flashNow);
+  useEffect(() => {
+    if (!productId) return undefined;
+    return onValue(ref(db, 'products/' + productId), snapshot => {
+      setLiveProduct(snapshot.exists() ? { id: productId, ...snapshot.val() } : null);
+    });
+  }, [productId]);
   const [user, setUser] = useState(null);
   const [isAuthResolved, setIsAuthResolved] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
@@ -441,7 +452,11 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
       await push(cartRef, {
         productId: product?.id || '',
         name: product?.name || 'Produk Trengdi',
-        price: parseInt(product?.price) || 0,
+        price: flashQuote.price,
+        originalPrice: flashQuote.sale ? flashQuote.basePrice : Number(product?.originalPrice) || 0,
+        category: product?.category || '',
+        voucherCode: product?.voucherCode || '',
+        voucherAmount: Number(product?.voucherAmount) || 0,
         image: product?.mediaUrl || product?.image || 'https://via.placeholder.com/150',
         quantity,
         storeName: product?.storeName || 'Toko',
@@ -662,11 +677,12 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             </div>
 
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className="text-2xl font-black text-[#EE4D2D] md:text-3xl">Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
-              {Number(product?.originalPrice) > Number(product?.price) && (
+              <span className="text-2xl font-black text-[#EE4D2D] md:text-3xl">Rp {flashQuote.price.toLocaleString('id-ID')}</span>
+              {flashQuote.sale && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">Flash Sale</span>}
+              {(flashQuote.sale ? flashQuote.basePrice : Number(product?.originalPrice)) > flashQuote.price && (
                 <>
-                  <span className="text-sm text-slate-400 line-through">Rp {Number(product.originalPrice).toLocaleString('id-ID')}</span>
-                  <span className="rounded-full bg-rose-100 px-2 py-1 text-xs font-bold text-rose-600">{Math.round((1 - Number(product.price) / Number(product.originalPrice)) * 100)}%</span>
+                  <span className="text-sm text-slate-400 line-through">Rp {(flashQuote.sale ? flashQuote.basePrice : Number(product.originalPrice)).toLocaleString('id-ID')}</span>
+                  <span className="rounded-full bg-rose-100 px-2 py-1 text-xs font-bold text-rose-600">{Math.round((1 - flashQuote.price / (flashQuote.sale ? flashQuote.basePrice : Number(product.originalPrice))) * 100)}%</span>
                 </>
               )}
             </div>
@@ -920,7 +936,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
           <div className="min-w-0">
             <h3 className="line-clamp-2 text-lg font-bold sm:text-2xl">{product?.name || 'Produk Trengdi'}</h3>
-            <p className="mt-2 text-xl font-bold text-emerald-700 sm:text-2xl">Rp {Number(product?.price || 0).toLocaleString('id-ID')}</p>
+            <p className="mt-2 text-xl font-bold text-emerald-700 sm:text-2xl">Rp {flashQuote.price.toLocaleString('id-ID')}</p>
           </div>
         </div>
 
