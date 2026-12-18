@@ -3997,17 +3997,17 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       <div className="max-w-md mx-auto">
         
         {/* Header Section */}
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Bike className="text-sky-500" size={28} />
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold sm:text-2xl">
+            <Bike className="shrink-0 text-sky-500" size={26} />
             <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">TrengdiGo</span>
           </h1>
           
-          <div className="flex items-center gap-2">
+          <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
             {/* Performa Driver atau Penumpang */}
             <button
               onClick={() => setViewMode('performa')}
-              className={`text-xs px-3 py-2 rounded-full font-bold flex items-center gap-1.5 transition-all shadow-sm ${
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition-all shadow-sm ${
                 isDarkMode
                   ? 'bg-slate-800 text-yellow-400 border border-slate-700 hover:bg-slate-700'
                   : 'bg-white text-yellow-600 border border-yellow-200 hover:bg-yellow-50'
@@ -4022,16 +4022,16 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             {userProfile?.role === 'driver' ? (
               <button 
                 onClick={handleToggleDriverMode}
-                className={`text-xs px-4 py-2 rounded-full font-bold border transition-all ${isDriverMode ? 'bg-sky-500 text-white border-sky-500 shadow-lg shadow-sky-500/30' : (isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-500 hover:bg-gray-100')}`}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all ${isDriverMode ? 'bg-sky-500 text-white border-sky-500 shadow-md shadow-sky-500/20' : (isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-500 hover:bg-gray-100')}`}
               >
-                {isDriverMode ? '👨‍✈️ Mode Driver' : '👤 Penumpang'}
+                {isDriverMode ? 'Mode Driver' : 'Mode Penumpang'}
               </button>
             ) : (
             // Tombol Daftar Driver
             latestReg?.status === 'approved' ? (
               <button 
                 onClick={handleToggleDriverMode}
-                className={`text-xs px-4 py-2 rounded-full font-bold border transition-all ${isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-500 hover:bg-gray-100'}`}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all ${isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-500 hover:bg-gray-100'}`}
               >
                 Masuk Mode Driver
               </button>
@@ -4041,7 +4041,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 disabled
                 className="text-xs px-4 py-2 rounded-full font-bold border border-yellow-500 text-yellow-600 bg-yellow-50 cursor-not-allowed"
               >
-                ⏳ Menunggu Verifikasi
+                Menunggu Verifikasi
               </button>
             ) : (
             <button 
@@ -4049,9 +4049,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 if (latestReg?.status === 'rejected') Swal.fire('Pendaftaran Ditolak', `Alasan: ${latestReg.rejectionReason}. Silakan perbaiki data.`, 'info');
                 setViewMode('register');
               }}
-              className="text-xs px-4 py-2 rounded-full font-bold border border-sky-500 text-sky-600 hover:bg-sky-50 transition-all"
+              className="rounded-full border border-sky-500 px-3 py-1.5 text-[11px] font-bold text-sky-600 transition-all hover:bg-sky-50"
             >
-              {latestReg?.status === 'rejected' ? '❌ Daftar Ulang' : '📝 Daftar Driver'}
+              {latestReg?.status === 'rejected' ? 'Daftar Ulang' : 'Daftar Driver'}
             </button>
             )
           )}
@@ -4062,23 +4062,23 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         {isDriverMode && (
           <div className="mb-6">
             {/* Service Toggle */}
-            <div className={`flex gap-2 mb-4 p-1.5 rounded-xl border shadow-sm transition-colors ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+            <div className={`mb-3 flex gap-1 rounded-lg border p-1 shadow-sm transition-colors ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
               <button
                 onClick={() => setDriverService('ojek')}
-                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+                className={`flex-1 rounded-md px-2 py-1.5 text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   driverService === 'ojek' ? (isDarkMode ? 'bg-sky-900/50 text-sky-300' : 'bg-sky-100 text-sky-600') : (isDarkMode ? 'text-gray-400 hover:bg-slate-700' : 'text-gray-500 hover:bg-gray-50')
                 }`}
               >
-                <Bike size={16} /> Ojek
-                {activeVehicle === 'mobil' ? <Car size={16} /> : <Bike size={16} />} Ojek ({activeVehicle === 'mobil' ? 'Mobil' : 'Motor'})
+                {activeVehicle === 'mobil' ? <Car size={14} /> : <Bike size={14} />}
+                Ojek <span className="text-[10px] font-medium opacity-75">({activeVehicle === 'mobil' ? 'Mobil' : 'Motor'})</span>
               </button>
               <button
                 onClick={() => setDriverService('food')}
-                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+                className={`flex-1 rounded-md px-2 py-1.5 text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   driverService === 'food' ? (isDarkMode ? 'bg-green-900/50 text-green-300' : 'bg-green-100 text-green-600') : (isDarkMode ? 'text-gray-400 hover:bg-slate-700' : 'text-gray-500 hover:bg-gray-50')
                 }`}
               >
-                <Utensils size={16} /> Food
+                <Utensils size={14} /> Food
               </button>
             </div>
             <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 text-white shadow-lg">
