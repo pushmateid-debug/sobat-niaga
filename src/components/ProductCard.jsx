@@ -73,16 +73,16 @@ const ProductCard = ({ product, onClick, className }) => {
       <div className="p-3">
         <h3 className={`text-sm font-bold line-clamp-2 mb-1 h-10 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{product.name}</h3>
         <div className="mb-2 flex items-center">
-          <span className="inline-flex items-center gap-1 rounded border border-amber-300/80 px-1.5 py-0.5 text-[10px] font-semibold text-[#EE4D2D] dark:border-amber-400/40">
-            <Star size={11} className="fill-[#EE4D2D] text-[#EE4D2D]" />
+          <span className={`inline-flex items-center gap-1 rounded border border-amber-300/80 px-1.5 py-0.5 text-[10px] font-semibold dark:border-amber-400/40 ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>
+            <Star size={11} className="fill-yellow-400 text-yellow-400" />
             {product.rating || '4.8'}
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
           <p className="font-price min-w-0 truncate text-sm font-black tracking-wide text-[#EE4D2D]">{product.price}</p>
-          <span className={`shrink-0 text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Terjual {product.sold ?? product.soldCount ?? '0'}</span>
+          <span className={`shrink-0 text-[10px] ${isDarkMode ? 'text-white' : 'text-slate-600'}`}>Terjual {product.sold ?? product.soldCount ?? '0'}</span>
         </div>
-        <div className={`mt-1 flex min-w-0 items-center gap-1 text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+        <div className={`mt-1 flex min-w-0 items-center gap-1 text-[10px] ${isDarkMode ? 'text-white' : 'text-slate-600'}`}>
           <MapPin size={10} className="shrink-0" />
           <span className="truncate">{storeLocation || 'Lokasi belum diatur'}</span>
         </div>
