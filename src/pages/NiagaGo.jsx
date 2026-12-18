@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import Swal from 'sweetalert2';
+import { toPng } from 'html-to-image';
 import { auth, db as realDb, dbFirestore, functions } from '../config/firebase';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { ref, onValue, update, set as setDbValue, get, push, runTransaction, query as realQuery, orderByChild, equalTo } from 'firebase/database';
@@ -722,6 +723,23 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // State Withdrawal
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [withdrawData, setWithdrawData] = useState({ bank: '', number: '', name: '', amount: '' });
+  const [withdrawReceipt, setWithdrawReceipt] = useState(null);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [receiptLogo, setReceiptLogo] = useState(null);
+  const withdrawReceiptRef = useRef(null);
+
+  useEffect(() => {
+    const loadReceiptLogo = async () => {
+      try {
+        const snapshot = await get(ref(realDb, 'admin/banners/receipt_logo'));
+        const value = snapshot.val();
+        setReceiptLogo(typeof value === 'string' ? value : value?.url || null);
+      } catch (error) {
+        console.warn('Logo struk tidak dapat dimuat:', error);
+      }
+    };
+    loadReceiptLogo();
+  }, []);
 
   // State Registration Driver
   const [viewMode, setViewMode] = useState('main'); // 'main' | 'register' | 'performa'
@@ -3184,43 +3202,93 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // 6. Driver Tarik Saldo
   const handleWithdraw = async (e) => {
     e.preventDefault();
-    if ((userProfile.balance || 0) < parseInt(withdrawData.amount)) {
+    const balance = Number(userProfile?.balance || 0);
+    const amount = Number(withdrawData.amount);
+    if (balance <= 0) {
+      setShowWithdraw(false);
+      Swal.fire('Saldo masih kosong', 'Saldo Trengdi Go kamu belum tersedia untuk ditarik.', 'info');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      Swal.fire('Nominal belum benar', 'Masukkan jumlah penarikan yang valid.', 'warning');
+      return;
+    }
+    if (!withdrawData.bank.trim() || !withdrawData.number.trim() || !withdrawData.name.trim()) {
+      Swal.fire('Data tujuan belum lengkap', 'Lengkapi bank atau e-wallet, nomor tujuan, dan nama pemilik.', 'warning');
+      return;
+    }
+    if (balance < amount) {
       Swal.fire('Gagal', 'Saldo tidak cukup.', 'error');
       return;
     }
     
+    setIsWithdrawing(true);
     try {
-      await addDoc(collection(dbFirestore, 'withdrawals'), {
+      const createdAt = new Date();
+      const withdrawalDoc = await addDoc(collection(dbFirestore, 'withdrawals'), {
         userId: userProfile.uid,
         userName: userProfile.displayName,
-        ...withdrawData,
+        bank: withdrawData.bank.trim(),
+        number: withdrawData.number.trim(),
+        name: withdrawData.name.trim(),
+        amount,
         status: 'pending',
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
+        createdAtClient: createdAt.toISOString(),
+        source: 'trengdi_go_driver'
       });
       
       // Kurangi saldo (Simulasi)
       await update(ref(realDb, `users/${userProfile.uid}`), {
-        balance: (userProfile.balance || 0) - parseInt(withdrawData.amount)
+        balance: balance - amount
       });
 
-      Swal.fire({
-        title: 'Permintaan Terkirim',
-        text: 'Admin akan memproses penarikanmu.',
-        icon: 'success',
-        confirmButtonText: 'Oke',
-        buttonsStyling: false,
-        customClass: {
-            popup: 'rounded-2xl w-auto max-w-sm p-6 bg-white',
-            title: 'text-lg font-bold text-gray-800',
-            htmlContainer: 'text-sm text-gray-600',
-            confirmButton: 'px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-sky-500 hover:bg-sky-600 shadow-lg shadow-sky-500/30 transition-all !opacity-100'
-        }
+      setWithdrawReceipt({
+        id: withdrawalDoc.id,
+        amount,
+        bank: withdrawData.bank.trim(),
+        number: withdrawData.number.trim(),
+        name: withdrawData.name.trim(),
+        balanceAfter: balance - amount,
+        createdAt: createdAt.toISOString(),
+        status: 'Menunggu diproses'
       });
       setShowWithdraw(false);
       setWithdrawData({ bank: '', number: '', name: '', amount: '' });
     } catch (error) {
+      console.error('Gagal memproses penarikan saldo driver:', error);
       Swal.fire('Error', 'Gagal request withdraw.', 'error');
+    } finally {
+      setIsWithdrawing(false);
     }
+  };
+
+  const downloadWithdrawReceipt = async () => {
+    if (!withdrawReceiptRef.current || !withdrawReceipt) return;
+    try {
+      const dataUrl = await toPng(withdrawReceiptRef.current, { cacheBust: true, pixelRatio: 3 });
+      const link = document.createElement('a');
+      link.download = `Struk-Tarik-Saldo-TrengdiGo-${withdrawReceipt.id.slice(-6).toUpperCase()}.png`;
+      link.href = dataUrl;
+      link.click();
+    } catch (error) {
+      console.error('Gagal menyimpan struk penarikan:', error);
+      Swal.fire('Belum berhasil', 'Struk belum dapat disimpan sebagai gambar. Coba lagi.', 'error');
+    }
+  };
+
+  const sendWithdrawReceiptToWhatsApp = () => {
+    if (!withdrawReceipt) return;
+    const message = [
+      'Halo Trengdi, saya ingin mengirim bukti penarikan saldo Trengdi Go.',
+      `No. transaksi: ${withdrawReceipt.id}`,
+      `Jumlah: ${formatRupiah(withdrawReceipt.amount)}`,
+      `Tujuan: ${withdrawReceipt.bank} • ${withdrawReceipt.number}`,
+      `Nama: ${withdrawReceipt.name}`,
+      'Status: Menunggu diproses',
+      'Saya akan melampirkan gambar struk setelah chat terbuka.'
+    ].join('\n');
+    window.open(`https://wa.me/6289571587498?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   };
 
   // 7. Handle Register Driver (Submit Form)
@@ -4150,18 +4218,37 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             </div>
             
             {!showWithdraw ? (
-              <button onClick={() => setShowWithdraw(true)} className="w-full py-2 bg-white text-sky-700 font-bold rounded-xl text-sm hover:bg-sky-50 transition-colors">
+              <button onClick={() => {
+                if (Number(userProfile?.balance || 0) <= 0) {
+                  Swal.fire('Saldo masih kosong', 'Saldo Trengdi Go kamu belum tersedia untuk ditarik.', 'info');
+                  return;
+                }
+                setWithdrawData({ bank: '', number: '', name: '', amount: '' });
+                setShowWithdraw(true);
+              }} className="w-full py-2 bg-white text-sky-700 font-bold rounded-xl text-sm hover:bg-sky-50 transition-colors">
                 Tarik Saldo (Cash Out)
               </button>
             ) : (
-              <form onSubmit={handleWithdraw} className="bg-white/10 p-3 rounded-xl space-y-2 animate-in fade-in slide-in-from-top-2">
-                <input placeholder="Nama Bank / E-Wallet" value={withdrawData.bank} onChange={e => setWithdrawData({...withdrawData, bank: e.target.value})} className="w-full p-2 rounded-lg text-sm text-gray-800 outline-none" required />
-                <input placeholder="Nomor Rekening" value={withdrawData.number} onChange={e => setWithdrawData({...withdrawData, number: e.target.value})} className="w-full p-2 rounded-lg text-sm text-gray-800 outline-none" required />
-                <input placeholder="Atas Nama" value={withdrawData.name} onChange={e => setWithdrawData({...withdrawData, name: e.target.value})} className="w-full p-2 rounded-lg text-sm text-gray-800 outline-none" required />
-                <input type="number" placeholder="Nominal" value={withdrawData.amount} onChange={e => setWithdrawData({...withdrawData, amount: e.target.value})} className="w-full p-2 rounded-lg text-sm text-gray-800 outline-none" required />
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setShowWithdraw(false)} className="flex-1 py-2 bg-white/20 text-white text-xs rounded-lg">Batal</button>
-                  <button type="submit" className="flex-1 py-2 bg-green-500 text-white font-bold text-xs rounded-lg">Kirim Request</button>
+              <form onSubmit={handleWithdraw} className="bg-white/10 p-3 rounded-xl space-y-3 animate-in fade-in slide-in-from-top-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-bold">Ajukan tarik saldo</p>
+                  <button type="button" aria-label="Tutup form tarik saldo" onClick={() => setShowWithdraw(false)} className="rounded-full p-1 hover:bg-white/15"><X size={16} /></button>
+                </div>
+                <p className="text-[11px] text-sky-100">Saldo tersedia: <b>{formatRupiah(userProfile?.balance || 0)}</b></p>
+                <input placeholder="Nama Bank / E-Wallet" value={withdrawData.bank} onChange={e => setWithdrawData({...withdrawData, bank: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
+                <input placeholder="Nomor Rekening / E-Wallet" value={withdrawData.number} onChange={e => setWithdrawData({...withdrawData, number: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
+                <input placeholder="Nama pemilik rekening" value={withdrawData.name} onChange={e => setWithdrawData({...withdrawData, name: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
+                <div>
+                  <label htmlFor="trengdiGoWithdrawAmount" className="mb-1 block text-[11px] font-semibold text-sky-100">Jumlah penarikan</label>
+                  <input id="trengdiGoWithdrawAmount" type="number" inputMode="numeric" min="1" max={Number(userProfile?.balance || 0)} step="1" placeholder="Masukkan nominal" value={withdrawData.amount} onChange={e => setWithdrawData({...withdrawData, amount: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setWithdrawData(data => ({ ...data, amount: String(userProfile?.balance || 0) }))} className="rounded-lg border border-white/40 bg-white/10 py-2 text-xs font-bold text-white hover:bg-white/20">Tarik semua</button>
+                  <button type="button" onClick={() => document.getElementById('trengdiGoWithdrawAmount')?.focus()} className="rounded-lg border border-white/40 bg-white/10 py-2 text-xs font-bold text-white hover:bg-white/20">Tarik sebagian</button>
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button type="button" onClick={() => setShowWithdraw(false)} className="flex-1 rounded-lg bg-white/20 py-2.5 text-xs font-bold text-white">Batal</button>
+                  <button type="submit" disabled={isWithdrawing} className="flex-1 rounded-lg bg-green-500 py-2.5 text-xs font-bold text-white hover:bg-green-600 disabled:cursor-wait disabled:opacity-70">{isWithdrawing ? 'Memproses...' : 'Tarik saldo'}</button>
                 </div>
               </form>
             )}
@@ -5200,6 +5287,41 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     </a>
                 </div>
             </div>
+        </div>
+      )}
+
+      {withdrawReceipt && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setWithdrawReceipt(null)}>
+          <div className="my-auto w-full max-w-sm" onClick={e => e.stopPropagation()}>
+            <div ref={withdrawReceiptRef} className="relative overflow-hidden rounded-2xl border-t-[7px] border-sky-600 bg-white p-5 text-slate-800 shadow-2xl" style={{ fontFamily: "'Inter', sans-serif" }}>
+              <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-sky-50" />
+              <div className="relative border-b border-dashed border-slate-200 pb-4 text-center">
+                {receiptLogo ? <img src={receiptLogo} alt="Logo Trengdi" className="mx-auto mb-2 h-11 max-w-36 object-contain" /> : <h2 className="mb-1 text-xl font-black tracking-tight text-sky-600">TRENGDI</h2>}
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Trengdi Go · Bukti Penarikan</p>
+                <div className="mx-auto mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[10px] font-bold text-amber-700"><Clock size={12} /> {withdrawReceipt.status}</div>
+              </div>
+              <div className="py-4 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Jumlah penarikan</p>
+                <p className="mt-1 text-3xl font-black tracking-tight text-sky-700">{formatRupiah(withdrawReceipt.amount)}</p>
+              </div>
+              <div className="space-y-3 border-y border-dashed border-slate-200 py-4 text-xs">
+                <div className="flex justify-between gap-4"><span className="text-slate-500">Nomor transaksi</span><span className="max-w-[62%] break-all text-right font-mono font-bold">{withdrawReceipt.id}</span></div>
+                <div className="flex justify-between gap-4"><span className="text-slate-500">Waktu pengajuan</span><span className="text-right font-semibold">{new Date(withdrawReceipt.createdAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</span></div>
+                <div className="flex justify-between gap-4"><span className="text-slate-500">Tujuan pencairan</span><span className="text-right font-bold">{withdrawReceipt.bank}<br />{withdrawReceipt.number}</span></div>
+                <div className="flex justify-between gap-4"><span className="text-slate-500">Atas nama</span><span className="text-right font-bold">{withdrawReceipt.name}</span></div>
+                <div className="flex justify-between gap-4"><span className="text-slate-500">Sisa saldo</span><span className="text-right font-bold">{formatRupiah(withdrawReceipt.balanceAfter)}</span></div>
+              </div>
+              <div className="pt-4 text-center">
+                <p className="text-[10px] leading-relaxed text-slate-400">Permintaan penarikan sudah dicatat. Dana akan diproses oleh admin sesuai antrean.</p>
+                <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-slate-300">Simpan struk ini sebagai bukti pengajuan</p>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button onClick={downloadWithdrawReceipt} className="flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-3 text-xs font-bold text-slate-700 shadow-lg transition hover:bg-slate-100"><Download size={16} /> Simpan gambar</button>
+              <button onClick={sendWithdrawReceiptToWhatsApp} className="flex items-center justify-center gap-2 rounded-xl bg-green-500 px-3 py-3 text-xs font-bold text-white shadow-lg transition hover:bg-green-600"><MessageCircle size={16} /> Kirim WhatsApp</button>
+            </div>
+            <button onClick={() => setWithdrawReceipt(null)} className="mt-2 w-full rounded-xl bg-slate-900/80 py-2.5 text-xs font-bold text-white hover:bg-slate-900">Tutup</button>
+          </div>
         </div>
       )}
     </div>
