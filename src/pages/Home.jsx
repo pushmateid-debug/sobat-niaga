@@ -1139,7 +1139,7 @@ const Home = ({ initialView = 'home' }) => {
         />
       );
       case 'address': return <Address user={user} onBack={() => startTransition(() => setCurrentView(previousView && previousView !== 'address' ? previousView : 'home'))} />;
-      case 'dashboard-seller': return <DashboardSeller user={user} onBack={() => startTransition(() => setCurrentView('home'))} playCustomNotificationSound={playCustomNotificationSound} onViewInbox={() => startTransition(() => setCurrentView('seller-inbox'))} />;
+      case 'dashboard-seller': return user?.uid ? <DashboardSeller user={user} onBack={() => startTransition(() => setCurrentView('home'))} playCustomNotificationSound={playCustomNotificationSound} onViewInbox={() => startTransition(() => setCurrentView('seller-inbox'))} /> : null;
       case 'search-page': return (
         <SearchPage 
           onBack={() => startTransition(() => setCurrentView('home'))} 

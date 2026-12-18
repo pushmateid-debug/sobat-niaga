@@ -32,7 +32,7 @@ const SellerInbox = ({ user, onBack, onChatClick }) => {
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [user.uid]);
+  }, [user?.uid]);
 
   const filteredRooms = chatRooms.filter(room => room.userName?.toLowerCase().includes(searchQuery.toLowerCase()));
 

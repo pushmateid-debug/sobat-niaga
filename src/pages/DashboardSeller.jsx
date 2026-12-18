@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { ArrowLeft, Upload, Plus, Edit, Trash2, Package, DollarSign, Award, TrendingUp, Image as ImageIcon, Video, Loader2, MoreHorizontal, Users, Calendar, Tag, Sparkles, Lock, CheckCircle, CreditCard, X, Trophy, Timer, Save, Info, Gamepad2, Menu, ChevronDown, ChevronUp, Settings, HelpCircle, Megaphone, Eye, ListOrdered, Wallet, BarChart2, Grid, PlusSquare, RotateCcw, ShoppingBag, Store, ChevronRight, XCircle, QrCode, HeartHandshake, Radio, Check, MessageCircle, LayoutDashboard, Send } from 'lucide-react';
+import { ArrowLeft, Upload, Plus, Edit, Trash2, Package, DollarSign, Award, TrendingUp, Image as ImageIcon, Video, Loader2, MoreHorizontal, Users, Calendar, Tag, Sparkles, Lock, CheckCircle, CreditCard, X, Trophy, Timer, Save, Info, Gamepad2, Menu, ChevronDown, ChevronUp, Settings, HelpCircle, Megaphone, Eye, ListOrdered, Wallet, BarChart2, Grid, PlusSquare, RotateCcw, ShoppingBag, Store, ChevronRight, XCircle, QrCode, HeartHandshake, Radio, Check, MessageCircle, LayoutDashboard, Send, Clock } from 'lucide-react';
 import { db, dbFirestore, functions } from '../config/firebase';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { doc, getDoc, updateDoc, collection, query, where, onSnapshot, addDoc, serverTimestamp as firestoreTimestamp } from 'firebase/firestore';
@@ -128,6 +128,8 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
 
   // LOGIKA GABUNG PESANAN (AUTO-GROUP)
   const groupedOrders = useMemo(() => {
+    const uid = user?.uid;
+    if (!uid) return [];
     const groups = [];
     sellerOrders.forEach(order => {
       // Grouping condition: Status is 'processed' (Belum Di-packing/Dikirim)
@@ -135,12 +137,12 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         const group = groups.find(g => g.buyerId === order.buyerId && g.status === 'processed');
         if (group) {
           const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
-          items.filter(i => i.sellerId === user.uid).forEach(item => {
+          items.filter(i => i && i.sellerId === uid).forEach(item => {
             const existing = group.mergedItems.find(mi => (mi.productId || mi.id) === (item.productId || item.id));
             if (existing) {
-              existing.quantity += parseInt(item.quantity);
+              existing.quantity += parseInt(item.quantity, 10) || 0;
             } else {
-              group.mergedItems.push({ ...item, quantity: parseInt(item.quantity) });
+              group.mergedItems.push({ ...item, quantity: parseInt(item.quantity, 10) || 0 });
             }
           });
           group.totalPrice += (order.totalPrice || 0);
@@ -153,11 +155,11 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
       groups.push({
         ...order,
         orderIds: [order.id],
-        mergedItems: items.filter(i => i.sellerId === user.uid).map(i => ({ ...i, quantity: parseInt(i.quantity) }))
+        mergedItems: items.filter(i => i && i.sellerId === uid).map(i => ({ ...i, quantity: parseInt(i.quantity, 10) || 0 }))
       });
     });
     return groups;
-  }, [sellerOrders, user.uid]);
+  }, [sellerOrders, user?.uid]);
   
   // State Pembayaran Toko
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -1156,8 +1158,8 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     
     const listItems = historyOrders.length > 0 
         ? historyOrders.map(o => {
-            const items = Array.isArray(o.items) ? o.items : Object.values(o.items);
-            const revenue = items.filter(i => i.sellerId === user.uid).reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const items = Array.isArray(o.items) ? o.items : Object.values(o.items || {});
+            const revenue = items.filter(i => i && i.sellerId === user?.uid).reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 0)), 0);
             const net = revenue - calculateAdminFee(revenue);
             return `
                 <div class="flex justify-between items-center border-b border-gray-100 pb-2 mb-2 last:border-0">
@@ -1346,12 +1348,13 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
             const hStart = new Date(start); hStart.setHours(i);
             const hEnd = new Date(start); hEnd.setHours(i, 59, 59, 999);
             
-            const hourlyRevenue = sellerOrders.filter(o => {
+            const monthlySalesCheck = sellerOrders.filter(o => {
                 const d = new Date(o.createdAt);
                 return d >= hStart && d <= hEnd && ['processed', 'shipped', 'completed'].includes(o.status);
-            }).reduce((acc, order) => {
+            });
+            const hourlyRevenue = monthlySalesCheck.reduce((acc, order) => {
                 const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
-                const rev = items.filter(item => item.sellerId === user.uid).reduce((sum, i) => sum + (i.price * i.quantity), 0);
+                const rev = items.filter(item => item && item.sellerId === user?.uid).reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 0)), 0);
                 return acc + rev;
             }, 0);
             dataPoints.push(hourlyRevenue);
@@ -1376,7 +1379,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                 return d >= dayStart && d <= dayEnd && ['processed', 'shipped', 'completed'].includes(o.status);
             }).reduce((acc, order) => {
                 const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
-                const rev = items.filter(item => item.sellerId === user.uid).reduce((sum, i) => sum + (i.price * i.quantity), 0);
+                const rev = items.filter(item => item && item.sellerId === user?.uid).reduce((sum, i) => sum + ((i.price || 0) * (i.quantity || 0)), 0);
                 return acc + rev;
             }, 0);
             dataPoints.push(dailyRevenue);
@@ -1417,7 +1420,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         pointHitRadius: 20, // Area tap lebih besar
       }],
     };
-  }, [sellerOrders, dateRange, user.uid, isMobile, chartFilter]);
+  }, [sellerOrders, dateRange, user?.uid, isMobile, chartFilter]);
 
   // Handle Filter Desktop (Minggu Ini / Bulan Ini)
   const handleDatePreset = (type) => {
@@ -2130,7 +2133,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                                     {getOrderStatusBadge(order.status)}
                                                 </td>
                                                 <td className="px-6 py-4 font-bold text-sky-600">
-                                                    Rp {order.totalPrice.toLocaleString('id-ID')}
+                                                    Rp {(order.totalPrice || 0).toLocaleString('id-ID')}
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <div className="flex gap-2">
@@ -2432,18 +2435,24 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
 
       {/* --- MOBILE (Shopee Style Grid) --- */}
       {/* Bagian ini tetap dipertahankan untuk responsivitas HP (Hidden di md) */}
-      <div className={`md:hidden flex-1 overflow-y-auto w-full md:flex-1`}>
+      <div className={`md:hidden flex-1 overflow-y-auto w-full md:flex-1 pb-24`}>
           {!isVerifiedSeller ? (
             <div className="p-4">
-              (sellerInfo?.verificationStatus === 'pending' ? (
-            <div className={`rounded-2xl border p-6 text-center ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
-              <Clock size={32} className="mx-auto text-amber-500 mb-3" />
-              <h3 className="font-bold text-base mb-1">Menunggu Verifikasi Admin</h3>
-              <p className="text-sm text-gray-500">Data toko kamu sudah terkirim dan sedang ditinjau admin. Setelah disetujui, dashboard seller akan terbuka otomatis di sini.</p>
-            </div>
-          ) : (
-            <SellerVerification user={user} onVerificationSuccess={handleVerificationSuccess} />
-          ))
+              <div className="flex items-center gap-3 mb-4">
+                <button type="button" onClick={onBack} className={`p-2 rounded-full transition-colors ${isDarkMode ? 'bg-slate-800 text-gray-300 hover:bg-slate-700' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'}`}>
+                  <ArrowLeft size={20} />
+                </button>
+                <h1 className={`text-lg font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>Dashboard Seller</h1>
+              </div>
+              {sellerInfo?.verificationStatus === 'pending' ? (
+                <div className={`rounded-2xl border p-6 text-center ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+                  <Clock size={32} className="mx-auto text-amber-500 mb-3" />
+                  <h3 className="font-bold text-base mb-1">Menunggu Verifikasi Admin</h3>
+                  <p className="text-sm text-gray-500">Data toko kamu sudah terkirim dan sedang ditinjau admin. Setelah disetujui, dashboard seller akan terbuka otomatis di sini.</p>
+                </div>
+              ) : (
+                <SellerVerification user={user} onVerificationSuccess={handleVerificationSuccess} />
+              )}
             </div>
           ) : (
             <>
@@ -3235,7 +3244,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                         </div>
                                     ) : (isJasa && order.status === 'shipped' ? <span className="bg-purple-100 text-purple-700 px-2 py-1 rounded-full text-xs font-bold">Menunggu Konfirmasi</span> : getOrderStatusBadge(order.status))}
                                 </td>
-                                <td className="px-6 py-4 font-price font-bold text-[#333333]">Rp {order.totalPrice.toLocaleString('id-ID')}</td>
+                                <td className="px-6 py-4 font-price font-bold text-[#333333]">Rp {(order.totalPrice || 0).toLocaleString('id-ID')}</td>
                                 <td className="px-6 py-4">
                                     {order.status === 'processed' && (
                                         isNiagaFoodOrder ? (
@@ -3283,7 +3292,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                   <div className="text-xs font-bold">{new Date(wd.createdAt).toLocaleDateString('id-ID')}</div>
                                   <div className="text-[10px] text-gray-400">{new Date(wd.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</div>
                                 </td>
-                                <td className="px-6 py-4 font-bold text-green-600">Rp {wd.amount.toLocaleString('id-ID')}</td>
+                                <td className="px-6 py-4 font-bold text-green-600">Rp {(wd.amount || 0).toLocaleString('id-ID')}</td>
                                 <td className="px-6 py-4">
                                   <span className={`px-2 py-1 rounded border text-xs font-bold ${isDarkMode ? 'bg-slate-600 border-slate-500 text-gray-300' : 'bg-gray-100 border-gray-200 text-gray-600'}`}>
                                     {wd.bankDetails?.bankName || wd.note || 'Otomatis'}
@@ -3396,7 +3405,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
             <div className="space-y-3 overflow-y-auto">
               <div className={`flex justify-between items-center border-b pb-2 ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
                 <span className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Nominal</span>
-                <span className="text-lg font-bold text-green-600">Rp {selectedWithdrawalProof.amount.toLocaleString('id-ID')}</span>
+                <span className="text-lg font-bold text-green-600">Rp {(selectedWithdrawalProof.amount || 0).toLocaleString('id-ID')}</span>
               </div>
               <div className={`flex justify-between items-center border-b pb-2 ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
                 <span className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Tanggal</span>
