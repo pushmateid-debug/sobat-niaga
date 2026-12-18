@@ -47,6 +47,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     name: '',
     brand: '',
     condition: 'Baru',
+    originalPrice: '',
     description: '',
     price: '',
         fieldInputType: 'ID Only', // nilai default
@@ -536,6 +537,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         mediaType: videoData ? 'video' : 'image',
         gallery: imageUrls, // Simpan array semua foto
         voucherAmount: productForm.voucherAmount ? parseInt(productForm.voucherAmount) : 0, // Ensure number
+        originalPrice: Number(productForm.originalPrice) > Number(productForm.price) ? Number(productForm.originalPrice) : null,
         // --- LOGIKA INPUT FIELDS GAME ---
         fieldInputType: productForm.fieldInputType || 'ID Only', // Tambahkan tipe input
         inputFields: (() => {
@@ -573,7 +575,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
       }
 
       // Reset Form & Kembalikan ke List Produk
-      setProductForm({ name: '', brand: '', condition: 'Baru', description: '', price: '', stock: '', category: 'Niaga Food', subCategory: '', skinProblem: '', estimation: '', serviceType: '', voucherCode: '', voucherAmount: '', isActive: true });
+      setProductForm({ name: '', brand: '', condition: 'Baru', originalPrice: '', description: '', price: '', stock: '', category: 'Niaga Food', subCategory: '', skinProblem: '', estimation: '', serviceType: '', voucherCode: '', voucherAmount: '', isActive: true });
       setMediaFile(null);
       setMediaPreview(null);
       setSelectedImages([]);
@@ -596,6 +598,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         name: product.name,
         brand: product.brand || '',
         condition: product.condition || 'Baru',
+        originalPrice: product.originalPrice || '',
         description: product.description,
         price: product.price,
         stock: product.stock,
@@ -636,7 +639,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
   // Handle Batal Edit
   const handleCancelEdit = () => {
     setEditingProductId(null);
-    setProductForm({ name: '', brand: '', condition: 'Baru', description: '', price: '', stock: '', category: 'Niaga Food', subCategory: '', skinProblem: '', estimation: '', serviceType: '', voucherCode: '', voucherAmount: '', isActive: true });
+    setProductForm({ name: '', brand: '', condition: 'Baru', originalPrice: '', description: '', price: '', stock: '', category: 'Niaga Food', subCategory: '', skinProblem: '', estimation: '', serviceType: '', voucherCode: '', voucherAmount: '', isActive: true });
     setMediaFile(null);
     setMediaPreview(null);
     setSelectedImages([]);
@@ -1986,12 +1989,17 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                       <div className="space-y-4">
                         <div className="space-y-1"><label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>Nama Produk</label><input required type="text" placeholder="Nama Produk" value={productForm.name} onChange={e => setProductForm({...productForm, name: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none transition-colors ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`} /></div>
                         <div className="grid grid-cols-2 gap-4">
-                          <input type="text" placeholder="Brand (opsional)" value={productForm.brand} onChange={e => setProductForm({...productForm, brand: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`} />
-                          <select value={productForm.condition} onChange={e => setProductForm({...productForm, condition: e.target.value})} aria-label="Kondisi produk" className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`}><option value="Baru">Baru</option><option value="Bekas">Bekas</option></select>
+                          <input type="text" aria-label="Brand produk" placeholder="Brand (opsional)" value={productForm.brand} onChange={e => setProductForm({...productForm, brand: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`} />
+                          <select value={productForm.condition} onChange={e => setProductForm({...productForm, condition: e.target.value})} aria-label="Kondisi produk" className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`}><option value="Baru">Kondisi: Baru</option><option value="Bekas">Kondisi: Bekas</option></select>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-1"><label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>Harga (Rp)</label><input required type="number" placeholder="0" value={productForm.price} onChange={e => setProductForm({...productForm, price: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none transition-colors ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`} /></div>
                           <div className="space-y-1"><label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>{productForm.category === 'Jasa' ? "Kuota Antrean" : "Stok"}</label><input required type="number" placeholder="0" value={productForm.stock} onChange={e => setProductForm({...productForm, stock: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none transition-colors ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`} /></div>
+                        </div>
+                        <div className={`rounded-xl border p-3 ${isDarkMode ? 'border-orange-900/50 bg-orange-900/10' : 'border-orange-100 bg-orange-50/60'}`}>
+                          <label className="mb-1 block text-xs font-bold text-[#EE4D2D]">Penawaran Diskon (opsional)</label>
+                          <input type="number" min="0" placeholder="Harga sebelum diskon (Rp)" value={productForm.originalPrice} onChange={e => setProductForm({...productForm, originalPrice: e.target.value})} className={`w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-[#EE4D2D] ${isDarkMode ? 'border-slate-600 bg-slate-700 text-white' : 'border-gray-200 bg-white'}`} />
+                          <p className={`mt-1 text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Isi harga normal yang lebih tinggi dari harga jual agar produk masuk filter Diskon.</p>
                         </div>
                         <div className="space-y-1"><label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>Deskripsi Singkat</label><textarea required placeholder="Jelaskan produkmu..." value={productForm.description} onChange={e => setProductForm({...productForm, description: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none resize-none transition-colors ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`} rows="3"></textarea></div>
                       </div>
@@ -3087,12 +3095,17 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
 
                   <input required type="text" placeholder="Nama Produk" value={productForm.name} onChange={e => setProductForm({...productForm, name: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'border-gray-200'}`} />
                   <div className="grid grid-cols-2 gap-4">
-                    <input type="text" placeholder="Brand (opsional)" value={productForm.brand} onChange={e => setProductForm({...productForm, brand: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'border-gray-200'}`} />
-                    <select value={productForm.condition} onChange={e => setProductForm({...productForm, condition: e.target.value})} aria-label="Kondisi produk" className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'border-gray-200'}`}><option value="Baru">Baru</option><option value="Bekas">Bekas</option></select>
+                    <input type="text" aria-label="Brand produk" placeholder="Brand (opsional)" value={productForm.brand} onChange={e => setProductForm({...productForm, brand: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'border-gray-200'}`} />
+                    <select value={productForm.condition} onChange={e => setProductForm({...productForm, condition: e.target.value})} aria-label="Kondisi produk" className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'border-gray-200'}`}><option value="Baru">Kondisi: Baru</option><option value="Bekas">Kondisi: Bekas</option></select>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <input required type="number" placeholder="Harga (Rp)" value={productForm.price} onChange={e => setProductForm({...productForm, price: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'border-gray-200'}`} />
                     <input required type="number" placeholder={productForm.category === 'Jasa' ? "Kuota Antrean" : "Stok"} value={productForm.stock} onChange={e => setProductForm({...productForm, stock: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'border-gray-200'}`} />
+                  </div>
+                  <div className={`rounded-xl border p-3 ${isDarkMode ? 'border-orange-900/50 bg-orange-900/10' : 'border-orange-100 bg-orange-50/60'}`}>
+                    <label className="mb-1 block text-xs font-bold text-[#EE4D2D]">Penawaran Diskon (opsional)</label>
+                    <input type="number" min="0" placeholder="Harga sebelum diskon (Rp)" value={productForm.originalPrice} onChange={e => setProductForm({...productForm, originalPrice: e.target.value})} className={`w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-[#EE4D2D] ${isDarkMode ? 'border-slate-600 bg-slate-700 text-white' : 'border-gray-200 bg-white'}`} />
+                    <p className={`mt-1 text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Isi harga normal yang lebih tinggi dari harga jual agar produk masuk filter Diskon.</p>
                   </div>
                   <textarea required placeholder="Deskripsi Singkat" value={productForm.description} onChange={e => setProductForm({...productForm, description: e.target.value})} className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none resize-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'border-gray-200'}`} rows="3"></textarea>
                   

@@ -27,6 +27,11 @@ const ProductCard = ({ product, onClick, className }) => {
   const [storeLocation, setStoreLocation] = useState(
     product.storeAddress || product.storeLocation || product.location || ''
   );
+  const currentPrice = Number(String(product.price || '').replace(/[^\d]/g, '')) || 0;
+  const originalPrice = Number(product.originalPrice) || 0;
+  const discountPercent = originalPrice > currentPrice && currentPrice > 0
+    ? Math.round((1 - currentPrice / originalPrice) * 100)
+    : 0;
 
   useEffect(() => {
     const savedLocation = product.storeAddress || product.storeLocation || product.location;
@@ -49,6 +54,7 @@ const ProductCard = ({ product, onClick, className }) => {
       className={`rounded-xl border overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer group ${className || ''} ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}
     >
       <div className={`relative aspect-square overflow-hidden flex items-center justify-center ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
+        {discountPercent > 0 && <span className="absolute left-2 top-2 z-10 rounded bg-[#EE4D2D] px-1.5 py-1 text-[10px] font-bold text-white">-{discountPercent}%</span>}
         {!isLoaded && !imageError && (
           <div className="absolute inset-0 bg-gray-200/50 dark:bg-slate-700 animate-pulse pointer-events-none" />
         )}
