@@ -204,7 +204,9 @@ module.exports = async (request, response) => {
       if (isAnimated && file.bytes.length > 5 * 1024 * 1024) {
         return response.status(413).json({ error: 'Ukuran file animasi maksimal 5 MB.' });
       }
-      webp = await image.rotate().resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).webp(isAnimated ? { quality: 80, animated: true, loop: 0 } : { quality: 80 }).toBuffer();
+      let processedImage = image.rotate().resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true });
+      if (!isAnimated) processedImage = processedImage.sharpen(0.45);
+      webp = await processedImage.webp(isAnimated ? { quality: 90, animated: true, loop: 0 } : { quality: 90 }).toBuffer();
     } catch {
       return response.status(400).json({ error: 'File yang diunggah bukan gambar yang valid.' });
     }

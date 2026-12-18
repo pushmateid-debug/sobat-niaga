@@ -1,6 +1,8 @@
 import { auth } from '../config/firebase';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_DIRECT_UPLOAD_BYTES = 9 * 1024 * 1024;
+const MAX_SERVER_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const assertHttpsUrlString = (value) => {
   if (typeof value !== 'string' || !value.trim()) {
@@ -19,35 +21,47 @@ const assertHttpsUrlString = (value) => {
   return url;
 };
 
-const optimizeImage = (file, onOptimizing) => new Promise((resolve, reject) => {
+const validateImageFile = (file) => {
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-    reject(new Error('Pilih gambar JPG, JPEG, PNG, atau WebP.'));
-    return;
+    throw new Error('Pilih gambar JPG, JPEG, PNG, atau WebP.');
   }
+  return file;
+};
+
+const resizeOversizedImage = (file) => new Promise((resolve, reject) => {
   const image = new Image();
-  onOptimizing?.(true);
   const objectUrl = URL.createObjectURL(file);
   image.onload = () => {
     URL.revokeObjectURL(objectUrl);
-    const scale = Math.min(1, 1200 / image.width);
+    if (image.width * image.height > 25_000_000) {
+      return reject(new Error('Resolusi gambar melebihi batas aman 25 megapiksel.'));
+    }
+    const scale = Math.min(1, 1920 / image.width, 1920 / image.height);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
     const context = canvas.getContext('2d');
-    if (!context) {
-      onOptimizing?.(false);
-      reject(new Error('Browser tidak dapat mengoptimasi gambar ini.'));
-      return;
-    }
+    if (!context) return reject(new Error('Browser tidak dapat menyiapkan gambar berukuran besar.'));
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      onOptimizing?.(false);
-      if (!blob) return reject(new Error('Gambar gagal dioptimasi.'));
-      const sourceName = typeof file.name === 'string' ? file.name : 'image';
-      resolve(new File([blob], `${sourceName.replace(/\.[^.]+$/, '') || 'image'}.webp`, { type: 'image/webp' }));
-    }, 'image/webp', 0.8);
+    const encodeAtQuality = (qualities, index = 0) => {
+      canvas.toBlob((blob) => {
+        if (!blob) return reject(new Error('Gambar berukuran besar gagal disiapkan.'));
+        const preparedFile = new File([blob], `${file.name.replace(/\.[^.]+$/, '') || 'image'}.webp`, { type: 'image/webp' });
+        if (preparedFile.size > MAX_SERVER_UPLOAD_BYTES && index < qualities.length - 1) {
+          encodeAtQuality(qualities, index + 1);
+          return;
+        }
+        if (preparedFile.size > MAX_SERVER_UPLOAD_BYTES) {
+          return reject(new Error('Gambar terlalu besar untuk dikirim. Coba pilih foto dengan resolusi lebih rendah.'));
+        }
+        resolve(preparedFile);
+      }, 'image/webp', qualities[index]);
+    };
+    encodeAtQuality([0.95, 0.9, 0.85]);
   };
-  image.onerror = () => { URL.revokeObjectURL(objectUrl); onOptimizing?.(false); reject(new Error('File gambar tidak dapat dibuka.')); };
+  image.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('File gambar tidak dapat dibuka.')); };
   image.src = objectUrl;
 });
 
@@ -63,29 +77,38 @@ export const uploadToCloudinary = async (file, folder, resourceType, options = {
   const token = await user.getIdToken();
 
   if (resolvedResourceType === 'image') {
-    // skipOptimize: file animasi (GIF/WebP animasi/APNG) dikirim apa adanya
-    // agar semua frame & transparansinya utuh — canvas hanya mengambil
-    // satu frame diam dan akan membunuh animasinya.
-    const optimizedFile = options.skipOptimize ? file : await optimizeImage(file, options.onOptimizing);
-    const formData = new FormData();
-    formData.append('file', optimizedFile, optimizedFile.name);
-    formData.append('folder', folder);
-    const uploadResponse = await fetch('/api/image-upload', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-    });
-    const uploadData = await uploadResponse.json().catch(() => ({}));
-    if (!uploadResponse.ok) {
-      throw new Error(uploadData.error || 'Tidak dapat mengunggah gambar.');
+    // Kirim sumber asli tanpa kompresi canvas. Server memvalidasi byte lalu
+    // mengubahnya satu kali dengan sharp agar detail tidak hilang akibat
+    // kompresi WebP berulang di browser dan server.
+    options.onOptimizing?.(true);
+    try {
+      const validatedFile = options.skipOptimize ? file : validateImageFile(file);
+      // Keep normal uploads untouched so Sharp performs the only lossy encode.
+      // Very large originals are resized at high quality to stay within the API
+      // request limit while retaining enough pixels for product detail images.
+      const sourceFile = !options.skipOptimize && validatedFile.size > MAX_DIRECT_UPLOAD_BYTES
+        ? await resizeOversizedImage(validatedFile)
+        : validatedFile;
+      const formData = new FormData();
+      formData.append('file', sourceFile, sourceFile.name);
+      formData.append('folder', folder);
+      const uploadResponse = await fetch('/api/image-upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const uploadData = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok) {
+        throw new Error(uploadData.error || 'Tidak dapat mengunggah gambar.');
+      }
+      if (!uploadData.secure_url || uploadData.format !== 'webp') {
+        throw new Error('Server tidak mengembalikan gambar WebP yang valid.');
+      }
+      // URL langsung dari server disimpan ke database dan digunakan oleh UI.
+      return assertHttpsUrlString(uploadData.secure_url);
+    } finally {
+      options.onOptimizing?.(false);
     }
-    if (!uploadData.secure_url || uploadData.format !== 'webp') {
-      throw new Error('Server tidak mengembalikan gambar WebP yang valid.');
-    }
-    // Kembalikan string URL HTTPS penuh persis dari server — bukan objek,
-    // bukan path relatif. URL inilah yang disimpan ke database dan dibaca
-    // apa adanya oleh <img> di Admin/Home/Login/avatar.
-    return assertHttpsUrlString(uploadData.secure_url);
   }
 
   const signatureResponse = await fetch('/api/cloudinary-signature', {
