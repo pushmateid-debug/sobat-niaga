@@ -1,7 +1,7 @@
 const MANIFEST = {
   id: '/',
-  short_name: 'SobatNiaga',
-  name: 'SobatNiaga',
+  short_name: 'Trengdi',
+  name: 'Trengdi',
   icons: [
     {
       src: '/api/favicon?size=192',

@@ -17,7 +17,7 @@ const USER_NULL_FIELDS = [
  *
  * Yang di-reset:
  * - Saldo (users/{uid}/balance, sellerInfo/balance) dan poin event menjadi 0
- * - Keranjang, produk disukai/tersimpan, payout NiagaGo, riwayat settlement
+ * - Keranjang, produk disukai/tersimpan, payout TrengdiGo, riwayat settlement
  * - Earnings driver, ulasan driver, status lokasi driver kembali standby
  * - Semua pengajuan penarikan (withdrawals & withdrawal_requests)
  *

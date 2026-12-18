@@ -184,7 +184,7 @@ const formatDuration = (minutes) => {
   return `${m} Menit`;
 };
 
-// Helper to identify Niaga Food orders
+// Helper to identify Trengdi Food orders
 const isNiagaFood = (order) => (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(i => i.category === 'Niaga Food');
 
 // Helper: Auto Recenter Peta pas Driver Gerak
@@ -466,7 +466,7 @@ const TrackingMap = ({
       heading: animatedDriverPos?.heading ?? undefined,
       type: driverInfo?.vehicleType === 'mobil' ? 'mobil' : 'motor',
       label: driverInfo?.name || 'Driver Anda',
-      popup: 'Driver NiagaGo'
+      popup: 'Driver TrengdiGo'
     });
   }
 
@@ -525,7 +525,7 @@ const TrackingMap = ({
                <Tooltip direction="top" offset={[0, -30]} opacity={1} permanent>
                   <span className="font-bold text-xs">{driverInfo?.name || 'Driver Anda'}</span>
                </Tooltip>
-               <Popup>Driver NiagaGo</Popup>
+               <Popup>Driver TrengdiGo</Popup>
             </SmoothDriverMarker>
           )}
 
@@ -701,7 +701,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // State Data
   const [orders, setOrders] = useState([]);
   const [driversLocations, setDriversLocations] = useState({});
-  const [foodDeliveries, setFoodDeliveries] = useState([]); // State untuk orderan Niaga Food
+  const [foodDeliveries, setFoodDeliveries] = useState([]); // State untuk orderan Trengdi Food
   const [activeFoodOrders, setActiveFoodOrders] = useState([]); // State untuk orderan Food yang SEDANG diambil driver
 
   // State Withdrawal
@@ -719,7 +719,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       motor: { active: true, plate: '' },
       mobil: { active: false, plate: '' }
     },
-    services: { niagaGo: true, niagaFood: false } // Default NiagaGo dicentang
+    services: { niagaGo: true, niagaFood: false } // Default TrengdiGo dicentang
   });
   const [ktmFile, setKtmFile] = useState(null);
   const [isRegistering, setIsRegistering] = useState(false);
@@ -748,7 +748,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     activeChatRef.current = activeChat;
   }, [activeChat]);
 
-  // Keep each account's selected NiagaGo role after a tab reload or return from
+  // Keep each account's selected TrengdiGo role after a tab reload or return from
   // another app. The UID in the key prevents accounts on a shared browser from
   // inheriting one another's passenger/driver mode.
   useEffect(() => {
@@ -794,7 +794,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     let mapsWindow = null;
     try {
       // Open immediately during the click so mobile popup blockers allow the
-      // Maps handoff and keep the NiagaGo order screen mounted in its tab.
+      // Maps handoff and keep the TrengdiGo order screen mounted in its tab.
       mapsWindow = window.open('about:blank', '_blank');
       if (order.driverId !== userProfile?.uid) {
         throw new Error('Navigasi hanya tersedia untuk pesanan milik Anda.');
@@ -830,7 +830,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       mapsWindow.location.replace(mapsUrl);
     } catch (error) {
       if (mapsWindow && !mapsWindow.closed) mapsWindow.close();
-      console.error('Gagal membuka navigasi NiagaGo:', error);
+      console.error('Gagal membuka navigasi TrengdiGo:', error);
       Swal.fire('Navigasi Tidak Tersedia', error.message || 'Gagal membuka navigasi.', 'error');
     }
   };
@@ -848,7 +848,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       const mapsUrl = getGoogleMapsDirectionsUrl(coordinates);
       const pickupLabel = currentOrder.pickup || 'Lokasi penjemputan';
       const shareText = [
-        'NiagaGo - lokasi penjemputan',
+        'TrengdiGo - lokasi penjemputan',
         pickupLabel,
         `Koordinat GPS: ${coordinates.lat}, ${coordinates.lng}`,
         `Google Maps: ${mapsUrl}`
@@ -856,7 +856,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
       if (typeof navigator.share === 'function') {
         await navigator.share({
-          title: 'Lokasi Penjemputan NiagaGo',
+          title: 'Lokasi Penjemputan TrengdiGo',
           text: shareText,
           url: mapsUrl
         });
@@ -880,7 +880,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       await Swal.fire('Tautan Disalin', 'Tautan lokasi penjemputan siap dibagikan.', 'success');
     } catch (error) {
       if (error.name === 'AbortError') return;
-      console.error('Gagal membagikan lokasi penjemputan NiagaGo:', error);
+      console.error('Gagal membagikan lokasi penjemputan TrengdiGo:', error);
       Swal.fire('Gagal Membagikan Lokasi', error.message || 'Periksa izin berbagi atau clipboard browser.', 'error');
     }
   };
@@ -908,7 +908,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         : DEFAULT_SEARCH_EXPIRY_MS);
       setSearchExpiryLoaded(true);
     }, (error) => {
-      console.error('Gagal memuat pengaturan masa aktif NiagaGo:', error);
+      console.error('Gagal memuat pengaturan masa aktif TrengdiGo:', error);
       setSearchExpiryMs(DEFAULT_SEARCH_EXPIRY_MS);
       setSearchExpiryLoaded(true);
     });
@@ -1147,7 +1147,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             setUserProfile({ uid: user.uid, displayName: user.displayName, phoneNumber: user.phoneNumber });
           }
         }, (error) => {
-          console.error('Gagal memuat profil pengguna NiagaGo:', error);
+          console.error('Gagal memuat profil pengguna TrengdiGo:', error);
           setUserProfile({ uid: user.uid, displayName: user.displayName, phoneNumber: user.phoneNumber });
         });
       } else {
@@ -1359,7 +1359,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     return () => subscriptions.forEach((unsubscribe) => unsubscribe());
   }, [isDriverMode, userProfile?.uid]);
 
-  // Listen to the signed-in participant's active NiagaGo chats. The unread
+  // Listen to the signed-in participant's active TrengdiGo chats. The unread
   // badge is derived from incoming messages still marked unread; sound plays
   // only for newly added messages, never for the initial history snapshot.
   useEffect(() => {
@@ -1394,7 +1394,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           );
           if (hasNewIncomingMessage && playCustomNotificationSound) {
             Promise.resolve(playCustomNotificationSound()).catch((soundError) => {
-              console.debug('Suara notifikasi chat NiagaGo tidak dapat diputar:', soundError);
+              console.debug('Suara notifikasi chat TrengdiGo tidak dapat diputar:', soundError);
             });
           }
         }
@@ -1406,7 +1406,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         ).length;
         setUnreadChatCounts((current) => ({ ...current, [order.id]: unreadCount }));
       }, (listenerError) => {
-        console.warn('Gagal memantau pesan NiagaGo:', listenerError);
+        console.warn('Gagal memantau pesan TrengdiGo:', listenerError);
       });
     });
 
@@ -1433,7 +1433,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           expirationReason: 'inactive_timeout'
         }).catch((error) => {
           expiringOrderIdsRef.current.delete(order.id);
-          console.error(`Gagal meng-expire pesanan NiagaGo ${order.id}:`, error);
+          console.error(`Gagal meng-expire pesanan TrengdiGo ${order.id}:`, error);
         });
       });
     };
@@ -1602,7 +1602,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       setPrice(fare == null ? '' : String(fare));
     } catch (error) {
       if (requestId !== routeEstimateRequestRef.current) return;
-      console.error('Gagal menghitung rute perjalanan NiagaGo:', error);
+      console.error('Gagal menghitung rute perjalanan TrengdiGo:', error);
       setRouteEstimateError(error.message || 'Rute tidak dapat dihitung. Coba lagi.');
       setEstDistance(null);
       setEstDuration(null);
@@ -1906,7 +1906,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           : `<div class="text-left"><p class="text-sm text-gray-600 mb-3">Tarif rute ${routeDistanceKm.toFixed(1)} km: <b class="text-gray-800">Rp ${numericPrice.toLocaleString('id-ID')}</b>. Driver mengonfirmasi tarif yang sama saat mengirim penawaran.</p></div>`,
         input: 'radio',
         inputOptions: {
-          saldo: `Saldo SobatNiaga (Sisa: ${formatRupiah(userProfile?.balance || 0)})`,
+          saldo: `Saldo Trengdi (Sisa: ${formatRupiah(userProfile?.balance || 0)})`,
           cash: 'Tunai / Cash (Bayar ke Driver)'
         },
         inputValue: 'saldo',
@@ -2046,7 +2046,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       const offerData = {
         offerId,
         driverId: userProfile.uid,
-        driverName: userProfile.displayName || 'Driver NiagaGo',
+        driverName: userProfile.displayName || 'Driver TrengdiGo',
         driverPhoto: userProfile.photoURL || null,
         vehicleType: activeVehicle,
         vehiclePlate: vehicle?.plate || '',
@@ -2088,14 +2088,14 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
       await Swal.fire('Terkirim!', 'Penawaran berlaku selama 60 detik dan menunggu persetujuan penumpang.', 'success');
     } catch (error) {
-      console.error('Gagal mengirim penawaran NiagaGo:', error);
+      console.error('Gagal mengirim penawaran TrengdiGo:', error);
       Swal.fire('Gagal', error.message || 'Terjadi kesalahan saat mengirim penawaran.', 'error');
     } finally {
       setTakingOrderId(null);
     }
   };
 
-  // 2. Driver Mengambil Orderan Niaga Food
+  // 2. Driver Mengambil Orderan Trengdi Food
   const handleTakeFoodDelivery = async (delivery) => {
     // Prevent double-click
     if (takingOrderId) return;
@@ -2424,7 +2424,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           notifications.push(push(ref(realDb, 'notifications'), {
             userId: userProfile.uid,
             title: 'Pembayaran Berhasil',
-            message: `Saldo terpotong ${formatRupiah(agreedPrice)} untuk pembayaran NiagaGo.`,
+            message: `Saldo terpotong ${formatRupiah(agreedPrice)} untuk pembayaran TrengdiGo.`,
             type: 'success',
             createdAt: new Date().toISOString()
           }));
@@ -2442,7 +2442,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         confirmButtonText: 'Oke'
       });
     } catch (error) {
-      console.error('Gagal menerima penawaran NiagaGo:', error);
+      console.error('Gagal menerima penawaran TrengdiGo:', error);
       if (claimed && !balancePaymentRecorded) {
         try {
           await runFirestoreTransaction(dbFirestore, async (transaction) => {
@@ -2507,7 +2507,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       }
       await Swal.fire('Penawaran Ditolak', 'Penawaran sudah ditutup.', 'success');
     } catch (error) {
-      console.error('Gagal menolak penawaran NiagaGo:', error);
+      console.error('Gagal menolak penawaran TrengdiGo:', error);
       Swal.fire('Gagal', error.message || 'Penawaran tidak dapat ditolak.', 'error');
     }
   };
@@ -2584,7 +2584,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         transaction.update(orderRef, { status: 'ongoing' });
       });
     } catch (error) {
-      console.error('Gagal memulai perjalanan NiagaGo:', error);
+      console.error('Gagal memulai perjalanan TrengdiGo:', error);
       Swal.fire('Tidak Dapat Memulai', error.message || 'Gagal memperbarui status perjalanan.', 'error');
     }
   };
@@ -2609,7 +2609,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         }
       : {
           uid: order.driverId,
-          name: order.driverName || offer?.driverName || 'Driver NiagaGo',
+          name: order.driverName || offer?.driverName || 'Driver TrengdiGo',
           photoURL: order.driverPhoto || offer?.driverPhoto || ''
         };
 
@@ -2660,7 +2660,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       title: 'Perjalanan selesai! 🎉',
       html: `
         <div style="text-align:center">
-          <p style="font-size:14px;color:#64748b;margin:0 0 8px">Terima kasih sudah naik NiagaGo.</p>
+          <p style="font-size:14px;color:#64748b;margin:0 0 8px">Terima kasih sudah naik TrengdiGo.</p>
           <p style="font-size:14px;color:#334155;margin:0 0 14px">Bagaimana perjalananmu bersama <b>${safeDriverName}?</b></p>
           <div id="passenger-driver-stars" style="display:flex;justify-content:center;gap:9px;font-size:38px;cursor:pointer;color:#f59e0b">
             ${[1,2,3,4,5].map((star) => `<span data-value="${star}" style="opacity:.28;transition:opacity .15s">★</span>`).join('')}
@@ -2815,7 +2815,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         orderType: isFoodOrder ? 'food' : 'ojek',
         rating: Number(passengerRating.rating),
         comment: passengerRating.comment || '',
-        driverName: userProfile?.displayName || 'Driver NiagaGo',
+        driverName: userProfile?.displayName || 'Driver TrengdiGo',
         driverUid: currentDriverUid,
         passengerUid: targetPassengerId,
         passengerName: rawPassengerName,
@@ -2848,7 +2848,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         recipientId: targetPassengerId,
         userId: targetPassengerId,
         title: 'Penilaian Baru dari Driver ⭐',
-        message: `${userProfile?.displayName || 'Driver NiagaGo'} memberi ${passengerRating.rating} bintang${passengerRating.comment ? `: "${passengerRating.comment}"` : ' untuk perjalananmu.'}`,
+        message: `${userProfile?.displayName || 'Driver TrengdiGo'} memberi ${passengerRating.rating} bintang${passengerRating.comment ? `: "${passengerRating.comment}"` : ' untuk perjalananmu.'}`,
         type: 'info',
         targetView: 'niagago',
         orderId: order.id,
@@ -2911,7 +2911,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     }
 
     if (remoteTesting && !allowRemoteTripCompletionForTesting) {
-      await Swal.fire('Mode Testing Nonaktif', 'Minta admin mengaktifkan penyelesaian jarak jauh di pengaturan NiagaGo.', 'warning');
+      await Swal.fire('Mode Testing Nonaktif', 'Minta admin mengaktifkan penyelesaian jarak jauh di pengaturan TrengdiGo.', 'warning');
       return;
     }
     if (!remoteTesting) {
@@ -3224,14 +3224,14 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
     // Validasi Layanan
     if (!regForm.services.niagaGo && !regForm.services.niagaFood) {
-      Swal.fire('Pilih Layanan', 'Mohon pilih minimal satu layanan yang ingin diambil (Niaga Go / Niaga Food).', 'warning');
+      Swal.fire('Pilih Layanan', 'Mohon pilih minimal satu layanan yang ingin diambil (Trengdi Go / Trengdi Food).', 'warning');
       return;
     }
 
-    // Validasi Kendaraan untuk NiagaGo
+    // Validasi Kendaraan untuk TrengdiGo
     if (regForm.services.niagaGo) {
         if (!regForm.vehicles.motor.active && !regForm.vehicles.mobil.active) {
-            Swal.fire('Pilih Kendaraan', 'Untuk layanan Niaga Go, wajib pilih minimal satu kendaraan (Motor/Mobil).', 'warning');
+            Swal.fire('Pilih Kendaraan', 'Untuk layanan Trengdi Go, wajib pilih minimal satu kendaraan (Motor/Mobil).', 'warning');
             return;
         }
         if ((regForm.vehicles.motor.active && !regForm.vehicles.motor.plate) || (regForm.vehicles.mobil.active && !regForm.vehicles.mobil.plate)) {
@@ -3369,8 +3369,8 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
       if (step2.isConfirmed) {
         const text = isDriverMode
-          ? `Halo ${targetName}, saya Driver NiagaGo untuk pesanan #${(order.id || '').slice(-6)}. Saya menghubungi Anda untuk keperluan mendesak perjalanan.`
-          : `Halo ${targetName}, saya Penumpang NiagaGo untuk pesanan #${(order.id || '').slice(-6)}. Saya menghubungi Anda untuk keperluan mendesak perjalanan.`;
+          ? `Halo ${targetName}, saya Driver TrengdiGo untuk pesanan #${(order.id || '').slice(-6)}. Saya menghubungi Anda untuk keperluan mendesak perjalanan.`
+          : `Halo ${targetName}, saya Penumpang TrengdiGo untuk pesanan #${(order.id || '').slice(-6)}. Saya menghubungi Anda untuk keperluan mendesak perjalanan.`;
         const cleanedPhone = targetPhone.replace(/[^0-9]/g, '');
         const formattedPhone = cleanedPhone.startsWith('0') ? `62${cleanedPhone.slice(1)}` : cleanedPhone;
         window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
@@ -3381,8 +3381,8 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // Helper: WA Link Generator
   const getWALink = (phone, role) => {
     const text = role === 'driver' 
-      ? "Halo, saya Driver NiagaGo. Mohon kirimkan Live Location (15-30 Menit) via WA ini agar saya bisa menuju posisi Anda."
-      : "Halo, saya Penumpang NiagaGo. Posisi saya sesuai map, mohon segera jemput.";
+      ? "Halo, saya Driver TrengdiGo. Mohon kirimkan Live Location (15-30 Menit) via WA ini agar saya bisa menuju posisi Anda."
+      : "Halo, saya Penumpang TrengdiGo. Posisi saya sesuai map, mohon segera jemput.";
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   };
 
@@ -3459,7 +3459,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       );
       const totalFinishedOrders = finishedOrders.length + finishedFoodOrders.length;
       if (totalFinishedOrders === 0) {
-        Swal.fire('Tidak Ada Riwayat', 'Tidak ada riwayat NiagaGo selesai yang bisa dihapus.', 'info');
+        Swal.fire('Tidak Ada Riwayat', 'Tidak ada riwayat TrengdiGo selesai yang bisa dihapus.', 'info');
         return;
       }
 
@@ -3497,7 +3497,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
       await Swal.fire('Riwayat Dibersihkan', `${totalFinishedOrders} riwayat selesai/batal disembunyikan dari mode ${isDriverMode ? 'driver' : 'penumpang'} ini.`, 'success');
     } catch (error) {
-      console.error('Error clearing NiagaGo history:', error);
+      console.error('Error clearing TrengdiGo history:', error);
       Swal.fire('Gagal Menghapus', error.message || 'Periksa izin Firestore dan coba lagi.', 'error');
     }
   };
@@ -3588,7 +3588,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             ) : passengerReviewsList.map((review, idx) => (
               <div key={review.orderId || idx} className={`p-4 rounded-2xl border shadow-sm ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="font-bold text-sm">{review.driverName || 'Driver NiagaGo'}</span>
+                  <span className="font-bold text-sm">{review.driverName || 'Driver TrengdiGo'}</span>
                   <span className="flex items-center gap-1 text-yellow-500 text-xs font-bold"><Star size={13} fill="currentColor" /> {Number(review.rating) || 0}/5</span>
                 </div>
                 {review.comment && <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">“{review.comment}”</p>}
@@ -3868,7 +3868,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           <div className={`rounded-2xl shadow-lg overflow-hidden ${isDarkMode ? 'bg-slate-800' : 'bg-white'}`}>
             <div className="bg-gradient-to-r from-sky-600 to-blue-700 p-6 text-white">
               <h2 className="text-2xl font-bold flex items-center gap-2">
-                <Bike size={28} /> Gabung NiagaGo
+                <Bike size={28} /> Gabung TrengdiGo
               </h2>
               <p className="text-sky-100 text-sm mt-1">Nambah uang jajan sambil kuliah!</p>
             </div>
@@ -3953,7 +3953,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                         onChange={(e) => setRegForm({...regForm, services: {...regForm.services, niagaGo: e.target.checked}})}
                         className="w-4 h-4 text-green-600 rounded focus:ring-green-500 accent-green-600"
                       />
-                      <span className={`font-medium text-sm ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>Niaga Go (Antar Penumpang)</span>
+                      <span className={`font-medium text-sm ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>Trengdi Go (Antar Penumpang)</span>
                     </label>
                     <label className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all shadow-sm ${regForm.services.niagaFood ? 'border-green-500 bg-white ring-1 ring-green-500 dark:bg-slate-800' : 'border-gray-200 bg-white dark:bg-slate-800 dark:border-slate-700'}`}>
                       <input 
@@ -3962,7 +3962,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                         onChange={(e) => setRegForm({...regForm, services: {...regForm.services, niagaFood: e.target.checked}})}
                         className="w-4 h-4 text-green-600 rounded focus:ring-green-500 accent-green-600"
                       />
-                      <span className={`font-medium text-sm ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>Niaga Food (Antar Makanan)</span>
+                      <span className={`font-medium text-sm ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>Trengdi Food (Antar Makanan)</span>
                     </label>
                   </div>
                 </div>
@@ -4000,7 +4000,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Bike className="text-sky-500" size={28} />
-            <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">NiagaGo</span>
+            <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">TrengdiGo</span>
           </h1>
           
           <div className="flex items-center gap-2">
@@ -4084,7 +4084,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 text-white shadow-lg">
             <div className="flex justify-between items-center mb-4">
               <div>
-                <p className="text-sky-100 text-xs font-medium">Saldo Niaga (Virtual)</p>
+                <p className="text-sky-100 text-xs font-medium">Saldo Trengdi (Virtual)</p>
                 <h2 className="text-2xl font-bold tabular-nums [overflow-wrap:anywhere]">{formatRupiah(userProfile?.balance || 0)}</h2>
               </div>
               <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm">
@@ -4220,7 +4220,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     <p className="mt-3 text-sm font-bold text-amber-600">Tarif rute &gt;30 km perlu dikonfirmasi melalui penawaran driver.</p>
                   ) : (
                     <p className="mt-3 text-sm font-bold text-sky-600">
-                      Tarif NiagaGo: Rp {Number(price || 0).toLocaleString('id-ID')}
+                      Tarif TrengdiGo: Rp {Number(price || 0).toLocaleString('id-ID')}
                     </p>
                   )}
                   <p className="text-[10px] text-gray-500">Tarif memakai pembulatan jarak ke kilometer penuh berikutnya.</p>
@@ -5036,7 +5036,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           orderId={activeChat.orderId}
           currentUser={{
             uid: userProfile?.uid || auth.currentUser?.uid,
-            displayName: userProfile?.displayName || auth.currentUser?.displayName || 'Pengguna NiagaGo',
+            displayName: userProfile?.displayName || auth.currentUser?.displayName || 'Pengguna TrengdiGo',
             username: userProfile?.username || '',
             photoURL: userProfile?.photoURL || auth.currentUser?.photoURL || ''
           }}
@@ -5138,7 +5138,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     <img src={adminPaymentInfo.qrisUrl} alt="QRIS" className="w-full h-auto rounded-lg" />
                 </div>
                 <div className="mt-4 text-center">
-                    <a href={adminPaymentInfo.qrisUrl} download="QRIS_SobatNiaga.jpg" className="text-sky-500 text-sm font-bold hover:underline flex items-center justify-center gap-1">
+                    <a href={adminPaymentInfo.qrisUrl} download="QRIS_Trengdi.jpg" className="text-sky-500 text-sm font-bold hover:underline flex items-center justify-center gap-1">
                         <Download size={16}/> Download Gambar
                     </a>
                 </div>

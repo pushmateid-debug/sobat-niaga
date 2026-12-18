@@ -11,20 +11,20 @@ const KNOWN_AUDIT_TARGETS = [
   { id: 'package.json', label: 'Frontend Dependencies & Scripts', module: 'Supply Chain', relPath: 'package.json' },
   { id: 'functions/package.json', label: 'Cloud Functions Dependencies', module: 'Supply Chain', relPath: 'functions/package.json' },
   { id: 'functions/index.js', label: 'Firebase Cloud Functions (Orders & Payouts)', module: 'Backend Transactions', relPath: 'functions/index.js' },
-  { id: 'api/ai-chat.js', label: 'API Endpoint: Niaga AI Chat', module: 'API Endpoints', relPath: 'api/ai-chat.js' },
+  { id: 'api/ai-chat.js', label: 'API Endpoint: Trengdi AI Chat', module: 'API Endpoints', relPath: 'api/ai-chat.js' },
   { id: 'api/security-chat.js', label: 'API Endpoint: Security Assistant', module: 'API Endpoints', relPath: 'api/security-chat.js' },
   { id: 'api/cloudinary-signature.js', label: 'API Endpoint: Cloudinary Upload Signing', module: 'API & File Upload', relPath: 'api/cloudinary-signature.js' },
   { id: 'api/image-upload.js', label: 'API Endpoint: Image Malware Scan & Re-encode', module: 'API & File Upload', relPath: 'api/image-upload.js' },
   { id: 'api/product-share.js', label: 'API Endpoint: Product Share Metadata', module: 'API Endpoints', relPath: 'api/product-share.js' },
   { id: 'src/utils/inputGuard.js', label: 'Input Guard Utility', module: 'Frontend Security', relPath: 'src/utils/inputGuard.js' },
   { id: 'src/config/firebase.js', label: 'Firebase Client Configuration', module: 'Auth & Session', relPath: 'src/config/firebase.js' },
-  { id: 'src/components/ChatLayout.jsx', label: 'Chat & Niaga AI Client', module: 'Frontend Chat & AI', relPath: 'src/components/ChatLayout.jsx' },
+  { id: 'src/components/ChatLayout.jsx', label: 'Chat & Trengdi AI Client', module: 'Frontend Chat & AI', relPath: 'src/components/ChatLayout.jsx' },
   { id: 'src/components/SecurityAssistant.jsx', label: 'Security Assistant UI', module: 'Admin Security UI', relPath: 'src/components/SecurityAssistant.jsx' },
   { id: 'src/pages/AdminDashboard.jsx', label: 'Admin Dashboard & Balance/Order Verification', module: 'Admin Console', relPath: 'src/pages/AdminDashboard.jsx' },
   { id: 'src/pages/Home.jsx', label: 'Main App Router & System Pages', module: 'Frontend Core', relPath: 'src/pages/Home.jsx' },
   { id: 'src/pages/Payment.jsx', label: 'Checkout & Payment Flow', module: 'E-Commerce Checkout', relPath: 'src/pages/Payment.jsx' },
   { id: 'src/pages/Cart.jsx', label: 'Shopping Cart Flow', module: 'E-Commerce Checkout', relPath: 'src/pages/Cart.jsx' },
-  { id: 'src/pages/NiagaGo.jsx', label: 'NiagaGo Ride & Delivery Flow', module: 'E-Commerce Delivery', relPath: 'src/pages/NiagaGo.jsx' },
+  { id: 'src/pages/NiagaGo.jsx', label: 'TrengdiGo Ride & Delivery Flow', module: 'E-Commerce Delivery', relPath: 'src/pages/NiagaGo.jsx' },
   { id: 'src/pages/SearchPage.jsx', label: 'Search Page', module: 'Frontend Search', relPath: 'src/pages/SearchPage.jsx' },
   { id: 'src/pages/DashboardSeller.jsx', label: 'Dashboard Seller & Upload Produk (Moderasi)', module: 'Seller Console', relPath: 'src/pages/DashboardSeller.jsx' },
   { id: 'src/pages/SellerVerification.jsx', label: 'Pendaftaran Seller (Pending Verification)', module: 'Seller Console', relPath: 'src/pages/SellerVerification.jsx' },
@@ -175,13 +175,13 @@ const auditDatabaseRules = (content, findings) => {
     const line = findLineNumber(content, '"niagago_chats"');
     findings.push(createFinding({
       id: 'rtdb-niagago-chats-idor',
-      title: 'IDOR pada Ruang Chat NiagaGo (RTDB niagago_chats)',
+      title: 'IDOR pada Ruang Chat TrengdiGo (RTDB niagago_chats)',
       category: 'Authentication & Authorization',
       severity: 'High',
       location: `database.rules.json${line ? `:${line}` : ''}`,
       evidence: 'niagago_chats.$orderId[".read"] === "auth != null" dan [".write"] === "auth != null".',
       rootCause: 'Aturan Realtime Database belum memverifikasi node `members` (`data.child(\'members\').child(auth.uid).val() == true`) pada `$orderId`.',
-      impact: 'Pengguna yang mengetahui `orderId` dapat membaca atau mengirim pesan di ruang chat NiagaGo milik penumpang dan driver lain.',
+      impact: 'Pengguna yang mengetahui `orderId` dapat membaca atau mengirim pesan di ruang chat TrengdiGo milik penumpang dan driver lain.',
       safeVerification: 'Uji di Firebase Emulator menggunakan user pihak ketiga untuk membaca `niagago_chats/{orderId}/messages`.',
       recommendation: 'Kunci `.read` dan `.write` di `niagago_chats/$orderId` ke anggota di `members/${auth.uid}` atau admin, dan gunakan Cloud Function `openNiagaGoChat` untuk mengisi `members`.',
       patchCandidate: {
@@ -190,7 +190,7 @@ const auditDatabaseRules = (content, findings) => {
         targetSymbol: 'rules.niagago_chats.$orderId',
         beforeCode: '      "$orderId": {\n        ".read": "auth != null",\n        ".write": "auth != null",\n        "messages": {',
         afterCode: '      "$orderId": {\n        ".read": "auth != null && (auth.token.email == \'pushmate.id@gmail.com\' || data.child(\'members\').child(auth.uid).val() == true)",\n        ".write": "auth != null && auth.token.email == \'pushmate.id@gmail.com\'",\n        "messages": {\n          ".write": "auth != null && (auth.token.email == \'pushmate.id@gmail.com\' || (root.child(\'niagago_chats\').child($orderId).child(\'members\').child(auth.uid).val() == true && root.child(\'niagago_chats\').child($orderId).child(\'canSend\').val() == true))",',
-        explanation: 'Membatasi akses baca/tulis chat NiagaGo hanya kepada peserta pesanan yang tercatat pada `members` dan admin.',
+        explanation: 'Membatasi akses baca/tulis chat TrengdiGo hanya kepada peserta pesanan yang tercatat pada `members` dan admin.',
         crossModuleNote: 'Bekerja berpasangan dengan `syncNiagaGoChatRoom` di `functions/index.js` yang mengisi node `members` dan `canSend`.',
       },
     }));
@@ -284,13 +284,13 @@ const auditFirestoreRules = (content, findings) => {
     const line = findLineNumber(content, "resource.data.status == 'pending'");
     findings.push(createFinding({
       id: 'firestore-ojek-pending-wide-update',
-      title: 'Over-Permissive Update pada Order NiagaGo Pending (Firestore)',
+      title: 'Over-Permissive Update pada Order TrengdiGo Pending (Firestore)',
       category: 'E-Commerce Vulnerabilities',
       severity: 'Critical',
       location: `firestore.rules${line ? `:${line}` : ''}`,
       evidence: 'Blok `allow update` di `ojek_orders/{orderId}` mengizinkan update selama `resource.data.status == \'pending\'` tanpa membatasi `affectedKeys()` maupun peran driver, serta mengizinkan siapa pun jika `request.resource.data.driverId == uid()`.',
       rootCause: 'Kondisi update `ojek_orders` terlalu longgar: tidak membatasi field mana yang boleh diubah driver saat mengirim offer, dan cabang `request.resource.data.driverId == uid()` memungkinkan pengambilalihan order aktif.',
-      impact: 'Pengguna login lain dapat memodifikasi tarif (`price`), `userId`, `status`, atau membajak `driverId` order NiagaGo yang sedang berjalan.',
+      impact: 'Pengguna login lain dapat memodifikasi tarif (`price`), `userId`, `status`, atau membajak `driverId` order TrengdiGo yang sedang berjalan.',
       safeVerification: 'Uji di Firestore Emulator: akun non-pemilik mengirim update pada `price` saat `status == \'pending\'` atau mengganti `driverId` pada order yang sudah `ongoing`.',
       recommendation: 'Batasi update driver saat `pending` hanya pada field `offers` (`affectedKeys().hasOnly([\'offers\'])`), dan pastikan perubahan status/assignment memvalidasi state transisi serta `resource.data.driverId`.',
     }));
@@ -303,13 +303,13 @@ const auditStorageRules = (content, findings) => {
     const line = findLineNumber(content, 'allow read: if request.auth != null;');
     findings.push(createFinding({
       id: 'storage-niagago-read-any-auth',
-      title: 'Akses Baca Media Chat NiagaGo Terlalu Luas di Storage Rules',
+      title: 'Akses Baca Media Chat TrengdiGo Terlalu Luas di Storage Rules',
       category: 'Broken Access Control',
       severity: 'Medium',
       location: `storage.rules${line ? `:${line}` : ''}`,
       evidence: 'storage.rules mengizinkan `allow read: if request.auth != null;` untuk path `/niagago_chats/{orderId}/{uid}/{fileName}`.',
       rootCause: 'Cloud Functions sudah menghasilkan Signed URL melalui `getNiagaGoChatImageUrl`, namun Storage Rules masih mengizinkan seluruh user terautentikasi membaca langsung jika mengetahui path object.',
-      impact: 'Foto/lampiran chat NiagaGo berpotensi diakses oleh akun terautentikasi yang bukan peserta order.',
+      impact: 'Foto/lampiran chat TrengdiGo berpotensi diakses oleh akun terautentikasi yang bukan peserta order.',
       safeVerification: 'Pastikan seluruh pembacaan gambar di frontend memakai `getNiagaGoChatImageUrl`, lalu uji penutupan `allow read: if false;` di Storage Emulator.',
       recommendation: 'Ubah `allow read: if false;` pada `storage.rules` karena akses baca sudah dilayani melalui Signed URL tervalidasi di `functions/index.js`.',
       patchCandidate: {
@@ -560,7 +560,7 @@ const runFullApplicationAudit = () => {
       riskNote: 'Cloud Function `settleOrder` sudah memvalidasi item & seller di server, namun RTDB `products/$productId` masih `.write: auth != null` sehingga harga produk di katalog dapat diubah sebelum checkout.',
     },
     {
-      flow: 'NiagaGo Ojek & Pengantaran (NiagaGo.jsx -> Firestore ojek_orders -> RTDB niagago_chats -> Storage niagago_chats)',
+      flow: 'TrengdiGo Ojek & Pengantaran (NiagaGo.jsx -> Firestore ojek_orders -> RTDB niagago_chats -> Storage niagago_chats)',
       riskNote: 'Kelemahan update `ojek_orders` di Firestore, akses chat terbuka di RTDB `niagago_chats`, dan `allow read` Storage saling memperluas risiko IDOR antar-akun pada pesanan aktif.',
     },
     {

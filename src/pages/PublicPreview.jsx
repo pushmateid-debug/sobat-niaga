@@ -11,7 +11,7 @@ const demoProducts = [
 const features = [
   { icon: Store, title: 'Kelola Toko', text: 'Atur profil toko, produk, stok, serta informasi penjualan dari satu dashboard.' },
   { icon: ShoppingBag, title: 'Jualan Digital', text: 'Tampilkan katalog, terima pesanan, dan bantu pembeli menemukan produk.' },
-  { icon: Sparkles, title: 'Niaga AI', text: 'Gunakan bantuan AI untuk rekomendasi produk, informasi toko, dan dukungan pelanggan.' },
+  { icon: Sparkles, title: 'Trengdi AI', text: 'Gunakan bantuan AI untuk rekomendasi produk, informasi toko, dan dukungan pelanggan.' },
   { icon: ShieldCheck, title: 'Transaksi Aman', text: 'Alur transaksi, chat, pengiriman, dan status pesanan dirancang untuk penggunaan yang terkontrol.' }
 ];
 
@@ -21,13 +21,13 @@ const PublicPreview = () => {
   const isFeatures = location.pathname === '/fitur';
   const isAbout = location.pathname === '/tentang';
 
-  const pageTitle = isDashboard ? 'Dashboard Demo' : isFeatures ? 'Fitur SobatNiaga' : isAbout ? 'Tentang SobatNiaga' : 'Demo Mode';
+  const pageTitle = isDashboard ? 'Dashboard Demo' : isFeatures ? 'Fitur Trengdi' : isAbout ? 'Tentang Trengdi' : 'Demo Mode';
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <Link to="/" className="text-xl font-black tracking-tight text-sky-600">SobatNiaga</Link>
+          <Link to="/" className="text-xl font-black tracking-tight text-sky-600">Trengdi</Link>
           <nav className="hidden items-center gap-1 sm:flex" aria-label="Navigasi publik">
             <Link to="/demo" className="rounded-lg px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100">Demo</Link>
             <Link to="/demo/dashboard" className="rounded-lg px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100">Dashboard</Link>
@@ -43,7 +43,7 @@ const PublicPreview = () => {
           <div className="max-w-3xl">
             <span className="inline-flex rounded-full bg-white px-3 py-1 text-xs font-black uppercase tracking-widest text-sky-700 shadow-sm">{pageTitle}</span>
             <h1 className="mt-4 text-3xl font-black leading-tight md:text-5xl">
-              {isDashboard ? 'Lihat contoh dashboard SobatNiaga tanpa login.' : isFeatures ? 'Semua kebutuhan usaha digital dalam satu platform.' : isAbout ? 'Membantu UMKM tumbuh dengan lebih mudah dan terhubung.' : 'Kenali SobatNiaga sebelum masuk ke akun kamu.'}
+              {isDashboard ? 'Lihat contoh dashboard Trengdi tanpa login.' : isFeatures ? 'Semua kebutuhan usaha digital dalam satu platform.' : isAbout ? 'Membantu UMKM tumbuh dengan lebih mudah dan terhubung.' : 'Kenali Trengdi sebelum masuk ke akun kamu.'}
             </h1>
             <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 md:text-base">
               Halaman ini menggunakan data demo yang sepenuhnya palsu dan terpisah dari akun, produk, pesanan, serta transaksi pengguna nyata.
@@ -109,7 +109,7 @@ const PublicPreview = () => {
             {isAbout && (
               <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 className="text-xl font-black">Tentang platform</h2>
-                <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">SobatNiaga adalah platform bisnis digital untuk UMKM: toko, katalog produk, percakapan, transaksi, dan layanan digital dapat dikelola dalam satu pengalaman aplikasi.</p>
+                <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">Trengdi adalah platform bisnis digital untuk UMKM: toko, katalog produk, percakapan, transaksi, dan layanan digital dapat dikelola dalam satu pengalaman aplikasi.</p>
               </section>
             )}
           </>

@@ -29,7 +29,7 @@ const FoodOrder = ({ onBack, products, onProductClick }) => {
             <ArrowLeft size={24} />
           </button>
           <div>
-            <h1 className={`text-lg font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Niaga Food</h1>
+            <h1 className={`text-lg font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Trengdi Food</h1>
             <p className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Lokasi: Kampus Pusat</p>
           </div>
         </div>

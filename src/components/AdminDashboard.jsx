@@ -1030,7 +1030,7 @@ const AdminDashboard = ({ onBack }) => {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `Laporan_Keuangan_SobatNiaga_${new Date().toISOString().slice(0,10)}.csv`;
+    link.download = `Laporan_Keuangan_Trengdi_${new Date().toISOString().slice(0,10)}.csv`;
     link.click();
   };
 
@@ -1810,7 +1810,7 @@ const AdminDashboard = ({ onBack }) => {
           </div>
           <div className="space-y-1">
             <label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>Atas Nama</label>
-            <input type="text" value={adminPaymentForm.accountHolder} onChange={e => setAdminPaymentForm({...adminPaymentForm, accountHolder: e.target.value})} className={`w-full px-3 py-2 rounded-lg border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' : 'border-gray-200'}`} placeholder="PT SobatNiaga" required />
+            <input type="text" value={adminPaymentForm.accountHolder} onChange={e => setAdminPaymentForm({...adminPaymentForm, accountHolder: e.target.value})} className={`w-full px-3 py-2 rounded-lg border text-sm focus:border-sky-500 outline-none ${isDarkMode ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' : 'border-gray-200'}`} placeholder="PT Trengdi" required />
           </div>
         </div>
         <div className="space-y-1">
@@ -1832,7 +1832,7 @@ const AdminDashboard = ({ onBack }) => {
       <aside className={`w-64 fixed h-full hidden lg:flex flex-col ${isDarkMode ? 'bg-gray-800 text-gray-100 border-r border-gray-700' : 'bg-sky-900 text-white'}`}>
         <div className="p-6 border-b border-sky-800">
           <h1 className="text-2xl font-bold tracking-tight">Admin Panel</h1>
-          <p className="text-xs text-sky-300 mt-1">SobatNiaga Escrow System</p>
+          <p className="text-xs text-sky-300 mt-1">Trengdi Escrow System</p>
         </div>
         <nav className="flex-1 p-4 space-y-2">
           <button onClick={() => setActiveTab('dashboard')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${activeTab === 'dashboard' ? 'bg-sky-700 text-white shadow-lg' : 'text-sky-200 hover:bg-sky-800'}`}>

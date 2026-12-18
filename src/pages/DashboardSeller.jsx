@@ -29,7 +29,7 @@ import {
 // Registrasi Chart.js
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
-const calculateAdminFee = (amount) => { // This is for marketplace, not NiagaGo
+const calculateAdminFee = (amount) => { // This is for marketplace, not TrengdiGo
   if (amount < 15000) return 500;
   return 2000;
 };
@@ -407,7 +407,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         setPendingWithdrawals(loaded);
       });
 
-      // 6. Load Rekap Sobat Berbagi (Hari Ini)
+      // 6. Load Rekap Trengdi Berbagi (Hari Ini)
       const today = new Date().toISOString().split('T')[0];
       const sharingRef = collection(dbFirestore, 'sobat_berbagi');
       const qSharing = query(
@@ -717,12 +717,12 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
             <div class="bg-gradient-to-r from-yellow-100 to-orange-100 p-4 rounded-xl text-center border border-yellow-200 relative overflow-hidden shadow-sm">
                 <div class="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/confetti.png')] opacity-30"></div>
                 <h3 class="relative z-10 font-extrabold text-lg text-orange-800 uppercase tracking-wider drop-shadow-sm flex items-center justify-center gap-2">
-                    🏆 Jadilah Sobat Juara! 🏆
+                    🏆 Jadilah Trengdi Juara! 🏆
                 </h3>
             </div>
 
             <p class="text-sm text-gray-600 leading-relaxed px-1">
-            Halo Seller Hebat! Siap meningkatkan penjualanmu berkali-kali lipat? Bergabunglah dalam Event Bulanan Sobat Niaga dan rebut total hadiah uang tunai serta fitur eksklusif untuk tokomu!
+            Halo Seller Hebat! Siap meningkatkan penjualanmu berkali-kali lipat? Bergabunglah dalam Event Bulanan Trengdi dan rebut total hadiah uang tunai serta fitur eksklusif untuk tokomu!
             </p>
 
             <!-- Keuntungan Langsung -->
@@ -731,14 +731,14 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
             <ul class="list-disc pl-5 space-y-1 text-xs text-blue-800">
                 <li><b>Potongan Biaya Admin:</b> Transaksi jadi lebih hemat (Hanya Rp1.000 atau bahkan Rp500!).</li>
                 <li><b>Prioritas Pencarian:</b> Produkmu akan tampil lebih atas dibanding seller reguler.</li>
-                <li><b>Badge "Sobat Juara":</b> Logo khusus di tokomu agar pembeli lebih percaya (Trust).</li>
+                <li><b>Badge "Trengdi Juara":</b> Logo khusus di tokomu agar pembeli lebih percaya (Trust).</li>
                 <li><b>Fitur Sundul Produk:</b> Akses khusus untuk menampilkan 3 produk jagoanmu di halaman depan.</li>
             </ul>
             </div>
 
             <!-- Poin Kompetisi -->
             <div class="px-1">
-            <h4 class="font-bold text-gray-800 flex items-center gap-2 mb-2 text-sm">🎮 Poin Event Sobat Juara:</h4>
+            <h4 class="font-bold text-gray-800 flex items-center gap-2 mb-2 text-sm">🎮 Poin Event Trengdi Juara:</h4>
             <ul class="list-disc pl-5 space-y-1 text-xs text-gray-700">
                 <li>Poin event berbeda dari Poin Seller yang dipakai untuk membuka reward toko.</li>
                 <li>Selama event aktif, poin event dihitung dari omzet dan jumlah produk pada pesanan yang sudah selesai.</li>
@@ -859,7 +859,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                 if (res.isConfirmed) {
                     // Redirect ke WA Admin untuk Top Up
                     const storeName = sellerInfo?.storeName || 'Toko Saya';
-                    const message = `Halo Admin, saya Seller ${storeName} ingin Top Up saldo untuk daftar Kompetisi Sobat Juara.`;
+                    const message = `Halo Admin, saya Seller ${storeName} ingin Top Up saldo untuk daftar Kompetisi Trengdi Juara.`;
                     window.open(`https://wa.me/6289517587498?text=${encodeURIComponent(message)}`, '_blank');
                 }
             });
@@ -894,7 +894,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
       });
 
       setUploadProgress(100);
-      Swal.fire('Berhasil!', 'Video produk kamu sudah live di Niaga Video.', 'success');
+      Swal.fire('Berhasil!', 'Video produk kamu sudah live di Trengdi Video.', 'success');
       setIsVideoModalOpen(false);
       setVideoFile(null);
       setVideoDesc('');
@@ -1207,7 +1207,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
             if (btnContact) {
                 btnContact.addEventListener('click', () => {
                     const storeName = sellerInfo?.storeName || 'Toko Saya';
-                    const message = `Halo Admin SobatNiaga, saya Seller ${storeName} ingin mencairkan saldo Rp________.\n\n(Saya memahami bahwa biaya admin transfer antar bank/e-wallet ditanggung sepenuhnya oleh Seller dan akan dipotong langsung oleh pihak penyedia layanan).`;
+                    const message = `Halo Admin Trengdi, saya Seller ${storeName} ingin mencairkan saldo Rp________.\n\n(Saya memahami bahwa biaya admin transfer antar bank/e-wallet ditanggung sepenuhnya oleh Seller dan akan dipotong langsung oleh pihak penyedia layanan).`;
                     window.open(`https://wa.me/6289517587498?text=${encodeURIComponent(message)}`, '_blank');
                     Swal.close();
                 });
@@ -1216,7 +1216,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     });
   };
 
-  // Handle Terima Pesanan Makanan (Niaga Food)
+  // Handle Terima Pesanan Makanan (Trengdi Food)
   const handleAcceptFoodOrder = async (orderIds) => {
     const ids = (Array.isArray(orderIds) ? orderIds : [orderIds]).filter(Boolean);
     Swal.fire({
@@ -1592,7 +1592,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     }
   }, [isScannerOpen]);
 
-  // LOGIKA SCAN VOUCHER SOBAT BERBAGI
+  // LOGIKA SCAN VOUCHER TRENGDI BERBAGI
   const handleScanVoucher = async (scanResult) => {
     try {
       // Parsing data QR (ID|Type)
@@ -1610,7 +1610,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         status: 'used',
         usedAt: firestoreTimestamp(),
         storeId: user.uid, // Catat otomatis toko yang men-scan
-        storeName: sellerInfo?.storeName || 'Mitra Niaga'
+        storeName: sellerInfo?.storeName || 'Mitra Trengdi'
       });
 
       // 2. Tambah Saldo Pending Payout Seller di Realtime DB
@@ -1651,7 +1651,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
       <aside className={`hidden md:flex flex-col w-72 h-full border-r transition-colors ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'}`}>
         {/* Logo & Store Name Area */}
         <div className="p-6 border-b border-gray-100 dark:border-slate-700">
-          <h1 className="text-2xl font-black text-sky-600 tracking-tighter">SobatNiaga</h1>
+          <h1 className="text-2xl font-black text-sky-600 tracking-tighter">Trengdi</h1>
           <div className="mt-4 flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-gray-100 dark:border-slate-700">
             <div className="w-10 h-10 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 font-bold">
               {sellerInfo?.storeName?.charAt(0) || 'S'}
@@ -1745,7 +1745,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                     return (
                       <div className={`p-4 rounded-2xl border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                         <div className="min-w-0">
-                          <h3 className="font-bold text-lg">Sobat Juara — Event</h3>
+                          <h3 className="font-bold text-lg">Trengdi Juara — Event</h3>
                           <p className="text-sm text-gray-500 mt-1">Kompetisi ini opsional dan tidak memengaruhi akses Upload Video atau Poin Seller.</p>
                           <p className="text-xs text-gray-500 mt-1">Biaya tiket: {compSettings.ticketPrice ? `Rp ${parseInt(compSettings.ticketPrice).toLocaleString('id-ID')}` : '-'} • Kuota: {compSettings.quota || '-'}</p>
                           <p className="text-sm text-gray-500">Hadiah: 1) {compSettings.prizes?.first ? `Rp ${parseInt(compSettings.prizes.first).toLocaleString('id-ID')}` : '-'} • 2) {compSettings.prizes?.second ? `Rp ${parseInt(compSettings.prizes.second).toLocaleString('id-ID')}` : '-'} • 3) {compSettings.prizes?.third ? `Rp ${parseInt(compSettings.prizes.third).toLocaleString('id-ID')}` : '-'}</p>
@@ -1765,7 +1765,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                   <section className={`rounded-2xl border p-5 shadow-sm ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                     <div className="mb-4">
                       <h3 className="font-bold text-lg">Konten Toko</h3>
-                      <p className="mt-1 text-sm text-gray-500">Upload video ke Niaga Video atau lihat informasi fitur Live.</p>
+                      <p className="mt-1 text-sm text-gray-500">Upload video ke Trengdi Video atau lihat informasi fitur Live.</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <button
@@ -1926,7 +1926,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                             onChange={e => setProductForm({...productForm, category: e.target.value, subCategory: '', skinProblem: ''})}
                             className={`w-full px-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none appearance-none transition-colors ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`}
                           >
-                            <option value="Niaga Food">Niaga Food</option>
+                            <option value="Niaga Food">Trengdi Food</option>
                             <option value="Skin Care">Skin Care</option>
                             <option value="Fashion">Fashion</option>
                             <option value="Isi Pulsa">Isi Pulsa</option>
@@ -2146,7 +2146,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                 <div className="max-w-2xl animate-in slide-in-from-right-4 duration-300">
                    <div className={`p-8 rounded-3xl border shadow-sm ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                       <h3 className="text-2xl font-bold mb-2">Info Pencairan Dana</h3>
-                      <p className="text-sm text-gray-500 mb-8 leading-relaxed">Admin SobatNiaga akan mentransfer hasil jualan Anda ke rekening di bawah ini setiap Anda melakukan penarikan saldo.</p>
+                      <p className="text-sm text-gray-500 mb-8 leading-relaxed">Admin Trengdi akan mentransfer hasil jualan Anda ke rekening di bawah ini setiap Anda melakukan penarikan saldo.</p>
                       
                       <form onSubmit={handleSavePaymentSettings} className="space-y-5">
                          <div className="space-y-2">
@@ -2287,7 +2287,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                             </div>
                             <div className="flex-1 min-w-0">
                                <div className="flex justify-between items-start">
-                                <h4 className={`text-sm font-bold truncate ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>{room.userName || room.userEmail || 'Pengguna SobatNiaga'}</h4>
+                                <h4 className={`text-sm font-bold truncate ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>{room.userName || room.userEmail || 'Pengguna Trengdi'}</h4>
                                   {room.hasUnreadSeller && <div className="w-2.5 h-2.5 bg-sky-500 rounded-full shadow-lg shadow-sky-300 animate-pulse"></div>}
                                </div>
                                <p className={`text-xs truncate mt-0.5 ${room.hasUnreadSeller ? 'font-black text-sky-600' : 'text-gray-400'}`}>{room.lastMessageText || 'Klik untuk membalas'}</p>
@@ -2445,7 +2445,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
             {statusKompetisi && !sellerInfo?.isCompetitor && (
               <div className="bg-gradient-to-r from-indigo-900 to-blue-900 rounded-2xl p-4 text-white shadow-lg relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-4 animate-in fade-in duration-700">
                 <div className="relative z-10">
-                  <h2 className="text-lg font-bold mb-1 flex items-center gap-2"><Trophy className="text-yellow-400" size={20} /> SobatJuara Event Aktif</h2>
+                  <h2 className="text-lg font-bold mb-1 flex items-center gap-2"><Trophy className="text-yellow-400" size={20} /> TrengdiJuara Event Aktif</h2>
                   <p className="text-indigo-200 text-xs md:text-sm">Event ini opsional dan terpisah dari reward Poin Seller atau fitur Upload Video.</p>
                 </div>
                 <button onClick={handleJoinCompetition} className="relative z-10 bg-yellow-400 text-indigo-900 px-5 py-2 rounded-xl font-bold text-sm hover:bg-yellow-300 transition-all shadow-lg shadow-yellow-400/20 whitespace-nowrap active:scale-95">
@@ -2744,7 +2744,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                   </p>
                   <p>Setiap pesanan tokomu yang selesai diproses memberi <b>+10 Poin Seller</b> (satu kali per pesanan, bukan per barang).</p>
                   <p className="mt-1">Capai 50 poin lalu tekan <b>Tukarkan Fitur Video</b>. Poin tidak berkurang. 100 poin membuka pilihan tukar Badge Terpercaya.</p>
-                  <p className={`mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Poin Seller ini berbeda dari poin Event Sobat Juara.</p>
+                  <p className={`mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Poin Seller ini berbeda dari poin Event Trengdi Juara.</p>
                 </div>
 
                 {/* Tombol Redeem */}
@@ -2920,7 +2920,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                       onChange={e => setProductForm({...productForm, category: e.target.value, subCategory: '', skinProblem: ''})}
                       className={`w-full pl-10 pr-4 py-3 rounded-xl border text-sm focus:border-sky-500 outline-none appearance-none ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-200'}`}
                     >
-                      <option value="Niaga Food">Niaga Food</option>
+                        <option value="Niaga Food">Trengdi Food</option>
                       <option value="Skin Care">Skin Care</option>
                       <option value="Fashion">Fashion</option>
                       <option value="Isi Pulsa">Isi Pulsa</option>

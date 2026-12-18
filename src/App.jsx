@@ -23,7 +23,7 @@ class AppErrorBoundary extends Component {
   }
 
   componentDidCatch(error) {
-    console.error('SobatNiaga rendering error:', error);
+    console.error('Trengdi rendering error:', error);
   }
 
   render() {

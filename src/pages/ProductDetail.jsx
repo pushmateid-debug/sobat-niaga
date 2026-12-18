@@ -334,12 +334,12 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   const handleSocialShare = async (platform) => {
     const shareUrl = getProductShareUrl();
     if (!shareUrl) return;
-    const shareText = `Lihat ${product?.name || 'produk ini'} di SobatNiaga`;
+    const shareText = `Lihat ${product?.name || 'produk ini'} di Trengdi`;
     const encodedUrl = encodeURIComponent(shareUrl);
     const targets = {
       WhatsApp: `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`,
       Facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
-      Gmail: `mailto:?subject=${encodeURIComponent(product?.name || 'Produk SobatNiaga')}&body=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`,
+      Gmail: `mailto:?subject=${encodeURIComponent(product?.name || 'Produk Trengdi')}&body=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`,
       Instagram: 'https://www.instagram.com/',
       TikTok: 'https://www.tiktok.com/'
     };
@@ -440,7 +440,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
 
       await push(cartRef, {
         productId: product?.id || '',
-        name: product?.name || 'Produk SobatNiaga',
+        name: product?.name || 'Produk Trengdi',
         price: parseInt(product?.price) || 0,
         image: product?.mediaUrl || product?.image || 'https://via.placeholder.com/150',
         quantity,
@@ -504,7 +504,8 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   const soldCount = Number(product?.sold ?? product?.soldCount ?? product?.totalSold ?? 0);
   const hasProductRating = Number(product?.rating) > 0 || reviews.length > 0;
   const categoryLabel = product?.category || 'Produk';
-  const categoryTrail = /niaga[\s-]*food/i.test(categoryLabel) ? ['GoFood', categoryLabel] : [categoryLabel];
+  const displayCategoryLabel = categoryLabel.replace(/niaga[\s-]*food/ig, 'Trengdi Food');
+  const categoryTrail = /niaga[\s-]*food/i.test(categoryLabel) ? ['GoFood', displayCategoryLabel] : [displayCategoryLabel];
   const productHighlights = [product?.highlights, product?.advantages, product?.features].find(Array.isArray) || [];
   const availableStock = Number(product?.stock);
   const modalOverlay = (children) => (
@@ -555,7 +556,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
     <div className={`product-detail-page transition-colors duration-300 ${isModal ? 'min-h-0 pb-0' : `min-h-screen ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-white text-gray-900'} max-md:pb-24`}`}>
       {!isModal && <header className={`product-mobile-header sticky top-0 z-30 flex h-14 items-center justify-between border-b px-3 backdrop-blur-md md:hidden ${isDarkMode ? 'border-slate-800 bg-slate-950/95 text-white' : 'border-slate-200 bg-white/95 text-slate-900'}`}>
         <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 items-center justify-center rounded-full"><ArrowLeft size={21} /></button>
-        <span className="text-base font-black tracking-tight"><span className="text-cyan-400">Sobat</span><span className="text-amber-300">Niaga</span></span>
+        <span className="text-base font-black tracking-tight text-white">Trengdi</span>
         <div className="flex items-center gap-1">
           <button type="button" onClick={handleShareOptions} aria-label="Bagikan produk" className="flex h-10 w-10 items-center justify-center rounded-full"><Share2 size={19} /></button>
           <button type="button" onClick={() => onGoToCart?.()} aria-label={`Keranjang, ${cartCount} produk`} className="relative flex h-10 w-10 items-center justify-center rounded-full"><ShoppingCart size={20} />{cartCount > 0 && <span className="absolute right-0 top-0 min-w-4 rounded-full bg-cyan-400 px-1 text-[10px] font-bold leading-4 text-slate-950">{cartCount > 99 ? '99+' : cartCount}</span>}</button>
@@ -564,7 +565,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
       <header className={`hidden border-b backdrop-blur-md md:sticky md:top-0 md:z-30 md:block ${isDarkMode ? 'bg-slate-900/95 border-slate-800' : 'bg-white/95 border-gray-200'}`}>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <button type="button" onClick={() => (isModal ? onBack?.() : navigate('/'))} className="flex shrink-0 items-center gap-2 text-lg font-black tracking-tight text-sky-500">
-            <span>SobatNiaga</span>
+            <span>Trengdi</span>
           </button>
           <nav aria-label="Breadcrumb produk" className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-xs">
             <button type="button" onClick={() => (isModal ? onBack?.() : navigate('/'))} className="shrink-0 text-slate-400 hover:text-sky-500">Home</button>
@@ -640,7 +641,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
         <div className="min-w-0">
           <div className="space-y-4">
             <div>
-              <span className="inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-500">{product?.category || 'Produk SobatNiaga'}</span>
+              <span className="inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-500">{displayCategoryLabel || 'Produk Trengdi'}</span>
               <h1 className={`mt-3 text-xl font-bold leading-snug md:text-3xl ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{product?.name || 'Nama Produk'}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-400">
                 {hasProductRating && (
@@ -853,7 +854,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                 )}
                 <div className="min-w-0">
                   <h3 className="flex items-center gap-1 truncate font-bold">
-                    {product?.storeName || sellerProfile?.sellerInfo?.storeName || 'Toko SobatNiaga'}
+                    {product?.storeName || sellerProfile?.sellerInfo?.storeName || 'Toko Trengdi'}
                     {sellerVerified && <BadgeCheck size={16} className="shrink-0 text-sky-500" aria-label="Penjual terverifikasi" />}
                   </h3>
                   {sellerRating > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-slate-400"><Star size={13} fill="currentColor" className="text-amber-400" /> {sellerRating.toFixed(1)} Rating Toko</p>}
@@ -918,7 +919,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             {(product?.mediaUrl || product?.image) && <img src={product.mediaUrl || product.image} alt={product?.name || 'Foto produk'} className="h-full w-full object-cover" />}
           </div>
           <div className="min-w-0">
-            <h3 className="line-clamp-2 text-lg font-bold sm:text-2xl">{product?.name || 'Produk SobatNiaga'}</h3>
+            <h3 className="line-clamp-2 text-lg font-bold sm:text-2xl">{product?.name || 'Produk Trengdi'}</h3>
             <p className="mt-2 text-xl font-bold text-emerald-700 sm:text-2xl">Rp {Number(product?.price || 0).toLocaleString('id-ID')}</p>
           </div>
         </div>

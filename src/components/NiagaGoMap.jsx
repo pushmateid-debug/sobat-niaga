@@ -111,7 +111,7 @@ const NiagaGoMap = ({ driverId, vehicleType = 'motor' }) => {
                 heading: animatedLocation?.heading ?? undefined,
                 type: vehicleType === 'mobil' ? 'mobil' : 'motor',
                 iconUrl,
-                popup: driverData?.name || 'Driver NiagaGo'
+                popup: driverData?.name || 'Driver TrengdiGo'
               }
             ]}
             onError={() => handleChangeMapProvider(MAP_PROVIDERS.OSM)}
@@ -146,7 +146,7 @@ const NiagaGoMap = ({ driverId, vehicleType = 'motor' }) => {
         </div>
         <div className="flex-1">
           <h4 className="font-black text-white text-lg leading-none uppercase tracking-tighter">
-            {driverData?.name || 'Driver NiagaGo'}
+            {driverData?.name || 'Driver TrengdiGo'}
           </h4>
           <div className="flex items-center gap-3 mt-3">
             <span className="bg-white/10 px-3 py-1 rounded-xl text-xs font-black font-mono tracking-widest text-sky-200 border border-white/10">

@@ -14,19 +14,19 @@ const calculateAdminFee = (amount) => {
   return 2000;
 };
 
-// Kumpulan kata-kata motivasi random khusus SobatNiaga
-// 10 Rekomendasi Kata-Kata Hangat Struk SobatNiaga (System Random Array)
+// Kumpulan kata-kata motivasi random khusus Trengdi
+// 10 Rekomendasi Kata-Kata Hangat Struk Trengdi (System Random Array)
 const motivations = [
-  "Terima kasih sudah berbelanja, Sobat! Kehadiranmu adalah energi berharga bagi pertumbuhan langkah usaha kami.",
-  "Setiap transaksi darimu adalah bentuk kepercayaan yang sangat kami jaga. Terima kasih ya, SobatNiaga!",
-  "Makasih banyak ya, Sobat! Semoga produk yang kamu beli hari ini membawa manfaat, keberkahan, dan senyuman.",
-  "Belanjaanmu sudah aman, sekarang giliran harimu yang harus penuh semangat! Terima kasih telah memilih SobatNiaga.",
+  "Terima kasih sudah berbelanja, Kak! Kehadiranmu adalah energi berharga bagi pertumbuhan langkah usaha kami.",
+  "Setiap transaksi darimu adalah bentuk kepercayaan yang sangat kami jaga. Terima kasih ya, Trengdi!",
+  "Makasih banyak ya, Kak! Semoga produk yang kamu beli hari ini membawa manfaat, keberkahan, dan senyuman.",
+  "Belanjaanmu sudah aman, sekarang giliran harimu yang harus penuh semangat! Terima kasih telah memilih Trengdi.",
   "Bukan sekadar transaksi biasa, bagis kami kamu adalah sahabat terbaik. Terima kasih atas dukungan luar biasamu hari ini!",
-  "Terima kasih sudah setia bersama SobatNiaga. Kepercayaanmu adalah alasan utama kami untuk terus memberikan yang terbaik.",
-  "Satu ulasan senyum darimu berharga sejuta semangat buat kami. Terima kasih banyak sudah berbelanja hari ini, Sobat!",
-  "Senang bisa menjadi bagian dari pemenuh kebutuhanmu hari ini. Semoga harimu menyenangkan dan berkah selalu, Sobat!",
-  "Terima kasih ya sudah meluangkan waktu belanja di sini. Ditunggu kedatangan dan cerita serumu berikutnya di SobatNiaga!",
-  "Kepercayaanmu adalah amanah, kepuasanmu adalah kebahagiaan kami. Terima kasih banyak telah menjadi pelanggan setia SobatNiaga!"
+  "Terima kasih sudah setia bersama Trengdi. Kepercayaanmu adalah alasan utama kami untuk terus memberikan yang terbaik.",
+  "Satu ulasan senyum darimu berharga sejuta semangat buat kami. Terima kasih banyak sudah berbelanja hari ini, Kak!",
+  "Senang bisa menjadi bagian dari pemenuh kebutuhanmu hari ini. Semoga harimu menyenangkan dan berkah selalu, Kak!",
+  "Terima kasih ya sudah meluangkan waktu belanja di sini. Ditunggu kedatangan dan cerita serumu berikutnya di Trengdi!",
+  "Kepercayaanmu adalah amanah, kepuasanmu adalah kebahagiaan kami. Terima kasih banyak telah menjadi pelanggan setia Trengdi!"
 ];
 
 // Helper: Generate Nomor Resi Internal Otomatis (Booking Resi)
@@ -370,7 +370,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
         }
       });
       const link = document.createElement('a');
-      link.download = `Struk-SobatNiaga-${order.id.slice(-6)}.png`;
+      link.download = `Struk-Trengdi-${order.id.slice(-6)}.png`;
       link.href = dataUrl;
       link.click();
       
@@ -417,7 +417,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
           >
             {/* Watermark Background */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.03] rotate-[-35deg] pointer-events-none whitespace-nowrap text-6xl font-black">
-              SOBAT NIAGA OFFICIAL
+              TRENGDI OFFICIAL
             </div>
 
             {/* Header Struk */}
@@ -425,7 +425,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
               {receiptLogo ? (
                 <img src={receiptLogo} alt="Logo" className="h-12 mx-auto mb-1.5 object-contain" />
               ) : (
-                <h2 className="text-xl font-black tracking-tighter text-sky-600 mb-1">SOBAT-NIAGA</h2>
+                <h2 className="text-xl font-black tracking-tighter text-sky-600 mb-1">TRENGDI</h2>
               )}
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Kantin & Marketplace Mahasiswa</p>
 
@@ -529,12 +529,12 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
               <div className="flex flex-col items-center text-center mb-4">
                 <CheckCircle className="text-green-600 mb-1.5" size={24} />
                 <p className="text-[10px] text-slate-500 leading-relaxed px-4">
-                  Terima kasih telah berbelanja! Pembayaran Anda aman dalam sistem Rekber SobatNiaga.
+                  Terima kasih telah berbelanja! Pembayaran Anda aman dalam sistem Rekber Trengdi.
                 </p>
               </div>
 
               <div className="mb-4 space-y-1.5 border-l-2 border-sky-500 pl-3">
-                <p className="text-[10px] font-black text-slate-600 uppercase mb-1">Sobat Niaga Support:</p>
+                <p className="text-[10px] font-black text-slate-600 uppercase mb-1">Trengdi Support:</p>
                 <div className="flex items-center gap-2 text-[10px] text-slate-500">
                   <MessageCircle size={12} className="text-green-600 fill-green-50" />
                   <span className="font-bold">089517587498</span>
@@ -543,12 +543,12 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
                   <Instagram size={12} className="text-pink-600" />
                   <span className="font-bold">sobatniaga.id</span>
                 </div>
-                <p className="text-[9px] text-slate-400 mt-1 italic">Kampus Pusat - Niaga Center</p>
+                <p className="text-[9px] text-slate-400 mt-1 italic">Kampus Pusat - Trengdi Center</p>
               </div>
               
               {/* RANDOM MOTIVASI SECTION */}
               <div className="p-3 bg-sky-50 rounded-xl border border-sky-100 relative text-center">
-                <h4 className="text-[10px] font-black text-sky-600 mb-1 uppercase tracking-tighter flex items-center justify-center gap-1"><Sparkles size={12}/> Pesan Hangat Sobat-Niaga</h4>
+                <h4 className="text-[10px] font-black text-sky-600 mb-1 uppercase tracking-tighter flex items-center justify-center gap-1"><Sparkles size={12}/> Pesan Hangat Trengdi</h4>
                 <p className="text-[11px] font-bold text-sky-700 italic">"{randomMotivation}"</p>
               </div>
             </div>
@@ -556,7 +556,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
 
           </div>
 
-          <p className="text-center text-[10px] text-gray-500 mt-3 font-medium uppercase tracking-widest opacity-50">SobatNiaga Digital Receipt System v1.0</p>
+          <p className="text-center text-[10px] text-gray-500 mt-3 font-medium uppercase tracking-widest opacity-50">Trengdi Digital Receipt System v1.0</p>
         </div>
 
         <div className={`fixed inset-x-0 bottom-0 z-40 border-t px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-md ${isDarkMode ? 'border-slate-800 bg-slate-950/95' : 'border-gray-200 bg-white/95'}`}>
@@ -595,18 +595,18 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
 
       <div className="max-w-3xl mx-auto p-4 lg:p-8 space-y-6">
         
-        {/* Info Rekening SobatNiaga */}
+        {/* Info Rekening Trengdi */}
         <div className={`p-6 rounded-2xl shadow-sm border transition-colors ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
           <div className={`flex items-center gap-2 mb-4 p-3 rounded-xl ${isDarkMode ? 'bg-sky-900/30 text-sky-400' : 'bg-sky-50 text-sky-600'}`}>
             <ShieldCheck size={24} />
-            <p className="text-xs font-bold">Pembayaran aman melalui Rekening Bersama SobatNiaga.</p>
+            <p className="text-xs font-bold">Pembayaran aman melalui Rekening Bersama Trengdi.</p>
           </div>
 
           {/* CYBERSECURITY WARNING - HARDCODED */}
           <div className="mb-4 p-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 flex gap-3 items-start">
             <ShieldAlert className="text-red-600 shrink-0" size={18} />
             <p className="text-[10px] font-extrabold text-red-700 dark:text-red-400 leading-tight uppercase">
-              PENTING: Pastikan nama tujuan transfer adalah "{adminPaymentInfo?.accountHolder || 'SOBAT NIAGA'}". Jika berbeda, JANGAN LANJUTKAN PEMBAYARAN!
+              PENTING: Pastikan nama tujuan transfer adalah "{adminPaymentInfo?.accountHolder || 'TRENGDI'}". Jika berbeda, JANGAN LANJUTKAN PEMBAYARAN!
             </p>
           </div>
           
@@ -623,7 +623,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
           <div className="space-y-2 mb-4" role="radiogroup" aria-label="Metode pembayaran">
             {[
               { id: 'saldo', label: 'Saldo Profil', Icon: Wallet, hint: 'Bayar instan dari saldo' },
-              { id: 'transfer', label: 'Transfer Bank', Icon: Banknote, hint: 'Ke rekening pusat SobatNiaga' },
+              { id: 'transfer', label: 'Transfer Bank', Icon: Banknote, hint: 'Ke rekening pusat Trengdi' },
               { id: 'qris', label: 'Scan QRIS', Icon: CreditCard, hint: 'Semua e-wallet & m-banking' }
             ].map(({ id, label, Icon, hint }) => (
               <button key={id} type="button" role="radio" aria-checked={paymentMethod === id} onClick={() => setPaymentMethod(id)} className={`w-full flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${paymentMethod === id ? (isDarkMode ? 'border-sky-500 bg-sky-900/30 text-sky-400' : 'border-sky-600 bg-sky-50 text-sky-700') : (isDarkMode ? 'border-slate-700 bg-slate-900/60 text-gray-400 hover:border-slate-600' : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300')}`}>

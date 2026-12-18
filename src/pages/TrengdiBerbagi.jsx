@@ -6,7 +6,7 @@ import { ref, onValue, update } from 'firebase/database';
 import Swal from 'sweetalert2';
 import QRCode from 'react-qr-code'; // Install: npm install react-qr-code
 
-const SobatBerbagi = ({ user, onBack }) => {
+const TrengdiBerbagi = ({ user, onBack }) => {
   const [points, setPoints] = useState(0);
   const [activeVoucher, setActiveVoucher] = useState(null);
   const [config, setConfig] = useState({ packageA_price: 15000, packageB_price: 10000 });
@@ -23,7 +23,7 @@ const SobatBerbagi = ({ user, onBack }) => {
     // Get Config
     getDoc(doc(dbFirestore, 'sharing_configs', 'global')).then(s => {
       if (s.exists()) setConfig(s.data());
-    }).catch((err) => console.warn('Gagal memuat konfigurasi SobatBerbagi:', err));
+    }).catch((err) => console.warn('Gagal memuat konfigurasi Trengdi Berbagi:', err));
 
     return () => unsubscribe();
   }, [user?.uid]);
@@ -67,7 +67,7 @@ const SobatBerbagi = ({ user, onBack }) => {
         
         <div className="bg-sky-600 rounded-2xl p-6 text-white shadow-lg mb-6">
           <div className="flex justify-between items-center">
-            <h2 className="text-xl font-bold flex items-center gap-2"><HeartHandshake /> Sobat Berbagi</h2>
+            <h2 className="text-xl font-bold flex items-center gap-2"><HeartHandshake /> Trengdi Berbagi</h2>
             <div className="text-right">
               <p className="text-[10px] opacity-80">Poin Darurat</p>
               <p className="text-2xl font-black">{points}</p>
@@ -122,4 +122,4 @@ const SobatBerbagi = ({ user, onBack }) => {
   );
 };
 
-export default SobatBerbagi;
+export default TrengdiBerbagi;

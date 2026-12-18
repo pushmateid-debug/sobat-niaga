@@ -21,7 +21,7 @@ messaging.onBackgroundMessage((payload) => {
   const notificationTitle = payload.notification.title;
   const notificationOptions = {
     body: payload.notification.body,
-    icon: '/logo192.png', // Ganti dengan path logo SobatNiaga kamu
+    icon: '/logo192.png', // Ganti dengan path logo Trengdi kamu
     badge: '/logo192.png',
     data: {
         url: payload.data?.url || '/' // Link yang dibuka pas notif diklik

@@ -1,4 +1,4 @@
-// Penjaga pola berbahaya pada chat (tab Niaga AI & tab Seller di ChatLayout).
+// Penjaga pola berbahaya pada chat (tab Trengdi AI & tab Seller di ChatLayout).
 // Kembaran server-nya ada di api/_chatGuard.js — jaga pola tetap sinkron.
 const CHAT_GUARD_PATTERNS = [
   {

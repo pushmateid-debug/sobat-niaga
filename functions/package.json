@@ -1,6 +1,6 @@
 {
-  "name": "sobat-niaga-functions",
-  "description": "Trusted server-side order settlement for SobatNiaga",
+  "name": "trengdi-functions",
+  "description": "Trusted server-side order settlement for Trengdi",
   "private": true,
   "engines": {
     "node": "22"

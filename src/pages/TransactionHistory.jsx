@@ -13,7 +13,7 @@ const calculateAdminFee = (amount) => {
   return 2000;
 };
 
-const isNiagaFood = (order) => (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(i => i.category === 'Niaga Food'); // Helper to identify Niaga Food orders
+const isNiagaFood = (order) => (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(i => i.category === 'Niaga Food'); // Helper to identify Trengdi Food orders
 
 const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId }) => {
   const { theme } = useTheme();
@@ -379,7 +379,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
   const handleChatSeller = async (sellerId, storeName, orderId, itemName) => {
     Swal.fire({
         title: 'Hubungi Seller?',
-        text: "Dilarang melakukan transaksi di luar SobatNiaga demi keamanan dana Anda!",
+        text: "Dilarang melakukan transaksi di luar Trengdi demi keamanan dana Anda!",
         icon: 'info',
         showCancelButton: true,
         confirmButtonText: 'Lanjut Chat WA',
@@ -390,7 +390,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
             const phone = snap.val()?.phoneNumber;
             if (phone) {
                 const formatted = phone.replace(/^0/, '62');
-                const message = `Halo ${storeName}, saya sudah bayar jasa ${itemName} di SobatNiaga dengan ID Pesanan #${orderId}. Yuk diskusikan detailnya!`;
+                const message = `Halo ${storeName}, saya sudah bayar jasa ${itemName} di Trengdi dengan ID Pesanan #${orderId}. Yuk diskusikan detailnya!`;
                 window.open(`https://wa.me/${formatted}?text=${encodeURIComponent(message)}`, '_blank');
             } else {
                 Swal.fire('Info', 'Nomor seller tidak tersedia.', 'info');
@@ -399,7 +399,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
     });
   };
 
-  // Handle Chat Driver (Khusus Niaga Food)
+  // Handle Chat Driver (Khusus Trengdi Food)
   const handleChatDriver = async (driverId) => {
     if (!driverId) return;
     try {
@@ -448,7 +448,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
   // Filter Pesanan Berdasarkan Tab
   const getFilteredOrders = () => {
     if (mainTab === 'food') {
-        // Tab Niaga Food: Filter berdasarkan status tab
+        // Tab Trengdi Food: Filter berdasarkan status tab
         const foodOrders = orders.filter(o => isNiagaFood(o));
         if (activeTab === 'waiting_payment') {
              return foodOrders.filter(o => o.status === 'waiting_payment' || o.status === 'payment_rejected');
@@ -492,7 +492,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
                 📦 Produk / Paket
             </button>
             <button onClick={() => { setMainTab('food'); setActiveTab('waiting_payment'); }} className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${mainTab === 'food' ? (isDarkMode ? 'bg-slate-700 text-white shadow-sm' : 'bg-orange-50 text-orange-600 shadow-sm') : 'text-gray-400'}`}>
-                🍔 Niaga Food
+                🍔 Trengdi Food
             </button>
         </div>
       </div>
@@ -524,7 +524,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
       </div>
       )}
 
-      {/* Tabs Filter Status (Niaga Food) */}
+      {/* Tabs Filter Status (Trengdi Food) */}
       {mainTab === 'food' && (
       <div className={`shadow-sm mb-4 mt-2 transition-colors ${isDarkMode ? 'bg-slate-800 border-b border-slate-700' : 'bg-white'}`}>
         <div className="max-w-3xl mx-auto px-4">
@@ -573,7 +573,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
               className={`p-4 rounded-xl shadow-sm border transition-all duration-500 relative overflow-hidden ${flashingOrderId === order.id ? 'bg-yellow-50 border-yellow-300 ring-2 ring-yellow-100 scale-[1.02]' : (isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100')}`}
             >
               {/* Cek apakah ini order Jasa */}
-              {/* Cek apakah ini order Niaga Food */}
+              {/* Cek apakah ini order Trengdi Food */}
               {(() => {
                   const isJasa = (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(i => i.category === 'Jasa');
                   const isNiagaFoodOrder = (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(i => i.category === 'Niaga Food');
@@ -585,7 +585,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
                 <div className="flex items-center gap-2">
                     {isNiagaFoodOrder ? <Utensils size={16} className="text-orange-500" /> : <ShoppingBag size={16} className="text-sky-600" />}
                     <div>
-                        <p className={`text-xs font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{isNiagaFoodOrder ? 'Niaga Food' : 'Belanja'}</p>
+                        <p className={`text-xs font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{isNiagaFoodOrder ? 'Trengdi Food' : 'Belanja'}</p>
                         <p className={`text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-400'}`}>{new Date(order.createdAt).toLocaleDateString('id-ID')}</p>
                     </div>
                 </div>
@@ -696,7 +696,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
                 )}
               </div>
 
-              {/* Driver Info (Khusus Niaga Food) */}
+              {/* Driver Info (Khusus Trengdi Food) */}
               {isNiagaFoodOrder && order.driverId && ['ready_for_pickup', 'delivering', 'completed'].includes(order.status) && (
                 <div className={`mt-3 p-3 rounded-lg flex items-center gap-3 ${isDarkMode ? 'bg-slate-700' : 'bg-gray-50'}`}>
                   <div className={`p-2 rounded-full ${isDarkMode ? 'bg-slate-600' : 'bg-gray-200'}`}><Bike size={16} className="text-gray-500" /></div>
@@ -747,7 +747,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
                     </button>
                 )}
 
-                {/* Tombol Chat Driver (Khusus Niaga Food - Ambil & Antar) */}
+                {/* Tombol Chat Driver (Khusus Trengdi Food - Ambil & Antar) */}
                 {isNiagaFoodOrder && ['ready_for_pickup', 'delivering'].includes(order.status) && order.driverId && (
                     <button onClick={() => handleChatDriver(order.driverId)} className={`px-4 py-2 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 ${isDarkMode ? 'bg-green-600 hover:bg-green-700 shadow-none' : 'bg-green-500 hover:bg-green-600 shadow-sm shadow-green-200'}`}>
                         <MessageCircle size={14} /> Chat Driver

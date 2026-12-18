@@ -39,7 +39,7 @@ const NiagaGo = React.lazy(() => import('./NiagaGo'));
 const SearchResults = React.lazy(() => import('./SearchResults'));
 const SearchPage = React.lazy(() => import('./SearchPage'));
 const AllCategories = React.lazy(() => import('./AllCategories'));
-const SobatBerbagi = React.lazy(() => import('./SobatBerbagi'));
+const TrengdiBerbagi = React.lazy(() => import('./TrengdiBerbagi'));
 const NiagaVideo = React.lazy(() => import('./NiagaVideo'));
 const UserPublicProfile = React.lazy(() => import('./UserPublicProfile'));
 const SellerInbox = React.lazy(() => import('./SellerInbox'));
@@ -159,7 +159,7 @@ const Home = ({ initialView = 'home' }) => {
   const handleChatBotClick = (option) => {
     if (!requireLogin()) return;
     setIsInstantMenuOpen(false); // Otomatis tutup menu setelah pilih
-    // Kirim lewat ChatLayout (tab Admin = Niaga AI): pesan opsi langsung
+    // Kirim lewat ChatLayout (tab Admin = Trengdi AI): pesan opsi langsung
     // muncul di chat dan dibalas AI asli, sama seperti mengetik manual.
     // (Menulis langsung ke RTDB chats/{uid}/messages tidak akan terlihat
     // karena tab Admin membaca riwayat AI, bukan path tersebut.)
@@ -349,8 +349,8 @@ const Home = ({ initialView = 'home' }) => {
   // Kategori Navigasi Baru (Sticky)
   const navCategories = [
     { name: 'Populer', icon: <Star size={20} />, color: 'shadow-orange-500/50', key: 'icon_populer' },
-    { name: 'Sobat Berbagi', icon: <HeartHandshake size={20} />, color: 'shadow-orange-100/50', key: 'icon_sharing' },
-    { name: 'Niaga Food', icon: <Utensils size={20} />, color: 'shadow-red-500/50', key: 'icon_makanan' },
+    { name: 'Trengdi Berbagi', icon: <HeartHandshake size={20} />, color: 'shadow-orange-100/50', key: 'icon_sharing' },
+    { name: 'Trengdi Food', icon: <Utensils size={20} />, color: 'shadow-red-500/50', key: 'icon_makanan' },
     { name: 'Skin Care', icon: <Sparkles size={20} />, color: 'shadow-pink-500/50', key: 'icon_skincare' },
     { name: 'Fashion', icon: <ShoppingBag size={20} />, color: 'shadow-purple-500/50', key: 'icon_fashion' },
     { name: 'Jasa', icon: <Wrench size={20} />, color: 'shadow-indigo-500/50', key: 'icon_jasa' },
@@ -808,12 +808,12 @@ const Home = ({ initialView = 'home' }) => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (name === 'Sobat Berbagi') {
+    if (name === 'Trengdi Berbagi') {
       startTransition(() => { setCurrentView('sobat-berbagi'); });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (name === 'NiagaGo') { // Ini ada di kategori juga
+    if (name === 'TrengdiGo') { // Ini ada di kategori juga
       startTransition(() => { setCurrentView('niagago'); });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -822,11 +822,11 @@ const Home = ({ initialView = 'home' }) => {
     switch (name) {
       case 'Populer': ref = populerRef; break;
       case 'Isi Pulsa': ref = pulsaRef; break;
-      case 'Niaga Food': ref = makanRef; break;
+      case 'Trengdi Food': ref = makanRef; break;
       case 'Skin Care': ref = skincareRef; break;
       case 'Fashion': ref = fashionRef; break;
       case 'Jasa': ref = jasaRef; break;
-      case 'NiagaGo': ref = niagaGoRef; break;
+      case 'TrengdiGo': ref = niagaGoRef; break;
       default: ref = null;
     }
     if (ref && ref.current) {
@@ -1022,7 +1022,7 @@ const Home = ({ initialView = 'home' }) => {
 
                     {/* Footer of Document */}
                     <div className={`px-8 py-6 border-t flex flex-col md:flex-row justify-between items-center gap-4 text-sm ${isDarkMode ? 'border-slate-700 text-slate-500' : 'border-slate-100 text-slate-400'}`}>
-                        <span>&copy; {new Date().getFullYear()} SobatNiaga. {title}.</span>
+                        <span>&copy; {new Date().getFullYear()} Trengdi. {title}.</span>
                         {pageKey === 'help' && (
                             <button 
                                 onClick={() => window.open('https://wa.me/6289517587498', '_blank')}
@@ -1073,7 +1073,7 @@ const Home = ({ initialView = 'home' }) => {
             </div>
           </div>
           <div className="text-center">
-            <p className="text-lg font-black tracking-tighter text-sky-600">SobatNiaga</p>
+            <p className="text-lg font-black tracking-tighter text-sky-600">Trengdi</p>
             <p className="text-[10px] font-bold uppercase tracking-widest opacity-50 animate-pulse">Memuat Sistem...</p>
           </div>
         </div>
@@ -1171,7 +1171,7 @@ const Home = ({ initialView = 'home' }) => {
       case 'help': return renderStaticPage('help', 'Pusat Bantuan');
       case 'niagago': return <NiagaGo user={user} onBack={() => startTransition(() => setCurrentView('home'))} onOpenProfile={() => startTransition(() => setCurrentView('profile'))} playCustomNotificationSound={playCustomNotificationSound} />;
       case 'all-categories': return <AllCategories onBack={() => startTransition(() => setCurrentView('home'))} onNavigate={(view) => startTransition(() => setCurrentView(view))} />;
-      case 'sobat-berbagi': return <SobatBerbagi user={user} onBack={() => startTransition(() => setCurrentView('all-categories'))} />;
+      case 'sobat-berbagi': return <TrengdiBerbagi user={user} onBack={() => startTransition(() => setCurrentView('all-categories'))} />;
       
       // --- HALAMAN KOTAK MASUK PENJUAL ---
       case 'seller-inbox': return (
@@ -1224,7 +1224,7 @@ const Home = ({ initialView = 'home' }) => {
                         <div className="mb-6">
                             <h3 className={`text-lg font-black mb-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Pesan Instan 🤖</h3>
                             <p className={`text-sm leading-relaxed ${isDarkMode ? 'text-slate-300' : 'text-gray-600'}`}>
-                                Hai <span className="font-bold text-sky-500">{user?.displayName || 'Sobat'}</span>, saya dari Customer Service SobatNiaga siap bantuin kamu. Kamu ada kendala apa?
+                                Hai <span className="font-bold text-sky-500">{user?.displayName || 'Kak'}</span>, saya dari Customer Service Trengdi siap bantuin kamu. Kamu ada kendala apa?
                             </p>
                         </div>
 
@@ -1441,7 +1441,7 @@ const Home = ({ initialView = 'home' }) => {
 
       {/* 3. Category Menu (Mobile Grid & Desktop Sticky) */}
       
-      {/* MOBILE: NiagaGo Banner (Tetap di Atas Kategori) */}
+      {/* MOBILE: TrengdiGo Banner (Tetap di Atas Kategori) */}
       <div className="md:hidden mt-8 mb-6 w-full">
         <div className="max-w-7xl mx-auto px-4">
           <div className={`w-full rounded-xl p-2.5 flex flex-row items-center justify-between gap-3 shadow-lg relative overflow-hidden ${isDarkMode ? 'bg-emerald-900/50 border border-emerald-800' : 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white'}`}>
@@ -1455,7 +1455,7 @@ const Home = ({ initialView = 'home' }) => {
             </p>
           </div>
           <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 px-3 py-1.5 bg-white text-emerald-600 font-bold text-[11px] rounded-lg shadow-lg hover:bg-gray-100 transition-all whitespace-nowrap shrink-0">
-            Buka NiagaGo
+            Buka TrengdiGo
           </button>
           <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-2 translate-y-2">
             <Bike className="w-20 h-20" />
@@ -1546,7 +1546,7 @@ const Home = ({ initialView = 'home' }) => {
         </div>
       </div>
 
-      {/* DESKTOP: NiagaGo Banner (Pindah ke Bawah Kategori & Full Width) */}
+      {/* DESKTOP: TrengdiGo Banner (Pindah ke Bawah Kategori & Full Width) */}
       <div ref={niagaGoRef} className="hidden md:block scroll-mt-40 mt-8 w-full">
         <div className="max-w-7xl mx-auto px-4">
           <div className={`w-full rounded-2xl p-6 flex flex-row items-center justify-between gap-6 shadow-lg relative overflow-hidden ${isDarkMode ? 'bg-emerald-900/50 border border-emerald-800' : 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white'}`}>
@@ -1556,11 +1556,11 @@ const Home = ({ initialView = 'home' }) => {
               <h2 className={`text-2xl font-bold ${isDarkMode ? 'text-emerald-100' : 'text-white'}`}>Butuh Tebengan?</h2>
             </div> 
             <p className={`text-sm max-w-md leading-tight ${isDarkMode ? 'text-emerald-200' : 'text-emerald-100'}`}>
-              Cobain <b>NiagaGo</b>! Ojek khusus mahasiswa dengan harga bersahabat. Bisa jadi driver juga lho buat nambah uang jajan.
+              Cobain <b>TrengdiGo</b>! Ojek khusus mahasiswa dengan harga bersahabat. Bisa jadi driver juga lho buat nambah uang jajan.
             </p>
           </div>
           <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 px-6 py-3 bg-white text-emerald-600 font-bold text-base rounded-xl shadow-lg hover:bg-gray-100 transition-all whitespace-nowrap">
-            Buka NiagaGo
+            Buka TrengdiGo
           </button>
           {/* Decor */}
           <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-10 translate-y-10">
@@ -1710,7 +1710,7 @@ const Home = ({ initialView = 'home' }) => {
               onClick={() => setCurrentView('food')}
               className={`text-sm md:text-xl font-azonix font-bold uppercase tracking-wider cursor-pointer hover:text-sky-500 transition-colors ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}
             >
-              Niaga Food
+              Trengdi Food
             </h2>
             <button onClick={() => setCurrentView('food')} className="text-sky-600 text-sm font-bold hover:underline">Lihat Semua</button>
           </div>
@@ -1848,10 +1848,10 @@ const Home = ({ initialView = 'home' }) => {
             {/* Kolom 1: Brand */}
             <div>
               <h3 className="text-2xl font-bold mb-4 flex items-center gap-2 font-azonix tracking-wider text-white drop-shadow-lg">
-                SobatNiaga
+                Trengdi
               </h3>
               <p className="text-slate-200 text-sm leading-relaxed font-medium">
-                SobatNiaga - Solusi Top Up Game, Voucher, dan Fashion Terlengkap & Terpercaya di Indonesia.
+                Trengdi - Solusi Top Up Game, Voucher, dan Fashion Terlengkap & Terpercaya di Indonesia.
               </p>
             </div>
 
@@ -1895,7 +1895,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
 
           <div className="border-t border-white/10 pt-8 text-center">
-            <p className="text-slate-300 text-sm font-medium">© 2026 SobatNiaga. All Rights Reserved.</p>
+            <p className="text-slate-300 text-sm font-medium">© 2026 Trengdi. All Rights Reserved.</p>
           </div>
         </div>
       </footer>
@@ -1912,7 +1912,7 @@ const Home = ({ initialView = 'home' }) => {
           {/* Left: Brand or Back Button */}
           <div className="hidden md:flex flex-shrink-0 items-center gap-2 md:gap-3">
             <h1 className="text-lg md:text-2xl font-bold text-sky-600 tracking-tight cursor-pointer" onClick={() => startTransition(() => setCurrentView('home'))}>
-              SobatNiaga
+              Trengdi
             </h1>
           </div>
 
@@ -1940,7 +1940,7 @@ const Home = ({ initialView = 'home' }) => {
               type="text"
               enterKeyHint="search" // Ganti tombol Enter di HP jadi ikon Search
               className="block w-full pl-8 md:pl-10 pr-2 md:pr-3 py-1.5 md:py-2 border rounded-full text-xs md:text-sm focus:ring-2 focus:ring-sky-500 transition-all theme-card theme-text placeholder:text-gray-400"
-              placeholder="Cari di SobatNiaga..."
+              placeholder="Cari di Trengdi..."
               value={searchQuery}
               onChange={handleSearchInput}
               onFocus={(e) => {
@@ -2195,7 +2195,7 @@ const Home = ({ initialView = 'home' }) => {
                         <div className="mb-4">
                             <h3 className={`text-sm font-black mb-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Pesan Instan</h3>
                             <p className={`text-[10px] leading-relaxed ${isDarkMode ? 'text-slate-300' : 'text-gray-600'}`}>
-                                Hai <span className="font-bold text-sky-500">{user?.displayName || 'Sobat'}</span>, ada kendala apa?
+                                Hai <span className="font-bold text-sky-500">{user?.displayName || 'Kak'}</span>, ada kendala apa?
                             </p>
                         </div>
 
@@ -2225,12 +2225,12 @@ const Home = ({ initialView = 'home' }) => {
 
       {/* Custom Pop-up Promo: gambar transparan melayang, overlay redup, bayangan mengikuti objek */}
       {showPromoPopup && promoPopupData && currentView === 'home' && (
-        <div className="fixed inset-0 z-[2600] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Promo SobatNiaga">
+        <div className="fixed inset-0 z-[2600] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Promo Trengdi">
           <div className="absolute inset-0 bg-black/60 animate-in fade-in duration-300" onClick={closePromoPopup} />
           <div className="relative promo-popup-anim">
             <img
               src={promoPopupData.imageUrl}
-              alt="Promo SobatNiaga"
+              alt="Promo Trengdi"
               onClick={handlePromoPopupClick}
               draggable={false}
               className={`max-h-[76dvh] w-auto max-w-[88vw] object-contain bg-transparent drop-shadow-[0px_10px_25px_rgba(0,0,0,0.45)] cursor-pointer select-none ${promoPopupData.type === 'animation' ? '' : 'promo-popup-swing'}`}

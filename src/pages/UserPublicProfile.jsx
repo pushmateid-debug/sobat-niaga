@@ -236,7 +236,7 @@ const UserPublicProfile = ({ userId, currentUserId, onBack, onVideoClick, onChat
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Lihat video jualan ini di SobatNiaga!',
+          title: 'Lihat video jualan ini di Trengdi!',
           url: videoUrl,
         });
       } catch (error) {
@@ -297,7 +297,7 @@ const UserPublicProfile = ({ userId, currentUserId, onBack, onVideoClick, onChat
 
         <h1 className="text-xl font-black">{profile.displayName}</h1>
         <p className="text-xs text-gray-500 mt-1 mb-4 leading-relaxed max-w-xs">
-          {profile.sellerInfo?.storeAddress || 'Mahasiswa SobatNiaga'}
+          {profile.sellerInfo?.storeAddress || 'Mahasiswa Trengdi'}
         </p>
 
         {/* Stats Row */}

@@ -192,7 +192,7 @@ const Login = () => {
       Swal.fire({
         icon: 'success',
         title: 'Akun Berhasil Dibuat!',
-        text: 'Selamat datang di SobatNiaga.',
+        text: 'Selamat datang di Trengdi.',
         timer: 1500,
         showConfirmButton: false
       });
@@ -406,7 +406,7 @@ const Login = () => {
                     <div className={`absolute top-0 z-[2] flex flex-col items-center justify-center w-1/2 h-full px-12 text-center transform transition-transform duration-700 ease-in-out ${isSignUp ? 'translate-x-0' : '-translate-x-[20%]'}`}>
                         <h1 className="font-bold text-3xl mb-4">Sudah Punya Akun?</h1>
                         <p className="text-sm mb-8 text-blue-100">
-                            Kelola toko, produk, dan transaksi usahamu bersama SobatNiaga.
+                            Kelola toko, produk, dan transaksi usahamu bersama Trengdi.
                         </p>
                         <button 
                             onClick={() => setIsSignUp(false)}
@@ -418,7 +418,7 @@ const Login = () => {
 
                     {/* Overlay Right (For Sign Up Context - Visible when Login Form is Active) */}
                     <div className={`absolute top-0 right-0 z-[2] flex flex-col items-center justify-center w-1/2 h-full px-12 text-center transform transition-transform duration-700 ease-in-out ${isSignUp ? 'translate-x-[20%]' : 'translate-x-0'}`}>
-                        <h1 className="font-bold text-3xl mb-4">Halo, Sobat!</h1>
+                        <h1 className="font-bold text-3xl mb-4">Halo, Kak!</h1>
                         <p className="text-sm mb-8 text-blue-100">
                             Temukan platform bisnis digital terpadu untuk mengembangkan usahamu.
                         </p>

@@ -25,7 +25,7 @@ import NiagaGo from './pages/NiagaGo';
 import SearchResults from './pages/SearchResults';
 import SearchPage from './pages/SearchPage';
 import AllCategories from './pages/AllCategories';
-import SobatBerbagi from './pages/SobatBerbagi';
+import TrengdiBerbagi from './pages/TrengdiBerbagi';
 import NiagaVideo from './pages/NiagaVideo';
 import UserPublicProfile from './pages/UserPublicProfile';
 
@@ -129,7 +129,7 @@ const AppLayout = () => {
         <Route path="/search-results" element={<SearchResults {...globalModalProps} />} />
         <Route path="/search-page" element={<SearchPage {...globalModalProps} />} />
         <Route path="/all-categories" element={<AllCategories {...globalModalProps} />} />
-        <Route path="/sobat-berbagi" element={<SobatBerbagi {...globalModalProps} />} />
+        <Route path="/sobat-berbagi" element={<TrengdiBerbagi {...globalModalProps} />} />
         <Route path="/niaga-video" element={<NiagaVideo {...globalModalProps} />} />
         <Route path="/user-public-profile/:id" element={<UserPublicProfile {...globalModalProps} />} />
         {/* Halaman statis - ini juga perlu komponennya sendiri */}

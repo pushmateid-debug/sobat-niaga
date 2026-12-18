@@ -75,7 +75,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ─── NIAGA VIDEO REELS ──────────────────────────────────────────────────
+    // ─── TRENGDI VIDEO REELS ──────────────────────────────────────────────────
     match /niaga_reels/{videoId} {
       // Reels are public content; signed-in users can post their own video.
       allow read: if true;

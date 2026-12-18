@@ -1,6 +1,6 @@
-🛒 SobatNiaga - E-Commerce Organisasi
+🛒 Trengdi - E-Commerce Organisasi
 
-Selamat datang di project SobatNiaga! Platform ini dikembangkan untuk divisi KWU.
+Selamat datang di project Trengdi! Platform ini dikembangkan untuk divisi KWU.
 
 📁 Struktur Utama
 - `components/`: UI kit (Navbar, Footer, Card).
@@ -10,7 +10,7 @@ Selamat datang di project SobatNiaga! Platform ini dikembangkan untuk divisi KWU
 🛠️ Tech Stack
 - Frontend: React.js
 - Database: Firebase Firestore
-- Images: Cloudinary for existing uploads; Firebase Storage for private NiagaGo chat media.
+- Images: Cloudinary for existing uploads; Firebase Storage for private TrengdiGo chat media.
 
 💰 Monetisasi
 Setiap transaksi akan dikenakan `REACT_APP_SERVICE_FEE` untuk maintenance sistem.
@@ -36,11 +36,11 @@ Untuk menguji endpoint lokal, jalankan aplikasi melalui `vercel dev` dengan envi
 
 ### AI keamanan admin
 
-Setiap pengguna memasukkan API key Gemini sendiri melalui tab Niaga AI di chat. Key disimpan pada jalur Firebase `private_ai_keys/{uid}` yang hanya bisa dibaca pemilik akun dan admin. Key lama dari pengaturan pengguna dipindahkan ke jalur privat saat dimuat. Permintaan AI dikirim melalui endpoint server terautentikasi; key tidak dikirim langsung ke Gemini dari browser. Key akun admin yang sama juga dipakai untuk uji AI dan **SobatNiaga Security Assistant** di Console Admin. Setel `FIREBASE_WEB_API_KEY` untuk verifikasi sesi server dan `GEMINI_MODEL` (opsional) untuk memilih model. Akun admin untuk fitur admin adalah `pushmate.id@gmail.com`. Deploy Realtime Database Rules terbaru agar jalur penyimpanan privat aktif. Security Assistant memberi analisis dan rekomendasi saja; ia tidak memantau situs atau menerapkan perbaikan otomatis.
+Setiap pengguna memasukkan API key Gemini sendiri melalui tab Trengdi AI di chat. Key disimpan pada jalur Firebase `private_ai_keys/{uid}` yang hanya bisa dibaca pemilik akun dan admin. Key lama dari pengaturan pengguna dipindahkan ke jalur privat saat dimuat. Permintaan AI dikirim melalui endpoint server terautentikasi; key tidak dikirim langsung ke Gemini dari browser. Key akun admin yang sama juga dipakai untuk uji AI dan **Trengdi Security Assistant** di Console Admin. Setel `FIREBASE_WEB_API_KEY` untuk verifikasi sesi server dan `GEMINI_MODEL` (opsional) untuk memilih model. Akun admin untuk fitur admin adalah `pushmate.id@gmail.com`. Deploy Realtime Database Rules terbaru agar jalur penyimpanan privat aktif. Security Assistant memberi analisis dan rekomendasi saja; ia tidak memantau situs atau menerapkan perbaikan otomatis.
 
-### Chat dan tarif NiagaGo
+### Chat dan tarif TrengdiGo
 
-Jarak perjalanan dan estimasi waktu dihitung dari rute jalan melalui endpoint OSRM publik; koordinat pickup dan tujuan dikirim ke endpoint tersebut. Tarif membulatkan jarak ke kilometer penuh berikutnya, lalu memakai tabel NiagaGo sampai 30 km. Rute yang lebih jauh tidak diberi tarif otomatis dan tetap memerlukan penawaran driver yang disetujui penumpang.
+Jarak perjalanan dan estimasi waktu dihitung dari rute jalan melalui endpoint OSRM publik; koordinat pickup dan tujuan dikirim ke endpoint tersebut. Tarif membulatkan jarak ke kilometer penuh berikutnya, lalu memakai tabel TrengdiGo sampai 30 km. Rute yang lebih jauh tidak diberi tarif otomatis dan tetap memerlukan penawaran driver yang disetujui penumpang.
 
 Ruang chat memakai satu path Realtime Database per ID order Firestore. Cloud Functions memvalidasi peserta order dan mengatur status kirim; Realtime Database Rules membatasi pesan ke peserta tersebut. Gambar disimpan privat di Firebase Storage dan hanya disajikan melalui URL bertanda tangan singkat setelah validasi peserta. Chat aktif setelah penumpang menyetujui penawaran driver; chat order selesai/batal hanya dapat dibaca.
 
@@ -55,7 +55,7 @@ Pastikan service account Cloud Functions mempunyai izin menandatangani URL Stora
 
 ### Penyelesaian pesanan dan pencairan saldo seller
 
-Konfirmasi pesanan, pencairan ongkir driver Niaga Food, dan perubahan status oleh seller diproses melalui Firebase Cloud Functions tepercaya. Jangan melonggarkan Realtime Database Rules untuk mengizinkan browser mengubah saldo seller atau menandai pencairan. Deploy Functions sebelum frontend, lalu deploy rules setelah frontend terbaru aktif.
+Konfirmasi pesanan, pencairan ongkir driver Trengdi Food, dan perubahan status oleh seller diproses melalui Firebase Cloud Functions tepercaya. Jangan melonggarkan Realtime Database Rules untuk mengizinkan browser mengubah saldo seller atau menandai pencairan. Deploy Functions sebelum frontend, lalu deploy rules setelah frontend terbaru aktif.
 
 Setelah perubahan ini digabung, deploy dengan urutan berikut agar frontend terbaru sudah memakai Cloud Functions sebelum rules membatasi penulisan langsung dari browser:
 

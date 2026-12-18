@@ -143,7 +143,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory }) => {
   const handleTopUpSaldo = () => {
     Swal.fire({
       title: 'Top Up Saldo',
-      text: 'Untuk top up saldo, silakan hubungi Admin SobatNiaga melalui WhatsApp.',
+      text: 'Untuk top up saldo, silakan hubungi Admin Trengdi melalui WhatsApp.',
       icon: 'info',
       confirmButtonText: 'Hubungi Admin',
     }).then((result) => { if (result.isConfirmed) window.open('https://wa.me/6289517587498', '_blank'); });
@@ -164,7 +164,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory }) => {
           <div class="flex justify-between items-center p-3 bg-green-50 rounded-xl border border-green-100">
             <div class="flex items-center gap-2">
                 <span class="text-lg">🛵</span>
-                <span class="text-sm font-bold text-gray-700">Saldo Niaga Go</span>
+                <span class="text-sm font-bold text-gray-700">Saldo Trengdi Go</span>
             </div>
             <span class="text-sm font-bold text-green-600">${formatRupiah(niagaSaldo)}</span>
           </div>
@@ -211,7 +211,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory }) => {
                 <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
               </label>
             </div>
-            <h2 className={`mt-4 text-xl font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{displayName || 'User SobatNiaga'}</h2>
+            <h2 className={`mt-4 text-xl font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{displayName || 'User Trengdi'}</h2>
             <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>{user?.email}</p>
           </div>
 
@@ -225,7 +225,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory }) => {
               <div className="min-w-0 flex flex-1 items-center gap-3">
                 <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-green-900/50 text-green-300' : 'bg-green-100 text-green-600'}`}><Wallet size={20} /></div>
                 <div className="min-w-0 flex-1">
-                  <p className={`text-xs font-bold flex items-center gap-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Saldo SobatNiaga <Info size={10} /></p>
+                  <p className={`text-xs font-bold flex items-center gap-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Saldo Trengdi <Info size={10} /></p>
                   <p className={`min-w-0 flex-1 text-right text-sm sm:text-lg font-bold font-price leading-tight [overflow-wrap:anywhere] ${isDarkMode ? 'text-white' : 'text-gray-800'}`} title={formatRupiah(saldo)}>{formatRupiah(saldo)}</p>
                 </div>
               </div>

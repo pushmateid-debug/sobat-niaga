@@ -174,7 +174,7 @@ const NiagaLiveStudio = ({ user, storeName, onClose }) => {
       if (!mediaRef.current) throw new Error('Izinkan kamera dan mikrofon terlebih dahulu.');
       const streamDoc = await addDoc(collection(dbFirestore, 'live_streams'), {
         hostId: user.uid,
-        sellerName: storeName || user.displayName || 'Toko SobatNiaga',
+        sellerName: storeName || user.displayName || 'Toko Trengdi',
         description: description.trim().slice(0, 160),
         status: 'live',
         startedAt: serverTimestamp(),
@@ -200,7 +200,7 @@ const NiagaLiveStudio = ({ user, storeName, onClose }) => {
     <div className="fixed inset-0 z-[500] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
       <div className="w-full max-w-3xl overflow-hidden rounded-2xl bg-slate-950 text-white shadow-2xl border border-white/10">
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
-          <div className="flex items-center gap-2 font-bold"><Radio className="text-red-500" /> Studio Live SobatNiaga</div>
+          <div className="flex items-center gap-2 font-bold"><Radio className="text-red-500" /> Studio Live Trengdi</div>
           <button onClick={handleClose} className="p-2 rounded-full hover:bg-white/10" aria-label="Tutup studio"><X size={20} /></button>
         </div>
         <div className="grid md:grid-cols-[1.4fr_1fr]">

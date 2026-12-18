@@ -46,8 +46,8 @@ export const reportClientSecurityEvent = async ({
 // sama lintas halaman (bukan hanya dari satu fitur). Dedupe 30 detik per
 // jenis+bukti yang sama mencegah banjir laporan saat satu error berulang.
 export const initGlobalSecurityTelemetry = () => {
-  if (typeof window === 'undefined' || window.__sobatniagaSecurityTelemetryInit) return;
-  window.__sobatniagaSecurityTelemetryInit = true;
+  if (typeof window === 'undefined' || window.__trengdiSecurityTelemetryInit) return;
+  window.__trengdiSecurityTelemetryInit = true;
   window.addEventListener('error', (event) => {
     const message = event?.message || '';
     if (!message || /ResizeObserver|Script error/i.test(message)) return;

@@ -7,7 +7,7 @@ const AuthForm = ({ onLogin }) => {
 
         uid: 'user_demo_123',
 
-        displayName: 'Sobat Niaga',
+        displayName: 'Trengdi',
 
         email: 'demo@sobatniaga.com',
 

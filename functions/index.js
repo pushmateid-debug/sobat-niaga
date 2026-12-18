@@ -151,13 +151,13 @@ const syncNiagaGoTripPerformanceOnOrderUpdate = onDocumentUpdated(
     const { orderId } = event.params;
     const driverId = order.driverId;
     if (typeof driverId !== 'string' || !driverId) {
-      console.warn('Completed NiagaGo order has no driver:', orderId);
+      console.warn('Completed TrengdiGo order has no driver:', orderId);
       return;
     }
 
     const price = Number(order.agreedPrice ?? order.price ?? order.fareAmount);
     if (!Number.isSafeInteger(price) || price <= 0) {
-      throw new Error(`Completed NiagaGo order has invalid fare: ${orderId}`);
+      throw new Error(`Completed TrengdiGo order has invalid fare: ${orderId}`);
     }
 
     const completedAt = typeof order.completedAt?.toMillis === 'function'
@@ -186,7 +186,7 @@ const syncNiagaGoTripPerformanceOnOrderUpdate = onDocumentUpdated(
       });
       const payout = payoutSnapshot.snapshot.val()?.niagaGoPayouts?.[orderId];
       if (!payout || Number(payout.amount) !== netIncome) {
-        throw new Error(`NiagaGo driver payout could not be confirmed: ${orderId}`);
+        throw new Error(`TrengdiGo driver payout could not be confirmed: ${orderId}`);
       }
     }
 
@@ -214,7 +214,7 @@ const syncNiagaGoTripPerformanceOnOrderUpdate = onDocumentUpdated(
         await database.ref(`notifications/niagago_trip_completed_${orderId}`).set({
           recipientId: order.userId,
           title: 'Perjalanan selesai 🎉',
-          message: `Kamu sudah tiba bersama ${order.driverName || 'driver NiagaGo'}. Beri rating dan komentar untuk membantu driver terus memberikan perjalanan terbaik!`,
+          message: `Kamu sudah tiba bersama ${order.driverName || 'driver TrengdiGo'}. Beri rating dan komentar untuk membantu driver terus memberikan perjalanan terbaik!`,
           type: 'success',
           targetView: 'history',
           orderId,
@@ -595,7 +595,7 @@ const completeFoodDelivery = onCall({ region: 'asia-southeast1' }, async (reques
   await writeNotification(database.ref('notifications').push(), {
     recipientId: order.buyerId,
     title: 'Pesanan Selesai',
-    message: 'Pesanan Niaga Food kamu sudah diantar.',
+    message: 'Pesanan Trengdi Food kamu sudah diantar.',
     type: 'success',
     targetView: 'history',
     orderId,

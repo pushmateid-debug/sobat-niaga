@@ -134,7 +134,7 @@ const StoreProfile = ({ sellerId, onBack, onProductClick, currentUserId, onChatC
     const phone = sellerData?.phoneNumber; // Tambah proteksi agar tidak crash
     if (phone) {
       const formattedPhone = phone.replace(/^0/, '62');
-      const message = `Halo ${sellerData?.sellerInfo?.storeName || 'Penjual'}, saya ingin tanya produk di SobatNiaga.`;
+      const message = `Halo ${sellerData?.sellerInfo?.storeName || 'Penjual'}, saya ingin tanya produk di Trengdi.`;
       window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`, '_blank');
     } else {
       Swal.fire('Info', 'Nomor penjual tidak tersedia.', 'info');

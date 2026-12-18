@@ -1,4 +1,4 @@
-// Definisi tunggal pin merah NiagaGo: SATU pin utama penanda titik lokasi
+// Definisi tunggal pin merah TrengdiGo: SATU pin utama penanda titik lokasi
 // aktif/terpilih pada map picker. Posisi GPS user ditampilkan terpisah
 // sebagai titik lingkaran biru kecil (bukan pin kedua).
 //

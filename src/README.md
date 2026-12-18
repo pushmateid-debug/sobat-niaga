@@ -1,6 +1,6 @@
 # Custom Fonts Storage
 
-Folder ini digunakan untuk menyimpan file font custom website SobatNiaga.
+Folder ini digunakan untuk menyimpan file font custom website Trengdi.
 
 Cara Pasang:
 1. Download file font (misal: `BeautifulFreak.ttf`).

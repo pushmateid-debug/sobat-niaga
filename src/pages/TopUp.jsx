@@ -50,7 +50,7 @@ const TopUp = ({ onBack }) => {
     setShowNotifModal(true);
 
     const title = 'Sistem Sibuk / Maintenance';
-    const body = 'Mohon maaf, fitur pembayaran otomatis untuk Isi Pulsa & Paket Data sedang dalam perbaikan atau mengalami overload. Silakan coba beberapa saat lagi atau hubungi admin SobatNiaga.';
+    const body = 'Mohon maaf, fitur pembayaran otomatis untuk Isi Pulsa & Paket Data sedang dalam perbaikan atau mengalami overload. Silakan coba beberapa saat lagi atau hubungi admin Trengdi.';
 
     // Coba juga tampilkan System Notification (non-blocking)
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -218,7 +218,7 @@ const TopUp = ({ onBack }) => {
           <div className="absolute inset-0 bg-black/40" onClick={() => setShowNotifModal(false)} />
           <div className={`relative p-6 rounded-xl w-11/12 max-w-md mx-auto shadow-lg z-50 ${isDarkMode ? 'bg-slate-800 text-gray-100' : 'bg-white text-gray-800'}`}>
             <h3 className="font-bold text-lg mb-2">Sistem Sibuk / Maintenance</h3>
-            <p className="text-sm mb-4">Mohon maaf, fitur pembayaran otomatis untuk Isi Pulsa & Paket Data sedang dalam perbaikan atau mengalami overload. Silakan coba beberapa saat lagi atau hubungi admin SobatNiaga.</p>
+            <p className="text-sm mb-4">Mohon maaf, fitur pembayaran otomatis untuk Isi Pulsa & Paket Data sedang dalam perbaikan atau mengalami overload. Silakan coba beberapa saat lagi atau hubungi admin Trengdi.</p>
             <div className="flex justify-end">
               <button onClick={() => setShowNotifModal(false)} className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700">
                 Tutup

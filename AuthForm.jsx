@@ -86,7 +86,7 @@ const AuthForm = () => {
         <div className="text-white space-y-6 text-center lg:text-left animate-in slide-in-from-left-10 duration-700 fade-in">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/10 backdrop-blur-md w-fit mx-auto lg:mx-0">
             <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-            <span className="text-xs font-medium tracking-wide text-gray-300">SobatNiaga System v2.0</span>
+            <span className="text-xs font-medium tracking-wide text-gray-300">Trengdi System v2.0</span>
           </div>
           
           <h1 className="text-5xl lg:text-7xl font-extrabold leading-tight tracking-tight">
@@ -167,7 +167,7 @@ const AuthForm = () => {
                         value={formData.username}
                         onChange={handleChange}
                         required={!isLogin}
-                        placeholder="ex: sobatcuan" 
+                        placeholder="contoh: trengdiku"
                         className="w-full bg-slate-950/50 border border-gray-700/50 rounded-xl py-3.5 pl-11 pr-4 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
                       />
                     </div>

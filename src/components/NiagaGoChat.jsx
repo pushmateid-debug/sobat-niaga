@@ -56,11 +56,11 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
       });
       if (Object.keys(readUpdates).length > 0) {
         update(ref(db), readUpdates).catch((readError) => {
-          console.debug('Gagal memperbarui status pesan NiagaGo:', readError);
+          console.debug('Gagal memperbarui status pesan TrengdiGo:', readError);
         });
       }
     }, (listenerError) => {
-      console.warn('Gagal memuat chat NiagaGo:', listenerError);
+      console.warn('Gagal memuat chat TrengdiGo:', listenerError);
       setIsLoading(false);
     });
 
@@ -100,7 +100,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
         });
         if (response.data?.url) return [message.id, response.data.url];
       } catch (imageError) {
-        console.debug('Gagal memuat gambar chat NiagaGo via cloud function:', imageError);
+        console.debug('Gagal memuat gambar chat TrengdiGo via cloud function:', imageError);
       }
       // Fallback: pastikan tidak loading selamanya
       return [message.id, null];
@@ -124,7 +124,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
     const messageRef = push(ref(db, `${roomPath}/messages`));
     const message = {
       senderId: currentUser.uid,
-      senderName: currentUser.displayName || currentUser.username || 'Pengguna NiagaGo',
+      senderName: currentUser.displayName || currentUser.username || 'Pengguna TrengdiGo',
       type: payload.type,
       createdAt: serverTimestamp(),
       status: 'sent',
@@ -151,7 +151,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
       await writeMessage({ type: 'text', text });
       setMessageText('');
     } catch (sendError) {
-      console.error('Gagal mengirim pesan NiagaGo:', sendError);
+      console.error('Gagal mengirim pesan TrengdiGo:', sendError);
       setError(sendError.message || 'Pesan tidak dapat dikirim.');
     } finally {
       setIsSending(false);
@@ -183,7 +183,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
 
       await set(messageRef, {
         senderId: currentUser.uid,
-        senderName: currentUser.displayName || currentUser.username || 'Pengguna NiagaGo',
+        senderName: currentUser.displayName || currentUser.username || 'Pengguna TrengdiGo',
         type: 'image',
         imageUrl: uploadedUrl,
         createdAt: serverTimestamp(),
@@ -203,7 +203,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
         lastMessageTime: serverTimestamp()
       }).catch(() => {});
     } catch (uploadError) {
-      console.error('Gagal mengirim gambar chat NiagaGo:', uploadError);
+      console.error('Gagal mengirim gambar chat TrengdiGo:', uploadError);
       setError(uploadError.message || 'Gambar tidak dapat dikirim.');
     } finally {
       setIsSending(false);
@@ -228,7 +228,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
           }
         });
       } catch (locationError) {
-        console.error('Gagal membagikan lokasi chat NiagaGo:', locationError);
+        console.error('Gagal membagikan lokasi chat TrengdiGo:', locationError);
         setError(locationError.message || 'Lokasi tidak dapat dikirim.');
       } finally {
         setIsSending(false);
@@ -254,7 +254,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
   });
 
   return (
-    <div className="fixed inset-0 z-[1200] bg-black/60 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label="Chat perjalanan NiagaGo">
+    <div className="fixed inset-0 z-[1200] bg-black/60 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label="Chat perjalanan TrengdiGo">
       <section className={`w-full h-[100dvh] sm:h-[min(760px,90vh)] sm:max-w-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col ${isDarkMode ? 'bg-slate-900 text-white' : 'bg-white text-gray-900'}`}>
         <header className="bg-sky-600 px-4 py-3 text-white flex items-center gap-3">
           {partner?.photoURL ? (
@@ -264,7 +264,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
           )}
           <div className="min-w-0 flex-1">
             <h2 className="font-bold truncate">{partner?.name || 'Lawan bicara'}</h2>
-            <p className="text-xs text-sky-100">NiagaGo · Pesanan #{orderId.slice(-6)}</p>
+            <p className="text-xs text-sky-100">TrengdiGo · Pesanan #{orderId.slice(-6)}</p>
           </div>
           <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-white/20" aria-label="Tutup chat">
             <X size={20} />

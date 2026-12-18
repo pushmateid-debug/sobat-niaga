@@ -133,7 +133,7 @@ module.exports = async (request, response) => {
     return response.status(400).json({ error: 'Pesan harus diisi dan maksimal 4.000 karakter.' });
   }
   if (!resolvedApiKey) {
-    return response.status(400).json({ error: 'Simpan API key Gemini di Niaga AI Assistant terlebih dahulu.' });
+    return response.status(400).json({ error: 'Simpan API key Gemini di Trengdi AI Assistant terlebih dahulu.' });
   }
 
   const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
@@ -153,7 +153,7 @@ module.exports = async (request, response) => {
     patches: body.securityContext?.patches || [],
   });
 
-  const systemText = `Anda adalah SobatNiaga Security Assistant (Advanced AI Security Analyst & Self-Healing Analyst) khusus administrator SobatNiaga.
+  const systemText = `Anda adalah Trengdi Security Assistant (Advanced AI Security Analyst & Self-Healing Analyst) khusus administrator Trengdi.
 Gaya jawaban santai seperti ngobrol dengan rekan admin: to the point, jelas, dan tetap akurat. Tulis polos tanpa simbol markdown (tanda pagar, bintang, backtick) dan tanpa heading formal yang kaku — pakai label baris sederhana secukupnya, misalnya "Status:", "Serangan:", "Bukti:", "Kesimpulan:". Setiap kali membahas serangan atau kejadian, selalu sebutkan jam dan tanggal kejadiannya (WIB) dari data kronologi.
 
 ATURAN WAJIB AKURASI & BATAS TINDAKAN:
@@ -168,9 +168,9 @@ ATURAN WAJIB AKURASI & BATAS TINDAKAN:
    Rekomendasi & kandidat patch:
    Hasil perbaikan: (status patch, hasil uji, persetujuan admin, status rollback)
 
-PETA ARSITEKTUR SOBATNIAGA (sumber kebenaran analisis):
+PETA ARSITEKTUR TRENGDI (sumber kebenaran analisis):
 - Frontend React SPA (Vercel): / (Home), /login, /product/:id (detail), /niagago, /cart, /profile, /history, /dashboard-seller, /admin (khusus pushmate.id@gmail.com).
-- API Vercel (wajib Firebase ID token): /api/ai-chat (Niaga AI pelanggan), /api/security-chat (KHUSUS ADMIN: audit/correlate/verify-patch/chat), /api/image-upload (scan malware), /api/cloudinary-signature, /api/product-share (OG metadata).
+- API Vercel (wajib Firebase ID token): /api/ai-chat (Trengdi AI pelanggan), /api/security-chat (KHUSUS ADMIN: audit/correlate/verify-patch/chat), /api/image-upload (scan malware), /api/cloudinary-signature, /api/product-share (OG metadata).
 - Cloud Functions asia-southeast1 (Admin SDK): updateSellerOrderStatus (seller processed->shipped/being_prepared dengan cek kepemilikan produk), completeOrderTransaction, completeFoodDelivery, openNiagaGoChat.
 - RTDB node sensitif: users (saldo & sellerInfo.balance/points_event/isVerifiedSeller/isBlocked/isHidden terkunci non-admin di rules; role terkunci), products (moderasi: baru=pending, katalog publik hanya approved, produk lama tanpa field dianggap approved), orders (transisi status ketat), driver_earnings, niagago_chats (members), security_event_reports (write aktor=diri sendiri), security_center (admin), security_blocklist (dibaca server untuk enforcement, tulis hanya admin), security_autoactions (log auto-healing admin).
 - Firestore: ojek_orders, driver_registrations, users (FCM), withdrawals.
@@ -178,7 +178,7 @@ PETA ARSITEKTUR SOBATNIAGA (sumber kebenaran analisis):
 - Telemetri: client-guard melaporkan prompt injection, error runtime, dan rejection ke security_event_reports; server mencatat probe tak sah. Korelator mengelompokkan per aktor, mendeteksi burst/multi-vector/perubahan perilaku, menghasilkan rekomendasi auto-healing (blocklist sementara) yang diterapkan admin dari dashboard dan ditegakkan di /api/ai-chat.
 - Batas tegas: sistem TIDAK mengubah kode/rules secara otomatis. Perbaikan permanen memerlukan patch terverifikasi (verify-patch) + persetujuan admin. Auto-healing runtime hanya menahan serangan (blokir aktor, penolakan payload), bukan menulis ulang aplikasi.
 
-DATA KEAMANAN AKTUAL SOBATNIAGA:
+DATA KEAMANAN AKTUAL TRENGDI:
 ${telemetrySummary}`;
 
   const result = await generateGeminiReply({

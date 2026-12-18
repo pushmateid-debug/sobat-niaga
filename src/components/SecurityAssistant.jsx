@@ -430,7 +430,7 @@ const SecurityAssistant = ({ isDarkMode }) => {
     const patchMd = patchCandidates.map(({ patch }) => (
       `- **${patch.targetFile}** (${patch.id}): status \`${patchStates[patch.id]?.status || 'proposed'}\``
     )).join('\n') || '- Tidak ada kandidat patch.';
-    return `# Laporan Keamanan SobatNiaga\n\n## A. Status Keamanan\n- Cakupan Pemeriksaan: ${cov}\n- Ringkasan Risiko: Critical=${audit?.summary?.critical || 0}, High=${audit?.summary?.high || 0}, Medium=${audit?.summary?.medium || 0}, Low=${audit?.summary?.low || 0}\n\n## B. Temuan Kerentanan\n${findingsMd}\n\n## C. Analisis Serangan\n${attackMd}\n\n## D. Rekomendasi Prioritas\n- Prioritaskan perbaikan temuan Critical dan High pada aturan akses database & otorisasi transaksi.\n\n## E. Hasil Perbaikan\n${patchMd}\n`;
+    return `# Laporan Keamanan Trengdi\n\n## A. Status Keamanan\n- Cakupan Pemeriksaan: ${cov}\n- Ringkasan Risiko: Critical=${audit?.summary?.critical || 0}, High=${audit?.summary?.high || 0}, Medium=${audit?.summary?.medium || 0}, Low=${audit?.summary?.low || 0}\n\n## B. Temuan Kerentanan\n${findingsMd}\n\n## C. Analisis Serangan\n${attackMd}\n\n## D. Rekomendasi Prioritas\n- Prioritaskan perbaikan temuan Critical dan High pada aturan akses database & otorisasi transaksi.\n\n## E. Hasil Perbaikan\n${patchMd}\n`;
   };
 
   const downloadReport = () => {
@@ -438,7 +438,7 @@ const SecurityAssistant = ({ isDarkMode }) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `laporan-keamanan-sobatniaga-${new Date().toISOString().slice(0, 10)}.md`;
+    a.download = `laporan-keamanan-trengdi-${new Date().toISOString().slice(0, 10)}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -450,7 +450,7 @@ const SecurityAssistant = ({ isDarkMode }) => {
         <div className="flex items-center gap-3">
           <span className="p-2.5 rounded-xl bg-emerald-600 text-white"><ShieldCheck size={22} /></span>
           <div>
-            <h2 className="font-black text-base leading-tight">SobatNiaga Security Assistant</h2>
+            <h2 className="font-black text-base leading-tight">Trengdi Security Assistant</h2>
             <p className={`text-xs ${subtleText}`}>
               AI Security Analyst &amp; Self-Healing Console • Cakupan Audit: {audit ? `${audit.coveragePercent}% (${audit.scannedCount}/${audit.totalKnownTargets} modul)` : 'Memuat...'}
             </p>
@@ -515,7 +515,7 @@ const SecurityAssistant = ({ isDarkMode }) => {
             <div className="flex gap-1.5">
               <button
                 type="button"
-                onClick={() => sendPrompt('Susun Laporan Keamanan Lengkap SobatNiaga dengan format A. Status Keamanan, B. Temuan Kerentanan, C. Analisis Serangan, D. Rekomendasi, E. Hasil Perbaikan berdasarkan data audit dan event aktual.')}
+                onClick={() => sendPrompt('Susun Laporan Keamanan Lengkap Trengdi dengan format A. Status Keamanan, B. Temuan Kerentanan, C. Analisis Serangan, D. Rekomendasi, E. Hasil Perbaikan berdasarkan data audit dan event aktual.')}
                 className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] flex items-center gap-1"
               >
                 <FileText size={12} /> Laporan A–E
@@ -534,9 +534,9 @@ const SecurityAssistant = ({ isDarkMode }) => {
             {!messages.length && (
               <div className="h-full min-h-48 flex flex-col items-center justify-center text-center max-w-xl mx-auto">
                 <Bot size={40} className="mb-3 text-emerald-500" />
-                <p className="font-bold text-sm">Siap menganalisis kerentanan, pola serangan, &amp; rencana perbaikan SobatNiaga.</p>
+                <p className="font-bold text-sm">Siap menganalisis kerentanan, pola serangan, &amp; rencana perbaikan Trengdi.</p>
                 <p className={`text-xs mt-1 mb-4 ${subtleText}`}>
-                  {audit ? `Audit terakhir mendeteksi ${audit.summary.total} temuan pada ${audit.coveragePercent}% cakupan modul.` : 'Menjalankan pemindaian awal modul SobatNiaga...'}
+                  {audit ? `Audit terakhir mendeteksi ${audit.summary.total} temuan pada ${audit.coveragePercent}% cakupan modul.` : 'Menjalankan pemindaian awal modul Trengdi...'}
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
                   {[

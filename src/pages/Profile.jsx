@@ -127,8 +127,8 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
     } else if (isStandalone || isAppInstalled) {
       // Sudah terpasang / mode standalone: tampilkan badge status
       Swal.fire({
-        title: 'Aplikasi SobatNiaga Terpasang ✓',
-        text: 'Anda sudah menjalankan SobatNiaga sebagai aplikasi native (standalone mode).',
+        title: 'Aplikasi Trengdi Terpasang ✓',
+        text: 'Anda sudah menjalankan Trengdi sebagai aplikasi native (standalone mode).',
         icon: 'success',
         confirmButtonText: 'Oke',
         confirmButtonColor: '#0284c7',
@@ -144,7 +144,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
             <p class="text-sm">Prompt instalasi otomatis belum muncul. Coba:</p>
             <ul class="text-sm space-y-1 list-disc list-inside">
               <li>Buka di Chrome/Edge desktop/HP</li>
-              <li>Klik menu ⋮ → "Install SobatNiaga"</li>
+              <li>Klik menu ⋮ → "Install Trengdi"</li>
               <li>Atau kunjungi halaman ini beberapa kali agar prompt muncul</li>
             </ul>
           </div>
@@ -278,7 +278,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
   const handleTopUpSaldo = () => {
     Swal.fire({
       title: 'Top Up Saldo',
-      text: 'Untuk top up saldo, silakan hubungi Admin SobatNiaga melalui WhatsApp.',
+      text: 'Untuk top up saldo, silakan hubungi Admin Trengdi melalui WhatsApp.',
       icon: 'info',
       confirmButtonText: 'Hubungi Admin',
     }).then((result) => { if (result.isConfirmed) window.open('https://wa.me/6289517587498', '_blank'); });
@@ -299,7 +299,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
           <div class="flex justify-between items-center p-3 bg-green-50 rounded-xl border border-green-100">
             <div class="flex items-center gap-2">
                 <span class="text-lg">🛵</span>
-                <span class="text-sm font-bold text-gray-700">Saldo Niaga Go</span>
+                <span class="text-sm font-bold text-gray-700">Saldo Trengdi Go</span>
             </div>
             <span class="text-sm font-bold text-green-600">${formatRupiah(niagaSaldo)}</span>
           </div>
@@ -357,7 +357,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
                 <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
               </label>
             </div>
-            <h2 className={`mt-3 text-lg font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{displayName || 'User SobatNiaga'}</h2>
+            <h2 className={`mt-3 text-lg font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{displayName || 'User Trengdi'}</h2>
             <p className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>{user?.email}</p>
 
             {/* Metrik Performa: Rating & Jumlah Perjalanan */}
@@ -394,7 +394,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
                 <div className={`p-2 rounded-lg flex-shrink-0 ${isDarkMode ? 'bg-green-900/50 text-green-300' : 'bg-green-100 text-green-600'}`}><Wallet size={20} /></div>
                 <div className="min-w-0">
                   <p className={`text-[10px] font-bold flex items-center gap-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                    Saldo SobatNiaga <Info size={10} />
+                    Saldo Trengdi <Info size={10} />
                   </p>
                   <p className={`min-w-0 flex-1 text-right text-sm sm:text-base font-bold font-price leading-tight [overflow-wrap:anywhere] ${isDarkMode ? 'text-white' : 'text-gray-800'}`} title={formatRupiah(saldo)}>{formatRupiah(saldo)}</p>
                 </div>

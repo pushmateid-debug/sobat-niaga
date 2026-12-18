@@ -334,7 +334,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
 
   // Calculate Total
   const isNiagaFoodInCart = cartItems?.some(item => item?.category === 'Niaga Food') || false;
-  const deliveryFee = isNiagaFoodInCart ? 3000 : 0; // Ongkir flat 3rb jika ada Niaga Food
+  const deliveryFee = isNiagaFoodInCart ? 3000 : 0; // Ongkir flat 3rb jika ada Trengdi Food
 
   const totalItems = cartItems?.filter(item => item?.selected)?.reduce((acc, item) => acc + (Number(item?.quantity) || 0), 0) || 0;
   let subtotal = cartItems?.filter(item => item?.selected)?.reduce((acc, item) => acc + (Number(item?.price || 0) * Number(item?.quantity || 0)), 0) || 0;
@@ -376,7 +376,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
       Swal.fire({
         icon: 'warning',
         title: 'Alamat Kosong',
-        text: 'Mohon isi alamat pengiriman untuk pesanan Niaga Food.',
+        text: 'Mohon isi alamat pengiriman untuk pesanan Trengdi Food.',
         buttonsStyling: false,
         customClass: {
           popup: `rounded-[2rem] ${isDarkMode ? 'bg-slate-800 text-white' : 'bg-white text-gray-800 shadow-2xl'}`,

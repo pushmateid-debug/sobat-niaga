@@ -59,11 +59,11 @@ module.exports = async (req, res) => {
       return res.redirect(307, `${SITE_ORIGIN}/?product=${encodeURIComponent(productId)}`);
     }
     const title = product?.isActive === false
-      ? 'Produk tidak tersedia | SobatNiaga'
-      : `${product?.name || 'Produk SobatNiaga'} | SobatNiaga`;
+      ? 'Produk tidak tersedia | Trengdi'
+      : `${product?.name || 'Produk Trengdi'} | Trengdi`;
     const description = String(product?.isActive === false
-      ? 'Produk ini sudah tidak tersedia di SobatNiaga.'
-      : product?.description || 'Lihat detail produk ini di SobatNiaga.')
+      ? 'Produk ini sudah tidak tersedia di Trengdi.'
+      : product?.description || 'Lihat detail produk ini di Trengdi.')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 300);
@@ -78,7 +78,7 @@ module.exports = async (req, res) => {
       `<title>${escapeHtml(title)}</title>`,
       `<meta name="description" content="${escapeHtml(description)}">`,
       '<meta property="og:type" content="product">',
-      `<meta property="og:site_name" content="SobatNiaga">`,
+      `<meta property="og:site_name" content="Trengdi">`,
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(description)}">`,
       `<meta property="og:url" content="${escapeHtml(productUrl)}">`,

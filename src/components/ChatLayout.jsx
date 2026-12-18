@@ -353,7 +353,7 @@ export const ChatLayout = ({
   // --- FUNGSI HAPUS SEMUA CHAT (CLEAR HISTORY) ---
   const handleClearAllChat = async () => {
     if (chatTab === 'admin') {
-      const result = await Swal.fire({ title: 'Hapus riwayat Niaga AI?', text: 'Riwayat obrolan pada perangkat ini akan dihapus permanen.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal' });
+      const result = await Swal.fire({ title: 'Hapus riwayat Trengdi AI?', text: 'Riwayat obrolan pada perangkat ini akan dihapus permanen.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal' });
       if (result.isConfirmed) {
         localStorage.removeItem(getAIHistoryKey());
         setMessages([]);
@@ -436,7 +436,7 @@ export const ChatLayout = ({
     try {
       await push(ref(db, messagesPath), {
         senderId: user.uid,
-        senderName: user.displayName || 'Pengguna SobatNiaga',
+        senderName: user.displayName || 'Pengguna Trengdi',
         text: trimmed,
         timestamp: serverTimestamp(),
         sender: 'user',
@@ -444,7 +444,7 @@ export const ChatLayout = ({
       });
 
       await update(ref(db, metaPath), {
-        userName: user.displayName || 'Pengguna SobatNiaga',
+        userName: user.displayName || 'Pengguna Trengdi',
         userPhoto: user.photoURL || '',
         userEmail: user.email || '',
         lastMessageText: trimmed,
@@ -487,7 +487,7 @@ export const ChatLayout = ({
 
       await push(ref(db, messagesPath), {
         senderId: 'ai-agent',
-        senderName: 'Niaga AI',
+        senderName: 'Trengdi AI',
         text: aiData.reply,
         timestamp: serverTimestamp(),
         sender: 'ai',
@@ -505,7 +505,7 @@ export const ChatLayout = ({
       const message = error.message || 'AI Agent tidak dapat menjawab saat ini.';
       await push(ref(db, messagesPath), {
         senderId: 'ai-agent',
-        senderName: 'Niaga AI',
+        senderName: 'Trengdi AI',
         text: `Maaf, ${message}`,
         timestamp: serverTimestamp(),
         sender: 'ai',
@@ -566,7 +566,7 @@ export const ChatLayout = ({
       || /\b(rekomend\w*|carikan|cari|pilih|pilihkan|pilihan|under|budget|anggaran)\b|di bawah|ada\s+(produk|sepatu|tas|baju|makanan)/i.test(trimmed);
     const apiKey = getAIKey().trim();
     if (!apiKey && !hasServerKey) {
-      Swal.fire({ icon: 'info', title: 'API key belum tersedia', text: 'Masukkan dan simpan API key Gemini pada bagian Niaga AI di atas.' });
+      Swal.fire({ icon: 'info', title: 'API key belum tersedia', text: 'Masukkan dan simpan API key Gemini pada bagian Trengdi AI di atas.' });
       return;
     }
 
@@ -588,7 +588,7 @@ export const ChatLayout = ({
       }
       if (used >= limit) {
         setAiQuota({ limit, used, resetAt });
-        Swal.fire({ icon: 'warning', title: 'Limit Niaga AI habis', text: `Kamu bisa ngobrol lagi dalam ${formatQuotaTime(resetAt - now)}.`, confirmButtonText: 'Mengerti' });
+        Swal.fire({ icon: 'warning', title: 'Limit Trengdi AI habis', text: `Kamu bisa ngobrol lagi dalam ${formatQuotaTime(resetAt - now)}.`, confirmButtonText: 'Mengerti' });
         return;
       }
       used += 1;
@@ -659,7 +659,7 @@ export const ChatLayout = ({
         }))
         .filter((item) => item.parts[0].text);
 
-      const aiContext = `Anda adalah Niaga AI, asisten SobatNiaga. Jawab natural, ringkas, dan praktis dalam bahasa Indonesia. Gunakan data live berikut sebagai fakta; jangan mengarang harga, produk, stok, fitur, atau kebijakan. Jika informasi tidak tersedia, katakan belum bisa dipastikan dan arahkan ke Customer Service.
+      const aiContext = `Anda adalah Trengdi AI, asisten Trengdi. Jawab natural, ringkas, dan praktis dalam bahasa Indonesia. Gunakan data live berikut sebagai fakta; jangan mengarang harga, produk, stok, fitur, atau kebijakan. Jika informasi tidak tersedia, katakan belum bisa dipastikan dan arahkan ke Customer Service.
 
 DATA PENGETAHUAN ADMIN:
 ${knowledgeText || 'Belum ada data.'}
@@ -756,7 +756,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
         ));
         return {
           id: product.id,
-          name: product.name || product.title || 'Produk SobatNiaga',
+          name: product.name || product.title || 'Produk Trengdi',
           category: String(product.category || '').trim(),
           price,
           originalPrice: originalPrice > price ? originalPrice : null,
@@ -844,7 +844,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
   });
 
   // Pesan Instan dari Home: klik opsi langsung terkirim ke chat dan dibalas
-  // Niaga AI asli, sama seperti mengetik manual lalu menekan kirim.
+  // Trengdi AI asli, sama seperti mengetik manual lalu menekan kirim.
   useEffect(() => {
     const onInstantChat = (event) => {
       const text = event?.detail?.text;
@@ -976,7 +976,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
           <div className="flex flex-col">
             <span className="font-bold text-sm">
               {chatTab === 'admin' 
-                ? 'Niaga AI Assistant' 
+                ? 'Trengdi AI Assistant'
                 : (isSellerView 
                 ? (chatBuyerId ? (sellerChatPartners.find(p => p.id === chatBuyerId)?.partnerName || sellerChatPartners.find(p => p.id === chatBuyerId)?.partnerEmail || 'Pelanggan') : 'Kotak Masuk')
                 : (chatSellerId ? (sellerChatPartners.find(p => p.id === chatSellerId)?.partnerName || sellerChatPartners.find(p => p.id === chatSellerId)?.partnerEmail || 'Penjual') : 'Kotak Masuk'))}
@@ -1021,7 +1021,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
         <button 
           onClick={() => { setChatTab('admin'); setChatSellerId(null); }}
           className={`flex-1 py-3 border-b-2 transition-all ${chatTab === 'admin' ? 'border-sky-500 text-sky-600' : 'border-transparent text-gray-400'}`}
-        >Niaga AI</button>
+                >Trengdi AI</button>
         <button 
           onClick={() => setChatTab('seller')}
           className={`flex-1 py-3 border-b-2 transition-all ${chatTab === 'seller' ? 'border-sky-500 text-sky-600' : 'border-transparent text-gray-400'}`}
@@ -1050,7 +1050,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                 setApiKeyVisible(false);
                 try {
                   await update(ref(db, `private_ai_keys/${user.uid}`), { apiKey: cleanKey });
-                  Swal.fire({ icon: 'success', title: 'API key tersimpan', text: user?.email?.toLowerCase() === 'pushmate.id@gmail.com' ? 'Niaga AI dan AI Console Admin memakai key akun ini.' : 'Niaga AI siap digunakan.', timer: 1800, showConfirmButton: false });
+                  Swal.fire({ icon: 'success', title: 'API key tersimpan', text: user?.email?.toLowerCase() === 'pushmate.id@gmail.com' ? 'Trengdi AI dan AI Console Admin memakai key akun ini.' : 'Trengdi AI siap digunakan.', timer: 1800, showConfirmButton: false });
                 } catch {
                   Swal.fire({ icon: 'warning', title: 'Tersimpan di perangkat ini', text: 'Sinkronisasi ke cloud gagal, tetapi key tetap aktif di browser ini.', timer: 2200, showConfirmButton: false });
                 }
@@ -1085,7 +1085,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                     {partner.partnerPhoto || partner.storePhoto ? <img src={partner.partnerPhoto || partner.storePhoto} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center bg-sky-100 text-sky-600 font-bold uppercase">{(partner.partnerName || partner.storeName)?.charAt(0) || 'S'}</div>}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-bold text-sm truncate">{partner.partnerName || partner.storeName || partner.partnerEmail || 'Pengguna SobatNiaga'}</h3>
+                    <h3 className="font-bold text-sm truncate">{partner.partnerName || partner.storeName || partner.partnerEmail || 'Pengguna Trengdi'}</h3>
                     <p className="text-xs truncate text-gray-500 mt-0.5">{partner.lastMessage || 'Klik untuk melihat pesan'}</p>
                   </div>
                   <ChevronRight size={16} className="text-gray-300" />
@@ -1103,7 +1103,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                   <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-sky-200/50 mb-4">
                     <Sparkles size={26} />
                   </div>
-                  <p className={`font-bold text-sm mb-1 ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>Hai, saya Niaga AI</p>
+                  <p className={`font-bold text-sm mb-1 ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>Hai, saya Trengdi AI</p>
                   <p className="text-xs text-gray-400 max-w-[240px] mb-4">Pilih topik atau ketik pertanyaanmu tentang belanja dan penjualan.</p>
                   <div className="flex flex-wrap justify-center gap-2">
                     {aiQuickPrompts.map((prompt) => (
@@ -1255,7 +1255,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
             {aiThinking && chatTab === 'admin' && (
               <div className="flex gap-2 items-end">
                 <div className="w-7 h-7 mb-1 rounded-full bg-gradient-to-br from-sky-400 to-indigo-600 text-white flex items-center justify-center flex-shrink-0"><Sparkles size={13} /></div>
-                <div className={`px-3 py-2 rounded-2xl rounded-tl-none text-xs flex items-center gap-2 ${isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-white text-gray-500'}`}><Loader2 size={14} className="animate-spin text-sky-500" /> Niaga AI sedang berpikir...</div>
+                <div className={`px-3 py-2 rounded-2xl rounded-tl-none text-xs flex items-center gap-2 ${isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-white text-gray-500'}`}><Loader2 size={14} className="animate-spin text-sky-500" /> Trengdi AI sedang berpikir...</div>
               </div>
             )}
             <div ref={messagesEndRef} />
@@ -1312,7 +1312,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
           <input 
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder={chatTab === 'admin' ? (aiQuota.used >= aiQuota.limit && aiQuota.resetAt > quotaNow ? "Limit Niaga AI sedang habis..." : "Tanyakan apa saja kepada Niaga AI...") : (isSellerView ? "Ketik balasan untuk pelanggan..." : "Ketik pesan untuk Penjual...")}
+            placeholder={chatTab === 'admin' ? (aiQuota.used >= aiQuota.limit && aiQuota.resetAt > quotaNow ? "Limit Trengdi AI sedang habis..." : "Tanyakan apa saja kepada Trengdi AI...") : (isSellerView ? "Ketik balasan untuk pelanggan..." : "Ketik pesan untuk Penjual...")}
             className={`flex-1 px-4 py-2 rounded-full text-sm outline-none ${isDarkMode ? 'bg-slate-700 text-white' : 'bg-gray-100 text-gray-800'}`}
           />
           <button type="submit" disabled={!inputText.trim() || aiThinking || (chatTab === 'admin' && aiQuota.used >= aiQuota.limit && aiQuota.resetAt > quotaNow)} className="p-2 bg-sky-500 text-white rounded-full hover:bg-sky-600 transition-colors shadow-md shadow-sky-200 disabled:opacity-50"><Send size={20} /></button>
