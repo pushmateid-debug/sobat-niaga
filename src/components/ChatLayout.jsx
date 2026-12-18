@@ -1253,9 +1253,18 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
               })
             )}
             {aiThinking && chatTab === 'admin' && (
-              <div className="flex gap-2 items-end">
-                <div className="w-7 h-7 mb-1 rounded-full bg-gradient-to-br from-sky-400 to-indigo-600 text-white flex items-center justify-center flex-shrink-0"><Sparkles size={13} /></div>
-                <div className={`px-3 py-2 rounded-2xl rounded-tl-none text-xs flex items-center gap-2 ${isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-white text-gray-500'}`}><Loader2 size={14} className="animate-spin text-sky-500" /> Trengdi AI sedang berpikir...</div>
+              <div role="status" aria-live="polite" aria-label="Trengdi AI sedang menyiapkan jawaban" className="flex animate-in fade-in slide-in-from-bottom-1 items-end gap-2 duration-300">
+                <div className="trengdi-ai-orb mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 text-white shadow-md shadow-sky-500/20">
+                  <Sparkles size={15} className="trengdi-ai-sparkle" />
+                </div>
+                <div className={`trengdi-ai-bubble relative max-w-[82%] overflow-hidden rounded-2xl rounded-bl-md border px-3.5 py-2.5 shadow-sm ${isDarkMode ? 'border-slate-700 bg-slate-800/95 text-slate-200' : 'border-slate-100 bg-white text-slate-700'}`}>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold">Trengdi AI</span>
+                    <span className="trengdi-ai-dots inline-flex items-center gap-1" aria-hidden="true"><i /><i /><i /></span>
+                  </div>
+                  <p className={`mt-0.5 text-[11px] ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>Sedang merangkai jawaban</p>
+                  <div className={`trengdi-ai-progress mt-2 h-1 overflow-hidden rounded-full ${isDarkMode ? 'bg-slate-700' : 'bg-slate-100'}`} aria-hidden="true"><span /></div>
+                </div>
               </div>
             )}
             <div ref={messagesEndRef} />
