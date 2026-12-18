@@ -1,12 +1,47 @@
-import React, { useState } from 'react';
-import { Star, ImageOff } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { MapPin, Star, ImageOff } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { db } from '../config/firebase';
+import { get, ref } from 'firebase/database';
+
+const sellerLocationRequests = new Map();
+
+const getSellerLocation = (sellerId) => {
+  if (!sellerId) return Promise.resolve('');
+  if (!sellerLocationRequests.has(sellerId)) {
+    sellerLocationRequests.set(
+      sellerId,
+      get(ref(db, `users/${sellerId}/sellerInfo/storeAddress`))
+        .then((snapshot) => String(snapshot.val() || '').trim())
+        .catch(() => '')
+    );
+  }
+  return sellerLocationRequests.get(sellerId);
+};
 
 const ProductCard = ({ product, onClick, className }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [imageError, setImageError] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [storeLocation, setStoreLocation] = useState(
+    product.storeAddress || product.storeLocation || product.location || ''
+  );
+
+  useEffect(() => {
+    const savedLocation = product.storeAddress || product.storeLocation || product.location;
+    if (savedLocation) {
+      setStoreLocation(savedLocation);
+      return undefined;
+    }
+
+    let isCurrent = true;
+    setStoreLocation('');
+    getSellerLocation(product.sellerId).then((location) => {
+      if (isCurrent) setStoreLocation(location);
+    });
+    return () => { isCurrent = false; };
+  }, [product.location, product.sellerId, product.storeAddress, product.storeLocation]);
 
   return (
     <div 
@@ -37,12 +72,19 @@ const ProductCard = ({ product, onClick, className }) => {
       </div>
       <div className="p-3">
         <h3 className={`text-sm font-bold line-clamp-2 mb-1 h-10 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{product.name}</h3>
-        <p className="font-price text-sm font-black tracking-wide mb-2 text-orange-600 dark:text-orange-400">{product.price}</p>
-        <div className={`flex items-center gap-1 text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-          <Star size={12} className="text-yellow-400 fill-yellow-400" />
-          <span className="font-bold text-orange-600 dark:text-orange-400">{product.rating || '4.8'}</span>
-          <span className="mx-1">•</span>
-          <span>Terjual {product.sold || '0'}</span>
+        <div className="mb-2 flex items-center">
+          <span className="inline-flex items-center gap-1 rounded border border-amber-300/80 px-1.5 py-0.5 text-[10px] font-semibold text-orange-600 dark:border-amber-400/40 dark:text-orange-300">
+            <Star size={11} className="fill-amber-400 text-amber-400" />
+            {product.rating || '4.8'}
+          </span>
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="font-price min-w-0 truncate text-sm font-black tracking-wide text-orange-600 dark:text-orange-400">{product.price}</p>
+          <span className={`shrink-0 text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Terjual {product.sold ?? product.soldCount ?? '0'}</span>
+        </div>
+        <div className={`mt-1 flex min-w-0 items-center gap-1 text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+          <MapPin size={10} className="shrink-0" />
+          <span className="truncate">{storeLocation || 'Lokasi belum diatur'}</span>
         </div>
       </div>
     </div>

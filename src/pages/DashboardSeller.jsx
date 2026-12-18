@@ -553,6 +553,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         sellerId: user.uid, // Penting buat query
         ...(editingProductId ? {} : { moderationStatus: 'pending', moderationSubmittedAt: new Date().toISOString() }),
         storeName: sellerInfo?.storeName || 'Toko',
+        storeAddress: sellerInfo?.storeAddress || products.find((item) => item.id === editingProductId)?.storeAddress || '',
         updatedAt: new Date().toISOString(),
         isActive: productForm.isActive !== undefined ? productForm.isActive : true
       };
