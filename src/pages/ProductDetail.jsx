@@ -662,7 +662,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             </div>
 
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className={`text-2xl font-black md:text-3xl ${isDarkMode ? 'text-amber-300' : 'text-sky-700'}`}>Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
+              <span className="text-2xl font-black text-orange-600 dark:text-orange-400 md:text-3xl">Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
               {Number(product?.originalPrice) > Number(product?.price) && (
                 <>
                   <span className="text-sm text-slate-400 line-through">Rp {Number(product.originalPrice).toLocaleString('id-ID')}</span>

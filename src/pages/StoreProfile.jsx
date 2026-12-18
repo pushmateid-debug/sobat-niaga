@@ -477,7 +477,7 @@ const StoreProfile = ({ sellerId, onBack, onProductClick, currentUserId, onChatC
                             <div className="p-3">
                                 <h3 className={`text-xs md:text-sm font-bold line-clamp-2 mb-1 leading-snug min-h-[2.5em] ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{product.name}</h3>
                                 <div className="flex items-end justify-between mt-2">
-                                    <div className={`font-black text-sm md:text-base mt-1 ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>
+                                    <div className="font-black text-sm md:text-base mt-1 text-orange-600 dark:text-orange-400">
                                         <span className="text-xs font-medium mr-0.5">Rp</span>
                                         <span>{parseInt(product.price).toLocaleString('id-ID')}</span>
                                     </div>
