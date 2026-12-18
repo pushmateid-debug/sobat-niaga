@@ -633,8 +633,23 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   
   // State User & Role
   const [userProfile, setUserProfile] = useState(null);
-  const [isDriverMode, setIsDriverMode] = useState(false);
-  const [activeVehicle, setActiveVehicle] = useState('motor'); // 'motor' | 'mobil' (Status Driver saat ini)
+  const [isDriverMode, setIsDriverMode] = useState(() => {
+    try {
+      const uid = auth.currentUser?.uid;
+      return Boolean(uid && localStorage.getItem(`niagaGoDriverMode:${uid}`) === 'true');
+    } catch {
+      return false;
+    }
+  });
+  const [activeVehicle, setActiveVehicle] = useState(() => {
+    try {
+      const uid = auth.currentUser?.uid;
+      const savedVehicle = uid && localStorage.getItem(`niagaGoVehicle:${uid}`);
+      return savedVehicle === 'mobil' ? 'mobil' : 'motor';
+    } catch {
+      return 'motor';
+    }
+  }); // 'motor' | 'mobil' (Status Driver saat ini)
   const [driverService, setDriverService] = useState('ojek'); // 'ojek' | 'food'
   const [userLocation, setUserLocation] = useState(null); // Lokasi GPS User (Untuk proteksi order jauh)
 
@@ -748,12 +763,16 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     activeChatRef.current = activeChat;
   }, [activeChat]);
 
-  // Keep each account's selected TrengdiGo role after a tab reload or return from
-  // another app. The UID in the key prevents accounts on a shared browser from
-  // inheriting one another's passenger/driver mode.
+  // Restore each account's mode and vehicle after reopening TrengdiGo.
   useEffect(() => {
     if (!userProfile?.uid) return;
-    setIsDriverMode(localStorage.getItem(`niagaGoDriverMode:${userProfile.uid}`) === 'true');
+    try {
+      setIsDriverMode(localStorage.getItem(`niagaGoDriverMode:${userProfile.uid}`) === 'true');
+      const savedVehicle = localStorage.getItem(`niagaGoVehicle:${userProfile.uid}`);
+      if (savedVehicle === 'motor' || savedVehicle === 'mobil') setActiveVehicle(savedVehicle);
+    } catch (error) {
+      console.warn('Preferensi mode TrengdiGo tidak dapat dipulihkan:', error);
+    }
   }, [userProfile?.uid]);
 
   // --- STATE PERFORMA DRIVER ---
@@ -1766,7 +1785,13 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   const handleToggleDriverMode = async () => {
     if (isDriverMode) {
       setIsDriverMode(false);
-      if (userProfile?.uid) localStorage.setItem(`niagaGoDriverMode:${userProfile.uid}`, 'false');
+      if (userProfile?.uid) {
+        try {
+          localStorage.setItem(`niagaGoDriverMode:${userProfile.uid}`, 'false');
+        } catch (error) {
+          console.warn('Preferensi mode pelanggan tidak dapat disimpan:', error);
+        }
+      }
       // Set offline di DB
       if (userProfile?.uid) {
         update(ref(realDb, `drivers_locations/${userProfile.uid}`), { status: 'offline' });
@@ -1823,22 +1848,44 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       }
     }
 
+    let preferredVehicle = activeVehicle;
+    try {
+      const savedVehicle = userProfile?.uid && localStorage.getItem(`niagaGoVehicle:${userProfile.uid}`);
+      if (savedVehicle === 'motor' || savedVehicle === 'mobil') preferredVehicle = savedVehicle;
+    } catch {}
+    const defaultVehicle = inputOptions[preferredVehicle]
+      ? preferredVehicle
+      : (hasMotor ? 'motor' : (hasMobil ? 'mobil' : 'motor'));
+
     const { value } = await Swal.fire({
       title: 'Hari ini narik pakai apa?',
       text: 'Pilih kendaraan yang kamu gunakan hari ini.',
       input: 'radio',
       inputOptions: inputOptions,
-      inputValue: hasMotor ? 'motor' : (hasMobil ? 'mobil' : 'motor'),
+      inputValue: defaultVehicle,
       confirmButtonText: 'Lanjut On-Bid',
       showCancelButton: true,
       cancelButtonText: 'Batal',
-      confirmButtonColor: '#0ea5e9'
+      confirmButtonColor: '#0ea5e9',
+      buttonsStyling: false,
+      customClass: {
+        actions: 'flex w-full flex-row justify-center gap-3',
+        confirmButton: '!visible !opacity-100 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-bold text-white shadow-md hover:bg-sky-700',
+        cancelButton: '!visible !opacity-100 rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-200'
+      }
     });
 
     if (value) {
       setActiveVehicle(value);
       setIsDriverMode(true);
-      if (userProfile?.uid) localStorage.setItem(`niagaGoDriverMode:${userProfile.uid}`, 'true');
+      if (userProfile?.uid) {
+        try {
+          localStorage.setItem(`niagaGoDriverMode:${userProfile.uid}`, 'true');
+          localStorage.setItem(`niagaGoVehicle:${userProfile.uid}`, value);
+        } catch (error) {
+          console.warn('Preferensi driver tidak dapat disimpan:', error);
+        }
+      }
     }
   };
 
@@ -3998,10 +4045,16 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         
         {/* Header Section */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold sm:text-2xl">
-            <Bike className="shrink-0 text-sky-500" size={26} />
-            <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">TrengdiGo</span>
-          </h1>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold sm:text-2xl">
+              <Bike className="shrink-0 text-sky-500" size={26} />
+              <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">TrengdiGo</span>
+            </h1>
+            <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold ${isDriverMode ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${isDriverMode ? 'bg-sky-500' : 'bg-slate-400'}`} />
+              {isDriverMode ? 'Mode Driver' : 'Mode Pelanggan'}
+            </span>
+          </div>
           
           <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
             {/* Performa Driver atau Penumpang */}
@@ -4022,18 +4075,22 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             {userProfile?.role === 'driver' ? (
               <button 
                 onClick={handleToggleDriverMode}
+                aria-pressed={isDriverMode}
+                title={isDriverMode ? 'Pindah ke mode pelanggan' : 'Masuk ke mode driver'}
                 className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all ${isDriverMode ? 'bg-sky-500 text-white border-sky-500 shadow-md shadow-sky-500/20' : (isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-500 hover:bg-gray-100')}`}
               >
-                {isDriverMode ? 'Mode Driver' : 'Mode Penumpang'}
+                {isDriverMode ? 'Masuk Mode Pelanggan' : 'Masuk Mode Driver'}
               </button>
             ) : (
             // Tombol Daftar Driver
             latestReg?.status === 'approved' ? (
               <button 
                 onClick={handleToggleDriverMode}
+                aria-pressed={isDriverMode}
+                title={isDriverMode ? 'Pindah ke mode pelanggan' : 'Masuk ke mode driver'}
                 className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all ${isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-500 hover:bg-gray-100'}`}
               >
-                Masuk Mode Driver
+                {isDriverMode ? 'Masuk Mode Pelanggan' : 'Masuk Mode Driver'}
               </button>
             ) :
             latestReg?.status === 'pending' ? (
