@@ -645,8 +645,8 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
               <h1 className={`mt-3 text-xl font-bold leading-snug md:text-3xl ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{product?.name || 'Nama Produk'}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-400">
                 {hasProductRating && (
-                  <button type="button" onClick={() => { setActiveTab('review'); document.getElementById('product-detail-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} aria-label="Lihat ulasan produk" className="inline-flex items-center gap-1.5 rounded-md border border-amber-300/80 bg-amber-50/40 px-2 py-1 font-semibold text-orange-600 dark:border-amber-400/30 dark:bg-amber-400/5 dark:text-orange-300">
-                    <Star size={16} fill="currentColor" className="text-amber-500" />
+                  <button type="button" onClick={() => { setActiveTab('review'); document.getElementById('product-detail-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} aria-label="Lihat ulasan produk" className="inline-flex items-center gap-1.5 rounded-md border border-amber-300/80 bg-amber-50/40 px-2 py-1 font-semibold text-[#EE4D2D] dark:border-amber-400/30 dark:bg-amber-400/5">
+                    <Star size={16} fill="currentColor" />
                     <span>{Number(product?.rating || (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length)).toFixed(1)}</span>
                     <span className="font-normal text-slate-500 underline underline-offset-2">({formatReviewCount(reviewCount)} Ulasan)</span>
                   </button>
@@ -662,7 +662,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             </div>
 
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className="text-2xl font-black text-orange-600 dark:text-orange-400 md:text-3xl">Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
+              <span className="text-2xl font-black text-[#EE4D2D] md:text-3xl">Rp {Number(product?.price || 0).toLocaleString('id-ID')}</span>
               {Number(product?.originalPrice) > Number(product?.price) && (
                 <>
                   <span className="text-sm text-slate-400 line-through">Rp {Number(product.originalPrice).toLocaleString('id-ID')}</span>
@@ -825,7 +825,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                               <p className="truncate text-sm font-semibold">{review.buyerName || 'Pembeli'}</p>
                               {review.createdAt && <p className="text-xs text-slate-500">{new Date(review.createdAt).toLocaleDateString('id-ID')}</p>}
                             </div>
-                            <span className="flex items-center gap-1 text-sm font-bold text-amber-500"><Star size={14} fill="currentColor" /> {Number(review.rating || 0)}</span>
+                            <span className="flex items-center gap-1 text-sm font-bold text-[#EE4D2D]"><Star size={14} fill="currentColor" /> {Number(review.rating || 0)}</span>
                           </div>
                           {review.comment && <p className="mt-3 whitespace-pre-line text-sm leading-5 text-slate-500">{review.comment}</p>}
                           {reviewImages.length > 0 && <div className="mt-3 flex gap-2">{reviewImages.map((imageUrl, index) => <img key={`${imageUrl}-${index}`} src={imageUrl} alt="Foto ulasan" className="h-16 w-16 rounded-lg object-cover" />)}</div>}

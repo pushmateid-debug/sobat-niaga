@@ -129,7 +129,7 @@ const SkinCare = ({ onBack, products, onProductClick }) => {
                     
                     <div className="flex items-end justify-between mb-2">
                       <div>
-                        <div className="font-black text-sm md:text-base mt-1 text-orange-600 dark:text-orange-400">
+                        <div className="font-black text-sm md:text-base mt-1 text-[#EE4D2D]">
                           <span className="text-xs font-medium mr-0.5">Rp</span>
                           <span>{(parseInt(product.price) || 0).toLocaleString('id-ID')}</span>
                         </div>

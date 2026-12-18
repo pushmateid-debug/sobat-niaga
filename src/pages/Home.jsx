@@ -1638,7 +1638,7 @@ const Home = ({ initialView = 'home' }) => {
                                 </div>
                                 <div className="space-y-1.5">
                                     <p className={`text-xs md:text-sm font-bold line-clamp-2 leading-snug ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{product.name}</p>
-                                    <div className="font-black text-sm md:text-base mt-1 text-orange-600 dark:text-orange-400">
+                                    <div className="font-black text-sm md:text-base mt-1 text-[#EE4D2D]">
                                         <span className="text-xs font-medium mr-0.5">Rp</span>
                                         <span>{parseInt(product.price).toLocaleString('id-ID')}</span>
                                     </div>
@@ -1810,7 +1810,7 @@ const Home = ({ initialView = 'home' }) => {
                 </div>
                 <div className="text-center w-full">
                   <p className={`text-sm font-bold line-clamp-1 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{product.name}</p>
-                  <div className="font-black text-sm md:text-base mt-1 text-orange-600 dark:text-orange-400">
+                  <div className="font-black text-sm md:text-base mt-1 text-[#EE4D2D]">
                     <span className="text-xs font-medium mr-0.5">Rp</span>
                     <span>{parseInt(product.price).toLocaleString('id-ID')}</span>
                   </div>

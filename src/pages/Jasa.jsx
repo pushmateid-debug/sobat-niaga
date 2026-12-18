@@ -63,7 +63,7 @@ const Jasa = ({ onBack, products = [], onProductClick }) => {
                         <div className="flex items-center justify-between mt-2">
                             <div>
                                 <p className={`text-[10px] ${isDarkMode ? 'text-gray-500' : 'text-gray-400'}`}>Mulai dari</p>
-                                <div className="font-black text-sm md:text-base mt-1 text-orange-600 dark:text-orange-400">
+                                <div className="font-black text-sm md:text-base mt-1 text-[#EE4D2D]">
                                     <span className="text-xs font-medium mr-0.5">Rp</span>
                                     <span>{parseInt(item.price).toLocaleString('id-ID')}</span>
                                 </div>

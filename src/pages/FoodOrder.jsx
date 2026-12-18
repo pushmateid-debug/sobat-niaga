@@ -106,7 +106,7 @@ const FoodOrder = ({ onBack, products, onProductClick }) => {
                           </div>
                           <div className="flex items-center justify-between">
                               <div>
-                                  <div className="font-black text-sm md:text-base mt-1 text-orange-600 dark:text-orange-400">
+                                  <div className="font-black text-sm md:text-base mt-1 text-[#EE4D2D]">
                                       <span className="text-xs font-medium mr-0.5">Rp</span>
                                       <span>{parseInt(item.price).toLocaleString('id-ID')}</span>
                                   </div>

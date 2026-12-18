@@ -475,7 +475,7 @@ const UserPublicProfile = ({ userId, currentUserId, onBack, onVideoClick, onChat
                 </div>
                 <div className="p-3">
                   <h4 className={`text-xs font-bold line-clamp-1 mb-1 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{p.name}</h4>
-                  <div className="font-black text-sm md:text-base mt-1 text-orange-600 dark:text-orange-400">
+                  <div className="font-black text-sm md:text-base mt-1 text-[#EE4D2D]">
                     <span className="text-xs font-medium mr-0.5">Rp</span>
                     <span>{parseInt(p.price).toLocaleString('id-ID')}</span>
                   </div>
