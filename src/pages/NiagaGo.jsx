@@ -757,7 +757,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       const requests = snapshot.docs
         .map((withdrawalDoc) => ({ id: withdrawalDoc.id, ...withdrawalDoc.data() }))
         .filter((request) => request.source === 'trengdi_go_driver')
-        .sort((a, b) => new Date(b.createdAtClient || b.approvedAt || 0) - new Date(a.createdAtClient || a.approvedAt || 0));
+        .sort((a, b) => (getTimestampMillis(b.createdAt) || getTimestampMillis(b.createdAtClient)) - (getTimestampMillis(a.createdAt) || getTimestampMillis(a.createdAtClient)));
       setDriverWithdrawals(requests);
     }, (error) => console.error('Gagal memuat riwayat penarikan driver:', error));
     return () => unsubscribe();
@@ -3716,6 +3716,36 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     return { totalOrders, totalGross, totalNet, totalDistance: totalDistance.toFixed(1) };
   }, [filteredEarnings]);
 
+  if (viewMode === 'withdrawal-history' && isDriverMode) {
+    return (
+      <div className={`min-h-screen p-4 pb-24 ${isDarkMode ? 'bg-slate-900 text-white' : 'bg-gray-50 text-gray-800'}`}>
+        <div className="mx-auto max-w-lg space-y-4">
+          <div className="flex items-center gap-3">
+            <button type="button" aria-label="Kembali" onClick={() => setViewMode('main')} className={`rounded-full p-2 ${isDarkMode ? 'bg-slate-800' : 'bg-white shadow-sm'}`}><ArrowLeft size={22} /></button>
+            <h1 className="text-xl font-bold">Riwayat Penarikan</h1>
+          </div>
+          {driverWithdrawals.length === 0 && <p className="rounded-xl p-4 text-sm text-gray-500">Belum ada riwayat penarikan.</p>}
+          {driverWithdrawals.map((request) => {
+            const time = getTimestampMillis(request.createdAt) || getTimestampMillis(request.createdAtClient);
+            const status = request.status === 'approved' ? 'Disetujui & ditransfer' : request.status === 'rejected' ? 'Ditolak' : request.status === 'processing' ? 'Sedang diproses admin' : 'Menunggu admin';
+            return (
+              <article key={request.id} className={`space-y-2 rounded-2xl border p-4 ${isDarkMode ? 'border-slate-700 bg-slate-800' : 'border-gray-200 bg-white'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold">{formatRupiah(request.amount)}</h2>
+                  <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-800">{status}</span>
+                </div>
+                <p className="text-sm">Tanggal dan jam · {time ? new Date(time).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : 'Belum tersedia'}</p>
+                <p className="break-all text-sm">ID transaksi · <span className="font-mono">{request.id}</span></p>
+                <p className="text-sm">Tujuan · {request.bank || '-'} {request.number || ''}</p>
+                {request.proofUrl ? <a href={request.proofUrl} target="_blank" rel="noreferrer" className="inline-block rounded-lg bg-sky-600 px-3 py-2 text-sm font-bold text-white">Lihat bukti transfer</a> : <p className="text-xs text-gray-500">Bukti transfer belum tersedia.</p>}
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   // --- RENDER PERFORMA PENUMPANG (RATING & KOMENTAR SAJA) ---
   if (viewMode === 'performa' && !isDriverMode) {
     return (
@@ -4309,23 +4339,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 </div>
               </form>
             )}
-            {driverWithdrawals.length > 0 && (
-              <div className="mt-3 space-y-2">
-                <p className="text-[11px] font-bold text-sky-100">Riwayat penarikan</p>
-                {driverWithdrawals.slice(0, 3).map((request) => {
-                  const statusLabel = request.status === 'approved' ? 'Disetujui & ditransfer' : request.status === 'rejected' ? 'Ditolak' : request.status === 'processing' ? 'Sedang diproses admin' : 'Menunggu admin';
-                  return (
-                    <div key={request.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/10 px-3 py-2 text-[10px]">
-                      <div className="min-w-0">
-                        <p className="font-bold">{formatRupiah(request.amount)}</p>
-                        <p className="truncate text-sky-100">{statusLabel} · ID {request.id.slice(-7).toUpperCase()}</p>
-                      </div>
-                      {request.proofUrl && <a href={request.proofUrl} target="_blank" rel="noreferrer" className="shrink-0 rounded-md bg-white/15 px-2 py-1 font-bold hover:bg-white/25">Bukti transfer</a>}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <button type="button" onClick={() => setViewMode('withdrawal-history')} className="mt-3 flex w-full items-center justify-between rounded-lg px-1 py-2 text-xs font-bold text-sky-100 hover:text-white">
+              <span className="flex items-center gap-2"><Clock size={16} /> Riwayat penarikan</span><ChevronRight size={16} />
+            </button>
             </div>
           </div>
         )}

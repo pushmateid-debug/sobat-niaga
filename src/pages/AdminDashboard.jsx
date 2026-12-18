@@ -3150,36 +3150,44 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
               <h2 className="text-2xl font-bold mb-6">Ringkasan Hari Ini</h2>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={() => setActiveTab('transactions')} className="flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-3 text-sm font-bold text-white hover:bg-sky-700">
+                  <ShoppingBag size={18} /> Verifikasi Transaksi <span className="rounded-full bg-white/20 px-2 py-0.5">{stats.pendingTransactions + niagaOrdersToVerify.length}</span>
+                </button>
+                <button type="button" onClick={() => setActiveTab('transactions')} className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold ${isDarkMode ? 'border-slate-700 bg-slate-800' : 'border-gray-200 bg-white'}`}>
+                  <FileText size={18} /> Data Transaksi
+                </button>
+              </div>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                <button type="button" onClick={() => setActiveTab('transactions')} className={`text-left p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
                   <div className="flex justify-between items-start mb-2">
                     <div className="p-2 bg-blue-50 text-blue-600 rounded-lg dark:bg-blue-900/30 dark:text-blue-400"><ShoppingBag size={20} /></div>
                   </div>
                   <p className="text-xs text-gray-500">Total Transaksi</p>
                   <h3 className="text-lg font-bold">{transactions.length}</h3>
-                </div>
-                <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                </button>
+                <button type="button" onClick={() => setActiveTab('finance')} className={`text-left p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
                   <div className="flex justify-between items-start mb-2">
                     <div className="p-2 bg-green-50 text-green-600 rounded-lg dark:bg-green-900/30 dark:text-green-400"><DollarSign size={20} /></div>
                   </div>
                   <p className="text-xs text-gray-500">Profit Admin</p>
                   <h3 className="text-lg font-bold text-green-600">Rp {financeSummary.totalProfit.toLocaleString('id-ID')}</h3>
-                </div>
-                <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                </button>
+                <button type="button" onClick={() => setActiveTab('drivers')} className={`text-left p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
                   <div className="flex justify-between items-start mb-2">
                     <div className="p-2 bg-orange-50 text-orange-600 rounded-lg dark:bg-orange-900/30 dark:text-orange-400"><Bike size={20} /></div>
                     {driverRequests.length > 0 && <span className="text-[10px] font-bold text-red-500 bg-red-50 px-1.5 py-0.5 rounded">{driverRequests.length}</span>}
                   </div>
                   <p className="text-xs text-gray-500">Driver Pending</p>
                   <h3 className="text-lg font-bold">{driverRequests.length}</h3>
-                </div>
-                <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+                </button>
+                <button type="button" onClick={() => setActiveTab('chat')} className={`text-left p-4 rounded-xl border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'}`}>
                   <div className="flex justify-between items-start mb-2">
                     <div className="p-2 bg-purple-50 text-purple-600 rounded-lg dark:bg-purple-900/30 dark:text-purple-400"><MessageCircle size={20} /></div>
                   </div>
                   <p className="text-xs text-gray-500">Pesan Baru</p>
                   <h3 className="text-lg font-bold">{stats.unreadMessages}</h3>
-                </div>
+                </button>
               </div>
 
               {/* Grafik Penjualan (Stockbit Style) */}
