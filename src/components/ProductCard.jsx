@@ -40,7 +40,7 @@ const ProductCard = ({ product, onClick, className }) => {
         <p className={`font-price text-sm font-black tracking-wide mb-2 ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>{product.price}</p>
         <div className={`flex items-center gap-1 text-[10px] ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
           <Star size={12} className="text-yellow-400 fill-yellow-400" />
-          <span>{product.rating || '4.8'}</span>
+          <span className="font-bold text-orange-600 dark:text-orange-400">{product.rating || '4.8'}</span>
           <span className="mx-1">•</span>
           <span>Terjual {product.sold || '0'}</span>
         </div>

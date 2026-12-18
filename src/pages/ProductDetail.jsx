@@ -645,8 +645,8 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
               <h1 className={`mt-3 text-xl font-bold leading-snug md:text-3xl ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{product?.name || 'Nama Produk'}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-400">
                 {hasProductRating && (
-                  <button type="button" onClick={() => { setActiveTab('review'); document.getElementById('product-detail-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} aria-label="Lihat ulasan produk" className="inline-flex items-center gap-1.5 font-semibold text-amber-500">
-                    <Star size={16} fill="currentColor" />
+                  <button type="button" onClick={() => { setActiveTab('review'); document.getElementById('product-detail-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} aria-label="Lihat ulasan produk" className="inline-flex items-center gap-1.5 rounded-md border border-amber-300/80 bg-amber-50/40 px-2 py-1 font-semibold text-orange-600 dark:border-amber-400/30 dark:bg-amber-400/5 dark:text-orange-300">
+                    <Star size={16} fill="currentColor" className="text-amber-500" />
                     <span>{Number(product?.rating || (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length)).toFixed(1)}</span>
                     <span className="font-normal text-slate-500 underline underline-offset-2">({formatReviewCount(reviewCount)} Ulasan)</span>
                   </button>
