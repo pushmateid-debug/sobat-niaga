@@ -7,6 +7,7 @@ const ADMIN_EMAIL = 'pushmate.id@gmail.com';
 const ADMIN_FOLDERS = new Set([
   'sobatniaga/admin', 'sobatniaga/assets', 'sobatniaga/banners',
   'sobatniaga/login', 'sobatniaga/payouts', 'sobatniaga/promo-popup',
+  'sobatniaga/niagago/withdrawals',
 ]);
 const USER_FOLDERS = new Set([
   'sobatniaga/drivers', 'sobatniaga/payment_proofs', 'sobatniaga/products',
