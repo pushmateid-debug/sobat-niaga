@@ -75,6 +75,28 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ─── TRENGDIGO DRIVER WITHDRAWALS ────────────────────────────────────────
+    match /withdrawals/{withdrawalId} {
+      // Driver hanya dapat melihat pengajuan miliknya; admin memantau antrean.
+      allow read: if isAuth() && (isAdmin() || resource.data.userId == uid());
+
+      // Pengajuan baru selalu dibuat sebagai pending dan tidak mengurangi saldo.
+      allow create: if isAuth()
+        && request.resource.data.userId == uid()
+        && request.resource.data.driverId == uid()
+        && request.resource.data.source == 'trengdi_go_driver'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.amount % 1 == 0
+        && request.resource.data.bank is string
+        && request.resource.data.number is string
+        && request.resource.data.name is string;
+
+      // Hanya admin yang dapat memproses, menyetujui, atau menolak pencairan.
+      allow update, delete: if isAdmin();
+    }
+
     // ─── TRENGDI VIDEO REELS ──────────────────────────────────────────────────
     match /niaga_reels/{videoId} {
       // Reels are public content; signed-in users can post their own video.

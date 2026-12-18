@@ -725,6 +725,12 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   const [withdrawData, setWithdrawData] = useState({ bank: '', number: '', name: '', amount: '' });
   const [withdrawReceipt, setWithdrawReceipt] = useState(null);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [driverWithdrawals, setDriverWithdrawals] = useState([]);
+  const pendingDriverWithdrawalTotal = driverWithdrawals
+    .filter((item) => ['pending', 'processing'].includes(item.status))
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const currentDriverBalance = Number(userProfile?.balance || 0);
+  const availableForWithdrawal = Math.max(0, currentDriverBalance - pendingDriverWithdrawalTotal);
   const [receiptLogo, setReceiptLogo] = useState(null);
   const withdrawReceiptRef = useRef(null);
 
@@ -740,6 +746,22 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     };
     loadReceiptLogo();
   }, []);
+
+  useEffect(() => {
+    if (!userProfile?.uid) {
+      setDriverWithdrawals([]);
+      return undefined;
+    }
+    const requestsQuery = query(collection(dbFirestore, 'withdrawals'), where('userId', '==', userProfile.uid));
+    const unsubscribe = onSnapshot(requestsQuery, (snapshot) => {
+      const requests = snapshot.docs
+        .map((withdrawalDoc) => ({ id: withdrawalDoc.id, ...withdrawalDoc.data() }))
+        .filter((request) => request.source === 'trengdi_go_driver')
+        .sort((a, b) => new Date(b.createdAtClient || b.approvedAt || 0) - new Date(a.createdAtClient || a.approvedAt || 0));
+      setDriverWithdrawals(requests);
+    }, (error) => console.error('Gagal memuat riwayat penarikan driver:', error));
+    return () => unsubscribe();
+  }, [userProfile?.uid]);
 
   // State Registration Driver
   const [viewMode, setViewMode] = useState('main'); // 'main' | 'register' | 'performa'
@@ -3202,14 +3224,13 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   // 6. Driver Tarik Saldo
   const handleWithdraw = async (e) => {
     e.preventDefault();
-    const balance = Number(userProfile?.balance || 0);
     const amount = Number(withdrawData.amount);
-    if (balance <= 0) {
+    if (currentDriverBalance <= 0) {
       setShowWithdraw(false);
       Swal.fire('Saldo masih kosong', 'Saldo Trengdi Go kamu belum tersedia untuk ditarik.', 'info');
       return;
     }
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!Number.isInteger(amount) || amount <= 0) {
       Swal.fire('Nominal belum benar', 'Masukkan jumlah penarikan yang valid.', 'warning');
       return;
     }
@@ -3217,8 +3238,8 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       Swal.fire('Data tujuan belum lengkap', 'Lengkapi bank atau e-wallet, nomor tujuan, dan nama pemilik.', 'warning');
       return;
     }
-    if (balance < amount) {
-      Swal.fire('Gagal', 'Saldo tidak cukup.', 'error');
+    if (availableForWithdrawal < amount) {
+      Swal.fire('Saldo tersedia tidak cukup', 'Kurangi nominal atau tunggu pengajuan sebelumnya selesai. Saldo yang sedang diproses tidak bisa diajukan dua kali.', 'error');
       return;
     }
     
@@ -3227,6 +3248,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       const createdAt = new Date();
       const withdrawalDoc = await addDoc(collection(dbFirestore, 'withdrawals'), {
         userId: userProfile.uid,
+        driverId: userProfile.uid,
         userName: userProfile.displayName,
         bank: withdrawData.bank.trim(),
         number: withdrawData.number.trim(),
@@ -3237,11 +3259,32 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         createdAtClient: createdAt.toISOString(),
         source: 'trengdi_go_driver'
       });
-      
-      // Kurangi saldo (Simulasi)
-      await update(ref(realDb, `users/${userProfile.uid}`), {
-        balance: balance - amount
-      });
+
+      // Pengajuan hanya masuk antrean; saldo tersedia tetap utuh sampai admin
+      // mengonfirmasi transfer dan menyelesaikan pencairan.
+      const notice = {
+        status: 'unread',
+        createdAt: createdAt.getTime(),
+        withdrawalId: withdrawalDoc.id,
+        targetView: 'niagago',
+        type: 'info'
+      };
+      await Promise.allSettled([
+        push(ref(realDb, 'notifications'), {
+          ...notice,
+          recipientId: userProfile.uid,
+          title: 'Penarikan sedang diproses',
+          message: `Pengajuan ${formatRupiah(amount)} sudah masuk antrean admin. Saldo kamu belum dipotong.`
+        }),
+        push(ref(realDb, 'notifications'), {
+          ...notice,
+          recipientId: 'admin',
+          targetView: 'admin-dashboard',
+          adminTab: 'drivers',
+          title: 'Pengajuan tarik saldo driver',
+          message: `${userProfile.displayName || 'Driver'} (${userProfile.uid}) mengajukan ${formatRupiah(amount)}. Periksa Verifikasi Driver.`
+        })
+      ]);
 
       setWithdrawReceipt({
         id: withdrawalDoc.id,
@@ -3249,7 +3292,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         bank: withdrawData.bank.trim(),
         number: withdrawData.number.trim(),
         name: withdrawData.name.trim(),
-        balanceAfter: balance - amount,
+        availableBalance: currentDriverBalance,
         createdAt: createdAt.toISOString(),
         status: 'Menunggu diproses'
       });
@@ -4216,11 +4259,25 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 <Wallet size={24} className="text-white" />
               </div>
             </div>
+
+            <div className="mb-3 rounded-xl border border-white/20 bg-white/10 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-medium text-sky-100">Dana sedang diproses</p>
+                <p className="text-lg font-extrabold tabular-nums">{formatRupiah(pendingDriverWithdrawalTotal)}</p>
+                </div>
+                <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold">{driverWithdrawals.filter(item => ['pending', 'processing'].includes(item.status)).length} pengajuan</span>
+              </div>
+            </div>
             
             {!showWithdraw ? (
               <button onClick={() => {
                 if (Number(userProfile?.balance || 0) <= 0) {
                   Swal.fire('Saldo masih kosong', 'Saldo Trengdi Go kamu belum tersedia untuk ditarik.', 'info');
+                  return;
+                }
+                if (availableForWithdrawal <= 0) {
+                  Swal.fire('Saldo sedang diproses', 'Semua saldo kamu saat ini masih berada di antrean penarikan.', 'info');
                   return;
                 }
                 setWithdrawData({ bank: '', number: '', name: '', amount: '' });
@@ -4234,16 +4291,16 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   <p className="text-sm font-bold">Ajukan tarik saldo</p>
                   <button type="button" aria-label="Tutup form tarik saldo" onClick={() => setShowWithdraw(false)} className="rounded-full p-1 hover:bg-white/15"><X size={16} /></button>
                 </div>
-                <p className="text-[11px] text-sky-100">Saldo tersedia: <b>{formatRupiah(userProfile?.balance || 0)}</b></p>
+                <p className="text-[11px] text-sky-100">Saldo saat ini: <b>{formatRupiah(currentDriverBalance)}</b> · Maksimal pengajuan baru: <b>{formatRupiah(availableForWithdrawal)}</b></p>
                 <input placeholder="Nama Bank / E-Wallet" value={withdrawData.bank} onChange={e => setWithdrawData({...withdrawData, bank: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
                 <input placeholder="Nomor Rekening / E-Wallet" value={withdrawData.number} onChange={e => setWithdrawData({...withdrawData, number: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
                 <input placeholder="Nama pemilik rekening" value={withdrawData.name} onChange={e => setWithdrawData({...withdrawData, name: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
                 <div>
                   <label htmlFor="trengdiGoWithdrawAmount" className="mb-1 block text-[11px] font-semibold text-sky-100">Jumlah penarikan</label>
-                  <input id="trengdiGoWithdrawAmount" type="number" inputMode="numeric" min="1" max={Number(userProfile?.balance || 0)} step="1" placeholder="Masukkan nominal" value={withdrawData.amount} onChange={e => setWithdrawData({...withdrawData, amount: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
+                  <input id="trengdiGoWithdrawAmount" type="number" inputMode="numeric" min="1" max={availableForWithdrawal} step="1" placeholder="Masukkan nominal" value={withdrawData.amount} onChange={e => setWithdrawData({...withdrawData, amount: e.target.value})} className="w-full p-2.5 rounded-lg text-sm text-gray-800 outline-none" required />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setWithdrawData(data => ({ ...data, amount: String(userProfile?.balance || 0) }))} className="rounded-lg border border-white/40 bg-white/10 py-2 text-xs font-bold text-white hover:bg-white/20">Tarik semua</button>
+                  <button type="button" onClick={() => setWithdrawData(data => ({ ...data, amount: String(availableForWithdrawal) }))} className="rounded-lg border border-white/40 bg-white/10 py-2 text-xs font-bold text-white hover:bg-white/20">Tarik semua</button>
                   <button type="button" onClick={() => document.getElementById('trengdiGoWithdrawAmount')?.focus()} className="rounded-lg border border-white/40 bg-white/10 py-2 text-xs font-bold text-white hover:bg-white/20">Tarik sebagian</button>
                 </div>
                 <div className="flex gap-2 pt-1">
@@ -4251,6 +4308,23 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   <button type="submit" disabled={isWithdrawing} className="flex-1 rounded-lg bg-green-500 py-2.5 text-xs font-bold text-white hover:bg-green-600 disabled:cursor-wait disabled:opacity-70">{isWithdrawing ? 'Memproses...' : 'Tarik saldo'}</button>
                 </div>
               </form>
+            )}
+            {driverWithdrawals.length > 0 && (
+              <div className="mt-3 space-y-2">
+                <p className="text-[11px] font-bold text-sky-100">Riwayat penarikan</p>
+                {driverWithdrawals.slice(0, 3).map((request) => {
+                  const statusLabel = request.status === 'approved' ? 'Disetujui & ditransfer' : request.status === 'rejected' ? 'Ditolak' : request.status === 'processing' ? 'Sedang diproses admin' : 'Menunggu admin';
+                  return (
+                    <div key={request.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/10 px-3 py-2 text-[10px]">
+                      <div className="min-w-0">
+                        <p className="font-bold">{formatRupiah(request.amount)}</p>
+                        <p className="truncate text-sky-100">{statusLabel} · ID {request.id.slice(-7).toUpperCase()}</p>
+                      </div>
+                      {request.proofUrl && <a href={request.proofUrl} target="_blank" rel="noreferrer" className="shrink-0 rounded-md bg-white/15 px-2 py-1 font-bold hover:bg-white/25">Bukti transfer</a>}
+                    </div>
+                  );
+                })}
+              </div>
             )}
             </div>
           </div>
@@ -5309,7 +5383,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 <div className="flex justify-between gap-4"><span className="text-slate-500">Waktu pengajuan</span><span className="text-right font-semibold">{new Date(withdrawReceipt.createdAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</span></div>
                 <div className="flex justify-between gap-4"><span className="text-slate-500">Tujuan pencairan</span><span className="text-right font-bold">{withdrawReceipt.bank}<br />{withdrawReceipt.number}</span></div>
                 <div className="flex justify-between gap-4"><span className="text-slate-500">Atas nama</span><span className="text-right font-bold">{withdrawReceipt.name}</span></div>
-                <div className="flex justify-between gap-4"><span className="text-slate-500">Sisa saldo</span><span className="text-right font-bold">{formatRupiah(withdrawReceipt.balanceAfter)}</span></div>
+                <div className="flex justify-between gap-4"><span className="text-slate-500">Saldo tersedia</span><span className="text-right font-bold">{formatRupiah(withdrawReceipt.availableBalance)}</span></div>
               </div>
               <div className="pt-4 text-center">
                 <p className="text-[10px] leading-relaxed text-slate-400">Permintaan penarikan sudah dicatat. Dana akan diproses oleh admin sesuai antrean.</p>

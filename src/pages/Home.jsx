@@ -909,6 +909,10 @@ const Home = ({ initialView = 'home' }) => {
     if (notif.status === 'unread') {
       update(ref(db, `notifications/${notif.id}`), { status: 'read' });
     }
+
+    if (notif.adminTab) {
+      try { localStorage.setItem('adminDashboardInitialTab', notif.adminTab); } catch (error) { /* tab selection is a convenience only */ }
+    }
     
     // Reset Highlight
     setHighlightOrderId(null);

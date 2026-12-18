@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { dbFirestore, db as realDb, auth, storage } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
-import { collection, query as queryFirestore, where, onSnapshot, doc, updateDoc, orderBy, limit, setDoc, getDoc } from 'firebase/firestore';
+import { collection, query as queryFirestore, where, onSnapshot, doc, updateDoc, orderBy, limit, setDoc, getDoc, runTransaction as runFirestoreTransaction } from 'firebase/firestore';
 import { ref, update, onValue, push, serverTimestamp, get, query as realQuery, orderByChild, equalTo, remove, runTransaction, set, child } from 'firebase/database'; // Import ref, update, onValue, push, serverTimestamp, get, query, orderByChild, equalTo, remove, runTransaction, set, child
 import Swal from 'sweetalert2';
 import Cropper from 'react-cropper';
@@ -152,7 +152,15 @@ const AdminDashboard = ({ onBack, user }) => {
     );
   }
 
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const requestedTab = localStorage.getItem('adminDashboardInitialTab');
+      if (requestedTab) localStorage.removeItem('adminDashboardInitialTab');
+      return requestedTab || 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
+  });
   
   // State Stats (Dipindahkan ke paling atas agar tidak ReferenceError)
   const [stats, setStats] = useState({
@@ -215,6 +223,9 @@ const AdminDashboard = ({ onBack, user }) => {
 
   // State Drivers
   const [driverRequests, setDriverRequests] = useState([]);
+  const [driverWithdrawalRequests, setDriverWithdrawalRequests] = useState([]);
+  const [driverWithdrawalProofs, setDriverWithdrawalProofs] = useState({});
+  const [processingDriverWithdrawalId, setProcessingDriverWithdrawalId] = useState(null);
   const [orders, setOrders] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [marketplaceSales, setMarketplaceSales] = useState([]);
@@ -971,6 +982,18 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const q = queryFirestore(collection(dbFirestore, 'withdrawals'), where('source', '==', 'trengdi_go_driver'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const requests = snapshot.docs
+        .map((withdrawalDoc) => ({ id: withdrawalDoc.id, ...withdrawalDoc.data() }))
+        .filter((request) => request.status === 'pending')
+        .sort((a, b) => new Date(a.createdAtClient || 0) - new Date(b.createdAtClient || 0));
+      setDriverWithdrawalRequests(requests);
+    }, (error) => console.error('Gagal memuat antrean penarikan driver:', error));
+    return () => unsubscribe();
+  }, []);
+
   // Fetch TrengdiGo Orders Pending Verification (Firestore)
   useEffect(() => {
     const q = queryFirestore(collection(dbFirestore, 'ojek_orders'), where('status', '==', 'paid'));
@@ -1524,6 +1547,186 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         console.error(error);
         Swal.fire('Error', 'Gagal menolak pendaftaran.', 'error');
       }
+    }
+  };
+
+  const handleApproveDriverWithdrawal = async (req) => {
+    const proofFile = driverWithdrawalProofs[req.id];
+    if (!proofFile) {
+      Swal.fire('Bukti transfer wajib', 'Unggah bukti transfer yang sudah diverifikasi sebelum menyelesaikan pencairan.', 'warning');
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(proofFile.type) || proofFile.size > 10 * 1024 * 1024) {
+      Swal.fire('File bukti tidak valid', 'Pilih gambar JPG, PNG, atau WebP maksimal 10 MB.', 'warning');
+      return;
+    }
+    const amount = Number(req.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || !req.userId) {
+      Swal.fire('Data pengajuan tidak valid', 'Nominal atau ID driver pada pengajuan ini tidak valid.', 'error');
+      return;
+    }
+
+    const confirmation = await Swal.fire({
+      title: 'Transfer sudah dilakukan?',
+      text: `Saldo ${req.userName || 'driver'} (${req.userId}) akan dipotong ${formatRupiah(amount)} setelah bukti transfer disimpan.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Ya, cairkan & setujui',
+      cancelButtonText: 'Cek lagi',
+      confirmButtonColor: '#10b981'
+    });
+    if (!confirmation.isConfirmed) return;
+
+    setProcessingDriverWithdrawalId(req.id);
+    let requestClaimed = false;
+    let balanceDeducted = false;
+    let payoutLogRef = null;
+    let proofUrl = null;
+    const requestRef = doc(dbFirestore, 'withdrawals', req.id);
+    try {
+      const claimed = await runFirestoreTransaction(dbFirestore, async (transaction) => {
+        const currentRequest = await transaction.get(requestRef);
+        if (!currentRequest.exists() || currentRequest.data().status !== 'pending') return false;
+        transaction.update(requestRef, {
+          status: 'processing',
+          processingAt: new Date().toISOString(),
+          processingBy: user?.uid || 'admin'
+        });
+        return true;
+      });
+      if (!claimed) throw new Error('Pengajuan ini sudah diproses admin lain atau statusnya sudah berubah.');
+      requestClaimed = true;
+
+      proofUrl = await uploadCloudinaryFile(proofFile, 'sobatniaga/niagago/withdrawals');
+      await updateDoc(requestRef, { proofUrl });
+
+      const balanceRef = ref(realDb, `users/${req.userId}/balance`);
+      const balanceResult = await runTransaction(balanceRef, (currentBalance) => {
+        const current = Number(currentBalance || 0);
+        if (current < amount) return;
+        return current - amount;
+      }, { applyLocally: false });
+
+      if (!balanceResult.committed) {
+        await updateDoc(requestRef, { status: 'pending', processingAt: null, processingBy: null });
+        requestClaimed = false;
+        throw new Error('Saldo tersedia driver sudah tidak cukup untuk jumlah pengajuan ini.');
+      }
+      balanceDeducted = true;
+
+      payoutLogRef = push(ref(realDb, 'admin/payouts'));
+      await set(payoutLogRef, {
+        driverId: req.userId,
+        userId: req.userId,
+        storeName: req.userName || 'Driver Trengdi Go',
+        amount,
+        createdAt: serverTimestamp(),
+        adminId: user?.uid || 'admin',
+        source: 'trengdi_go_driver',
+        withdrawalId: req.id,
+        proofUrl,
+        note: 'Pencairan saldo driver Trengdi Go'
+      });
+
+      await updateDoc(requestRef, {
+        status: 'approved',
+        proofUrl,
+        approvedAt: new Date().toISOString(),
+        approvedBy: user?.uid || 'admin'
+      });
+      balanceDeducted = false;
+      requestClaimed = false;
+
+      try {
+        await push(ref(realDb, 'notifications'), {
+          recipientId: req.userId,
+          status: 'unread',
+          title: 'Penarikan saldo disetujui',
+          message: `Penarikan ${formatRupiah(amount)} sudah ditransfer dan disetujui admin. Buka Trengdi Go untuk melihat struk dan bukti transfer.`,
+          type: 'success',
+          createdAt: Date.now(),
+          targetView: 'niagago',
+          withdrawalId: req.id
+        });
+      } catch (notificationError) {
+        console.warn('Pencairan berhasil, tetapi notifikasi driver gagal dikirim:', notificationError);
+      }
+      setDriverWithdrawalProofs((current) => {
+        const next = { ...current };
+        delete next[req.id];
+        return next;
+      });
+      Swal.fire('Pencairan disetujui', `Bukti transfer tersimpan. Saldo driver telah dikurangi ${formatRupiah(amount)}.`, 'success');
+    } catch (error) {
+      console.error('Gagal menyelesaikan pencairan saldo driver:', error);
+      if (balanceDeducted) {
+        try {
+          await runTransaction(ref(realDb, `users/${req.userId}/balance`), (currentBalance) => Number(currentBalance || 0) + amount, { applyLocally: false });
+          if (payoutLogRef) await remove(payoutLogRef);
+          await updateDoc(requestRef, { status: 'pending', proofUrl, processingAt: null, processingBy: null });
+          requestClaimed = false;
+        } catch (rollbackError) {
+          console.error('Perlu rekonsiliasi saldo untuk penarikan driver:', rollbackError);
+          Swal.fire('Perlu pemeriksaan admin', 'Proses terhenti dan pembatalan otomatis saldo gagal. Periksa saldo dan riwayat pencairan sebelum mencoba lagi.', 'error');
+          return;
+        }
+      }
+      if (requestClaimed && !balanceDeducted) {
+        try {
+          await updateDoc(doc(dbFirestore, 'withdrawals', req.id), { status: 'pending', proofUrl, processingAt: null, processingBy: null });
+        } catch (claimReleaseError) {
+          console.error('Pengajuan tetap berstatus processing dan perlu pemeriksaan admin:', claimReleaseError);
+        }
+      }
+      Swal.fire('Gagal memproses', error.message || 'Pencairan belum diselesaikan. Saldo driver tidak dipotong.', 'error');
+    } finally {
+      setProcessingDriverWithdrawalId(null);
+    }
+  };
+
+  const handleRejectDriverWithdrawal = async (req) => {
+    const confirmation = await Swal.fire({
+      title: 'Tolak pengajuan tarik saldo?',
+      text: 'Saldo driver tidak akan dipotong.',
+      icon: 'warning',
+      input: 'text',
+      inputLabel: 'Alasan penolakan',
+      inputPlaceholder: 'Contoh: data rekening perlu diperbaiki',
+      showCancelButton: true,
+      confirmButtonText: 'Tolak pengajuan',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#ef4444',
+      inputValidator: (value) => !value?.trim() ? 'Alasan penolakan wajib diisi.' : undefined
+    });
+    if (!confirmation.isConfirmed) return;
+    try {
+      const requestRef = doc(dbFirestore, 'withdrawals', req.id);
+      const rejected = await runFirestoreTransaction(dbFirestore, async (transaction) => {
+        const currentRequest = await transaction.get(requestRef);
+        if (!currentRequest.exists() || currentRequest.data().status !== 'pending') return false;
+        transaction.update(requestRef, {
+          status: 'rejected',
+          rejectionReason: confirmation.value.trim(),
+          rejectedAt: new Date().toISOString(),
+          rejectedBy: user?.uid || 'admin'
+        });
+        return true;
+      });
+      if (!rejected) throw new Error('Pengajuan sudah diproses admin lain atau statusnya sudah berubah.');
+      await push(ref(realDb, 'notifications'), {
+        recipientId: req.userId,
+        status: 'unread',
+        title: 'Pengajuan tarik saldo ditolak',
+        message: `Pengajuan ${formatRupiah(Number(req.amount || 0))} ditolak. Alasan: ${confirmation.value.trim()}. Saldo kamu tetap utuh.`,
+        type: 'error',
+        createdAt: Date.now(),
+        targetView: 'niagago',
+        withdrawalId: req.id
+      });
+      Swal.fire('Pengajuan ditolak', 'Saldo driver tetap utuh dan status pengajuan diperbarui.', 'success');
+    } catch (error) {
+      console.error('Gagal menolak pengajuan penarikan driver:', error);
+      Swal.fire('Gagal', 'Status pengajuan belum dapat diperbarui.', 'error');
     }
   };
 
@@ -2673,7 +2876,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
     { id: 'transactions', label: 'Verifikasi Transaksi', icon: <ShoppingBag size={20} />, badge: stats.pendingTransactions + niagaOrdersToVerify.length },
     { id: 'order_control', label: 'Kontrol & Reset Pesanan', icon: <Trash2 size={20} />, badge: orderStageCounts.total },
-    { id: 'drivers', label: 'Verifikasi Driver', icon: <Bike size={20} />, badge: driverRequests.length },
+    { id: 'drivers', label: 'Verifikasi Driver', icon: <Bike size={20} />, badge: driverRequests.length + driverWithdrawalRequests.length },
     { id: 'sellers', label: 'Manajemen Saldo', icon: <Users size={20} /> },
     { id: 'seller_monitoring', label: 'Monitoring Seller', icon: <Eye size={20} /> },
     { id: 'finance', label: 'Laporan Keuangan', icon: <TrendingUp size={20} /> },
@@ -3001,6 +3204,66 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
           {activeTab === 'drivers' && (
             <div className="space-y-6">
               <h2 className="text-2xl font-bold mb-4">Verifikasi Driver TrengdiGo</h2>
+              <section className={`overflow-hidden rounded-2xl border ${isDarkMode ? 'border-slate-700 bg-slate-800' : 'border-gray-200 bg-white'}`}>
+                <div className={`border-b px-5 py-4 ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-bold">Antrean Tarik Saldo Driver</h3>
+                      <p className="mt-1 text-xs text-gray-500">Saldo baru dipotong setelah transfer diverifikasi, bukti diunggah, dan admin menyetujui.</p>
+                    </div>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">{driverWithdrawalRequests.length} menunggu</span>
+                  </div>
+                </div>
+                {driverWithdrawalRequests.length === 0 ? (
+                  <div className="px-5 py-8 text-center text-sm text-gray-500">Belum ada pengajuan tarik saldo Trengdi Go.</div>
+                ) : (
+                  <div className={`divide-y ${isDarkMode ? 'divide-slate-700' : 'divide-gray-100'}`}>
+                    {driverWithdrawalRequests.map((request) => {
+                      const driverId = request.userId || request.driverId;
+                      const currentDriver = drivers.find((driver) => driver.uid === driverId);
+                      const proofFile = driverWithdrawalProofs[request.id];
+                      return (
+                        <article key={request.id} className="space-y-4 p-5">
+                          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="font-bold">{request.userName || currentDriver?.displayName || 'Driver Trengdi Go'}</h4>
+                                <span className="rounded-md bg-sky-100 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-700">ID: {driverId || '-'}</span>
+                              </div>
+                              <p className="mt-1 break-all text-xs text-gray-500">ID pengajuan: {request.id}</p>
+                              <p className="mt-2 text-xs text-gray-500">Tujuan: <b>{request.bank || '-'}</b> · {request.number || '-'} · a.n. {request.name || '-'}</p>
+                              <p className="mt-1 text-xs text-gray-500">Diajukan: {request.createdAtClient ? new Date(request.createdAtClient).toLocaleString('id-ID') : '-'}</p>
+                            </div>
+                            <div className="shrink-0 rounded-xl bg-sky-50 px-4 py-3 text-left md:text-right">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-sky-700">Nominal diajukan</p>
+                              <p className="text-xl font-black text-sky-700">{formatRupiah(Number(request.amount || 0))}</p>
+                              <p className="mt-1 text-[10px] text-gray-500">Saldo tersedia saat ini: {formatRupiah(Number(currentDriver?.balance || 0))}</p>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                            <label className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-colors ${isDarkMode ? 'border-slate-600 bg-slate-700 hover:bg-slate-600' : 'border-gray-200 bg-gray-50 hover:bg-gray-100'}`}>
+                              <Upload size={15} /> {proofFile ? 'Ganti bukti transfer' : 'Upload bukti transfer'}
+                              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                if (file) setDriverWithdrawalProofs((current) => ({ ...current, [request.id]: file }));
+                                event.target.value = '';
+                              }} />
+                            </label>
+                            {proofFile && <span className="min-w-0 truncate text-xs text-gray-500">{proofFile.name}</span>}
+                            <div className="flex gap-2 md:ml-auto">
+                              <button type="button" disabled={processingDriverWithdrawalId === request.id} onClick={() => handleRejectDriverWithdrawal(request)} className="flex-1 rounded-xl border border-red-200 px-4 py-2.5 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50 md:flex-none">Tolak</button>
+                              <button type="button" disabled={!proofFile || processingDriverWithdrawalId === request.id} onClick={() => handleApproveDriverWithdrawal(request)} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 md:flex-none">
+                                {processingDriverWithdrawalId === request.id ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+                                {processingDriverWithdrawalId === request.id ? 'Memproses…' : 'Cairkan & setujui'}
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
               {driverRequests.length === 0 ? (
                 <div className="text-center py-12 text-gray-500 border-2 border-dashed rounded-2xl">
                   <Shield size={48} className="mx-auto mb-3 opacity-20" />
