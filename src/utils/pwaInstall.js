@@ -4,6 +4,7 @@
 let deferredPrompt = null;
 let isStandalone = false;
 let isAppInstalled = false;
+let listenersInitialized = false;
 const listeners = new Set();
 
 const notify = () => {
@@ -13,6 +14,12 @@ const notify = () => {
 };
 
 export const pwaInstall = {
+  initialize() {
+    if (listenersInitialized || typeof window === 'undefined') return;
+    listenersInitialized = true;
+    window.addEventListener('beforeinstallprompt', (event) => pwaInstall.capturePrompt(event));
+    window.addEventListener('appinstalled', () => pwaInstall.markInstalled());
+  },
   getDeferredPrompt() {
     return deferredPrompt;
   },
@@ -33,6 +40,7 @@ export const pwaInstall = {
     notify();
   },
   markInstalled() {
+    deferredPrompt = null;
     isAppInstalled = true;
     notify();
   },
@@ -40,10 +48,13 @@ export const pwaInstall = {
     isStandalone = value;
     notify();
   },
-  triggerInstall() {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-    }
+  async triggerInstall() {
+    if (!deferredPrompt) return null;
+    const prompt = deferredPrompt;
+    deferredPrompt = null;
+    notify();
+    await prompt.prompt();
+    return prompt.userChoice || null;
   },
 };
 
@@ -56,7 +67,7 @@ export const isIOSDevice = () => {
 // Deteksi apakah sedang berjalan di mode standalone (PWA terpasang)
 export const isStandaloneMode = () => {
   if (typeof window === 'undefined') return false;
-  return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 };
 
 // Deteksi apakah sedang dibuka di in-app browser (WhatsApp, Instagram, dsb)

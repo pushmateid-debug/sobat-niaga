@@ -82,15 +82,21 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
   };
 
   // Fungsi Jadikan Aplikasi (PWA Install)
-  const handleInstallApp = () => {
+  const handleInstallApp = async () => {
     const deferredPrompt = pwaInstall.getDeferredPrompt();
     const isStandalone = pwaInstall.getIsStandalone();
     const isAppInstalled = pwaInstall.getIsAppInstalled();
 
     if (deferredPrompt) {
-      // Android Chrome/Edge/Desktop: tampilkan prompt instalasi native
-      deferredPrompt.prompt();
-    } else if (isIOSDevice()) {
+      try {
+        await pwaInstall.triggerInstall();
+        return;
+      } catch {
+        // Browser dapat menolak prompt yang sudah tidak tersedia.
+      }
+    }
+
+    if (isIOSDevice() && !isStandalone && !isAppInstalled) {
       // iOS (Safari): panduan 2 langkah via Share menu
       Swal.fire({
         title: 'Cara Install di iPhone/iPad',
@@ -108,7 +114,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
         confirmButtonText: 'Mengerti',
         confirmButtonColor: '#0284c7'
       });
-    } else if (isInAppBrowser()) {
+    } else if (isInAppBrowser() && !isAppInstalled) {
       // In-app browser (WhatsApp, Instagram, etc.): panduan buka di Chrome
       Swal.fire({
         title: 'Buka di Chrome / Browser Utama',
@@ -145,7 +151,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
             <ul class="text-sm space-y-1 list-disc list-inside">
               <li>Buka di Chrome/Edge desktop/HP</li>
               <li>Klik menu ⋮ → "Install Trengdi"</li>
-              <li>Atau kunjungi halaman ini beberapa kali agar prompt muncul</li>
+              <li>Jika opsi instalasi tidak ada, pastikan situs dibuka lewat alamat HTTPS dan coba muat ulang halaman.</li>
             </ul>
           </div>
         `,

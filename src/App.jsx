@@ -50,18 +50,6 @@ function App() {
     // Inisialisasi state awal (standalone mode saat ini)
     pwaInstall.setStandalone(isStandaloneMode());
 
-    const handleBeforeInstallPrompt = (e) => {
-      e.preventDefault();
-      pwaInstall.capturePrompt(e);
-    };
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-    const handleAppInstalled = () => {
-      pwaInstall.markInstalled();
-      pwaInstall.setStandalone(true);
-    };
-    window.addEventListener('appinstalled', handleAppInstalled);
-
     const standaloneQuery = window.matchMedia('(display-mode: standalone)');
     const handleDisplayModeChange = (e) => pwaInstall.setStandalone(e.matches);
     if (typeof standaloneQuery.addEventListener === 'function') {
@@ -71,8 +59,6 @@ function App() {
     }
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
       if (typeof standaloneQuery.removeEventListener === 'function') {
         standaloneQuery.removeEventListener('change', handleDisplayModeChange);
       } else if (typeof standaloneQuery.removeListener === 'function') {
