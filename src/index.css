@@ -5,7 +5,7 @@
 :root {
   /* --- LIGHT MODE (Default) --- */
   --bg-main: #f8fafc;       /* Gray-50 */
-  --text-main: #1f2937;     /* Gray-800 */
+  --text-main: #0b1f44;
   --text-muted: #64748b;    /* Gray-500 */
   --card-bg: #ffffff;       /* Putih Bersih */
   --border-color: #f1f5f9;  /* Gray-100 */

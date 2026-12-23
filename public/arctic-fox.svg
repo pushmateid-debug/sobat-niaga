@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" fill="none">
+  <defs>
+    <linearGradient id="fur" x1="110" y1="50" x2="300" y2="310" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#E2EAF3"/></linearGradient>
+    <linearGradient id="orange" x1="320" y1="90" x2="425" y2="270" gradientUnits="userSpaceOnUse"><stop stop-color="#FF9F43"/><stop offset="1" stop-color="#FF7A00"/></linearGradient>
+  </defs>
+  <circle cx="255" cy="166" r="137" fill="#FFDFC0"/>
+  <circle cx="255" cy="166" r="120" stroke="#FFB978" stroke-dasharray="3 7"/>
+  <path d="M56 258c24-12 55-17 89-17m199 18c23 1 43 4 57 10" stroke="#F5B174" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="253" cy="292" rx="144" ry="17" fill="#0B1F44" opacity=".12"/>
+  <!-- Sweeping tail -->
+  <path d="M267 254c58 14 104-15 111-57 5-27-3-53-18-72 34 12 59 39 63 74 7 64-57 99-128 89z" fill="url(#orange)" stroke="#0B1F44" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M360 125c29 10 51 31 60 58-11-7-21-12-33-14l4 15c-9-7-15-12-20-15-1-17-4-29-11-44z" fill="#fff"/>
+  <!-- Body and paws -->
+  <path d="M192 174c-20 20-29 49-28 80l-6 24c-2 11 8 16 26 16h101c18 0 27-9 22-22l-10-25c-3-40-20-66-48-79z" fill="url(#fur)" stroke="#0B1F44" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M222 197c-15 20-22 47-18 75l-4 19h56c13-1 17-11 10-19l-13-11 3-50" fill="#fff"/>
+  <path d="M204 245v28l-4 17m55-48-2 19 13 11c7 8 3 18-10 19" stroke="#0B1F44" stroke-width="4" stroke-linecap="round"/>
+  <!-- Scarf -->
+  <path d="M258 177c24-2 43-15 62-9l-8 15 17 9c-28 1-42 13-69 10z" fill="#FF7A00" stroke="#0B1F44" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M176 172c17 13 66 22 96 0l9 16c-23 28-77 30-111 2z" fill="#FF7A00" stroke="#0B1F44" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Ears -->
+  <path d="M134 108c-8-24-9-53-5-78 22 9 45 25 59 47l-8 37z" fill="url(#fur)" stroke="#0B1F44" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M141 48c0 19 3 36 9 48l23-15c-9-13-20-25-32-33z" fill="#FFB978"/>
+  <path d="M235 80c16-22 36-37 61-47 4 30 0 58-13 83l-37 4z" fill="url(#fur)" stroke="#0B1F44" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M282 51c-15 8-27 19-36 34l30 13c5-16 7-31 6-47z" fill="#FFB978"/>
+  <!-- Head -->
+  <path d="M132 97c17-22 40-33 72-33 38 0 63 16 78 40l19 14-13 9 13 12-25 9c-17 26-41 39-73 40-33 1-62-14-79-39l-22-9 13-11-12-10z" fill="url(#fur)" stroke="#0B1F44" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M123 136c19-9 35-9 55 5 12 8 24 14 40 12 17-2 30-12 44-20 9-5 17-7 25-6-16 34-43 54-84 56-35 0-64-16-80-47z" fill="#fff"/>
+  <path d="M158 115c5-6 13-7 20-2m50-2c7-6 15-5 22 1" stroke="#0B1F44" stroke-width="5" stroke-linecap="round"/>
+  <path d="M185 134c6-5 19-5 26 0-2 8-9 13-13 13-5 0-11-6-13-13z" fill="#0B1F44"/>
+  <path d="M198 146v5c-6 8-14 9-21 4m21-4c6 8 15 9 22 3" stroke="#0B1F44" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M146 132l12 3m89-3 12-4" stroke="#FF9F43" stroke-width="4" stroke-linecap="round"/>
+  <!-- Sparkles -->
+  <path d="M353 55v22m-11-11h22M83 159v14m-7-7h14" stroke="#FF7A00" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="330" cy="92" r="4" fill="#FF7A00"/><circle cx="102" cy="207" r="3" fill="#FF7A00"/>
+</svg>

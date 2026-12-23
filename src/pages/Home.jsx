@@ -9,6 +9,7 @@ import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 import 'swiper/css/effect-coverflow';
 import ProductCard from '../components/ProductCard';
+import { BrandWordmark, FoxMark } from '../components/TrengdiBrand';
 import { useFlashSale } from '../hooks/useFlashSale';
 import { getFlashPrice } from '../utils/flashSalePricing';
 import { ChatLayout } from '../components/ChatLayout'; // Import ChatLayout
@@ -832,6 +833,7 @@ const Home = ({ initialView = 'home' }) => {
       case 'Skin Care': ref = skincareRef; break;
       case 'Fashion': ref = fashionRef; break;
       case 'Jasa': ref = jasaRef; break;
+      case 'Top Up Game': ref = gameRef; break;
       case 'TrengdiGo': ref = niagaGoRef; break;
       default: ref = null;
     }
@@ -1359,13 +1361,27 @@ const Home = ({ initialView = 'home' }) => {
 
       default: return ( 
         <>
+      <section className="trengdi-hero-wrap" aria-labelledby="trengdi-hero-title">
+        <div className="trengdi-hero">
+          <div className="trengdi-hero-copy">
+            <div className="trengdi-eyebrow"><span className="trengdi-eyebrow-dot" /> Arctic Fox Edition</div>
+            <h1 id="trengdi-hero-title">Belanja Lebih <span>Trendi!</span></h1>
+            <p>Temukan produk, makanan, dan layanan favoritmu dalam satu tempat. Praktis, seru, dan terpercaya bersama Trengdi.</p>
+            <div className="trengdi-hero-actions">
+              <button type="button" className="trengdi-button trengdi-button-primary" onClick={() => scrollToSection('Populer')}>Belanja Sekarang <ChevronRight size={18} /></button>
+              <button type="button" className="trengdi-button trengdi-button-secondary" onClick={() => startTransition(() => setCurrentView('all-categories'))}>Lihat Kategori</button>
+            </div>
+          </div>
+          <div className="trengdi-hero-art" aria-hidden="true"><img src="/arctic-fox.svg" alt="" /></div>
+        </div>
+      </section>
       {/* 1. Hero Section (Coverflow Effect) */}
-      <div 
-        className="relative w-full overflow-hidden bg-cover bg-center pt-2 pb-4 md:pt-8 md:pb-24"
+      {banners.length > 0 && <div
+        className="trengdi-promos relative w-full overflow-hidden bg-cover bg-center"
         style={{ backgroundImage: homeBgStatic ? `url(${homeBgStatic})` : undefined }}
       >
         {/* Overlay Gelap biar konten tetap terbaca di atas background */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60 dark:from-black/60 dark:to-slate-900/90 pointer-events-none"></div>
+        {homeBgStatic && <div className="absolute inset-0 bg-black/40 pointer-events-none"></div>}
 
         <div className="max-w-6xl mx-auto px-4 relative z-10">
           <Swiper
@@ -1438,7 +1454,7 @@ const Home = ({ initialView = 'home' }) => {
         </div>
         
         {/* Wave SVG Separator */}
-        <div className="absolute -bottom-[1px] left-0 w-full overflow-hidden leading-[0] z-20">
+        {homeBgStatic && <div className="absolute -bottom-[1px] left-0 w-full overflow-hidden leading-[0] z-20">
           <svg 
             viewBox="0 0 1200 120" 
             preserveAspectRatio="none" 
@@ -1456,8 +1472,8 @@ const Home = ({ initialView = 'home' }) => {
               style={{ fill: 'var(--bg-main)' }}
             />
           </svg>
-        </div>
-      </div>
+        </div>}
+      </div>}
 
       {/* 3. Category Menu (Mobile Grid & Desktop Sticky) */}
       
@@ -1485,7 +1501,7 @@ const Home = ({ initialView = 'home' }) => {
       </div>
 
       {/* MOBILE: Grid Menu (4 Columns) */}
-      <div className="md:hidden px-4 mt-6 mb-6">
+      <div className="trengdi-mobile-categories md:hidden px-4 mt-6 mb-6">
         <div className="grid grid-cols-4 gap-4">
           {navCategories.map((cat, index) => (
             <button
@@ -1496,7 +1512,7 @@ const Home = ({ initialView = 'home' }) => {
               }}
               className="flex flex-col items-center gap-2 group"
             >
-            <div className={`p-2 rounded-full overflow-hidden shadow-sm transition-transform group-active:scale-95 ${isDarkMode ? 'bg-slate-800 text-white border border-slate-700' : 'bg-white text-sky-600 border border-gray-100'}`}>
+            <div className={`trengdi-category-icon p-2 rounded-2xl overflow-hidden shadow-sm transition-transform group-active:scale-95 ${isDarkMode ? 'bg-slate-800 text-white border border-slate-700' : 'bg-white border'}`}>
                 <ImageWithFallback
                   src={typeof bannerImages[cat.key] === 'object' ? bannerImages[cat.key]?.url : bannerImages[cat.key]}
                   alt={cat.name}
@@ -1514,7 +1530,7 @@ const Home = ({ initialView = 'home' }) => {
       {/* DESKTOP: Sticky Horizontal Nav */}
       <div className="hidden md:block sticky top-[68px] z-40 py-2 mt-6 mb-6">
         <div className="max-w-7xl mx-auto px-4">
-          <div className={`p-2 rounded-2xl border transition-all ${isDarkMode ? 'bg-slate-800/50 border-slate-700' : 'bg-sky-50 border-sky-100 shadow-sm'}`}>
+          <div className={`trengdi-category-bar p-2 rounded-2xl border transition-all ${isDarkMode ? 'bg-slate-800/50 border-slate-700' : 'bg-white border-slate-200 shadow-sm'}`}>
             <div 
               className="relative flex items-center justify-start gap-4 overflow-x-auto p-1 no-scrollbar"
               style={{ msOverflowStyle: 'none', scrollbarWidth: 'none' }}
@@ -1543,9 +1559,9 @@ const Home = ({ initialView = 'home' }) => {
                     setActiveCategoryIndex(index);
                     scrollToSection(cat.name);
                   }}
-                  className={`relative z-10 px-4 py-2 md:px-6 md:py-3 text-xs md:text-base font-bold whitespace-nowrap transition-colors uppercase tracking-wider font-azonix ${
+                  className={`trengdi-category-tab relative z-10 px-4 py-2 md:px-6 md:py-3 text-xs md:text-base font-bold whitespace-nowrap transition-colors ${
                     activeCategoryIndex === index
-                      ? (isDarkMode ? 'text-white' : 'text-sky-600')
+                      ? (isDarkMode ? 'text-white' : 'text-[#a34300]')
                       : (isDarkMode ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700')
                   }`}
                 >
@@ -1612,7 +1628,7 @@ const Home = ({ initialView = 'home' }) => {
       )}
 
       {/* 3. Content Sections */}
-      <div className="max-w-7xl mx-auto px-4 space-y-10 pb-10 mt-6 text-left">
+      <div className="trengdi-catalog max-w-7xl mx-auto px-4 space-y-10 pb-10 mt-6 text-left">
         
         {/* SECTION: Populer */}
         <div ref={populerRef} className="scroll-mt-40 home-lazy-section">
@@ -1777,7 +1793,7 @@ const Home = ({ initialView = 'home' }) => {
       </div>
 
       {/* FOOTER */}
-      <footer className="text-white pt-16 pb-8 mt-auto border-t border-slate-800 relative bg-slate-900 overflow-hidden">
+      <footer className="trengdi-footer text-white pt-16 pb-8 mt-auto border-t border-slate-800 relative overflow-hidden">
         {/* Background Image Layer (Saturated) */}
         {footerBg && (
             <div 
@@ -1798,8 +1814,8 @@ const Home = ({ initialView = 'home' }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
             {/* Kolom 1: Brand */}
             <div>
-              <h3 className="text-2xl font-bold mb-4 flex items-center gap-2 font-azonix tracking-wider text-white drop-shadow-lg">
-                Trengdi
+              <h3 className="mb-4 trengdi-footer-brand">
+                <BrandWordmark />
               </h3>
               <p className="text-slate-200 text-sm leading-relaxed font-medium">
                 Trengdi - Solusi Top Up Game, Voucher, dan Fashion Terlengkap & Terpercaya di Indonesia.
@@ -1858,14 +1874,13 @@ const Home = ({ initialView = 'home' }) => {
   return (
     <div className="min-h-screen flex flex-col transition-colors duration-300" style={{ backgroundColor: 'var(--bg-main)' }}>
       {/* Global Header (Sticky) */}
-      <nav className={`sticky top-0 z-[100] backdrop-blur-md transition-all duration-300 border-b ${isDarkMode ? 'bg-slate-900/50 border-white/5' : 'bg-white/50 border-gray-200/30'}`}>
+      <nav className={`trengdi-header sticky top-0 z-[100] backdrop-blur-md transition-all duration-300 border-b ${isDarkMode ? 'bg-slate-900/90 border-white/5' : 'bg-white/95 border-slate-200'}`}>
         <div className="max-w-7xl mx-auto px-3 md:px-4 py-2 md:py-3 flex items-center justify-between gap-2 md:gap-8">
           {/* Left: Brand or Back Button */}
           <div className="hidden md:flex flex-shrink-0 items-center gap-2 md:gap-3">
-            <h1 className="text-lg md:text-2xl font-bold text-sky-600 tracking-tight cursor-pointer" onClick={() => startTransition(() => setCurrentView('home'))}>
-              Trengdi
-            </h1>
+            <button type="button" aria-label="Trengdi, ke beranda" onClick={() => startTransition(() => setCurrentView('home'))}><BrandWordmark /></button>
           </div>
+          <button type="button" className="shrink-0 md:hidden" aria-label="Trengdi, ke beranda" onClick={() => startTransition(() => setCurrentView('home'))}><FoxMark className="h-9 w-9" /></button>
 
           {/* Center: Search Bar (Hidden on mobile if needed, or simplified) */}
           <form 
@@ -1890,7 +1905,7 @@ const Home = ({ initialView = 'home' }) => {
             <input
               type="text"
               enterKeyHint="search" // Ganti tombol Enter di HP jadi ikon Search
-              className="block w-full pl-8 md:pl-10 pr-2 md:pr-3 py-1.5 md:py-2 border rounded-full text-xs md:text-sm focus:ring-2 focus:ring-sky-500 transition-all theme-card theme-text placeholder:text-gray-400"
+              className="trengdi-search block w-full pl-8 md:pl-10 pr-2 md:pr-3 py-2 md:py-2.5 border rounded-full text-xs md:text-sm focus:ring-2 focus:ring-orange-500 transition-all theme-card theme-text placeholder:text-gray-400"
               placeholder="Cari di Trengdi..."
               value={searchQuery}
               onChange={handleSearchInput}
@@ -1933,14 +1948,14 @@ const Home = ({ initialView = 'home' }) => {
                 <button
                   type="button"
                   onClick={() => openLogin('register')}
-                  className="rounded-full border border-sky-500 px-2.5 py-1.5 text-[11px] font-bold text-sky-600 transition-colors hover:bg-sky-50 md:px-4 md:text-sm"
+                  className="trengdi-header-outline rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition-colors md:px-4 md:text-sm"
                 >
                   Daftar
                 </button>
                 <button
                   type="button"
                   onClick={() => openLogin('login')}
-                  className="rounded-full bg-sky-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-sky-700 md:px-4 md:text-sm"
+                  className="trengdi-button-primary rounded-full px-2.5 py-1.5 text-[11px] font-bold transition-colors md:px-4 md:text-sm"
                 >
                   Login
                 </button>

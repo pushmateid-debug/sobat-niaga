@@ -49,12 +49,15 @@ const ProductCard = ({ product, onClick, className }) => {
   }, [product.location, product.sellerId, product.storeAddress, product.storeLocation]);
 
   return (
-    <div 
+    <div
       onClick={onClick} 
-      className={`rounded-xl border overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer group ${className || ''} ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick(event); } } : undefined}
+      className={`trengdi-product-card rounded-xl border overflow-hidden transition-all duration-300 cursor-pointer group ${className || ''} ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white'}`}
     >
       <div className={`relative aspect-square overflow-hidden flex items-center justify-center ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
-        {discountPercent > 0 && <span className="absolute left-2 top-2 z-10 rounded bg-[#EE4D2D] px-1.5 py-1 text-[10px] font-bold text-white">-{discountPercent}%</span>}
+        {discountPercent > 0 && <span className="trengdi-discount absolute left-2 top-2 z-10 rounded-md px-1.5 py-1 text-[10px] font-bold">-{discountPercent}%</span>}
         {!isLoaded && !imageError && (
           <div className="absolute inset-0 bg-gray-200/50 dark:bg-slate-700 animate-pulse pointer-events-none" />
         )}
@@ -77,7 +80,7 @@ const ProductCard = ({ product, onClick, className }) => {
         )}
       </div>
       <div className="p-3">
-        <h3 className={`text-sm font-bold line-clamp-2 mb-1 h-10 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{product.name}</h3>
+        <h3 className={`text-sm font-bold line-clamp-2 mb-1 h-10 ${isDarkMode ? 'text-gray-100' : 'trengdi-ink'}`}>{product.name}</h3>
         <div className="mb-2 flex items-center">
           <span className={`inline-flex items-center gap-1 rounded border border-amber-300/80 px-1.5 py-0.5 text-[10px] font-semibold dark:border-amber-400/40 ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>
             <Star size={11} className="fill-yellow-400 text-yellow-400" />
@@ -85,7 +88,7 @@ const ProductCard = ({ product, onClick, className }) => {
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
-          <p className="font-price min-w-0 truncate text-sm font-black tracking-wide text-[#EE4D2D]">{product.flashQuote?.sale ? 'Rp ' + currentPrice.toLocaleString('id-ID') : product.price}</p>
+          <p className={`font-price min-w-0 truncate text-sm font-black tracking-wide ${isDarkMode ? 'text-white' : 'trengdi-ink'}`}>{product.flashQuote?.sale ? 'Rp ' + currentPrice.toLocaleString('id-ID') : product.price}</p>
           <span className={`shrink-0 text-[10px] ${isDarkMode ? 'text-white' : 'text-slate-600'}`}>Terjual {product.sold ?? product.soldCount ?? '0'}</span>
         </div>
         {originalPrice > currentPrice && <p className="text-xs text-slate-400 line-through">Rp {originalPrice.toLocaleString('id-ID')}</p>}
