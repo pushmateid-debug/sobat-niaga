@@ -226,6 +226,19 @@ body {
   padding: 0.55rem 1rem !important;
   min-height: 2.375rem;
   border-radius: 0.7rem !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+.swal2-popup .swal2-actions button.swal2-confirm {
+  background-color: var(--swal2-confirm-button-background-color, #0284c7);
+  color: var(--swal2-confirm-button-color, #ffffff);
+}
+.swal2-popup .swal2-actions button.swal2-deny {
+  background-color: var(--swal2-deny-button-background-color, #dc3741);
+  color: var(--swal2-deny-button-color, #ffffff);
+}
+.swal2-popup .swal2-actions button.swal2-cancel {
+  background-color: var(--swal2-cancel-button-background-color, #6e7881);
+  color: var(--swal2-cancel-button-color, #ffffff);
 }
 .swal2-popup .swal2-actions button:hover,
 .swal2-popup .swal2-actions button:focus {

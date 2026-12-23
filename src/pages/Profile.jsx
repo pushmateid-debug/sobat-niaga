@@ -145,32 +145,36 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
         confirmButtonColor: '#0284c7'
       });
     } else if (isStandalone || isAppInstalled) {
-      // Sudah terpasang / mode standalone: tampilkan badge status
+      // Sudah terpasang / mode standalone
       Swal.fire({
-        title: 'Aplikasi Trengdi Terpasang ✓',
-        text: 'Anda sudah menjalankan Trengdi sebagai aplikasi native (standalone mode).',
+        title: 'Aplikasi Sudah Terpasang ✓',
+        html: `
+          <div class="text-left space-y-2.5 mt-2 text-sm">
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+              <p class="font-bold">Trengdi sudah ada di perangkat Anda.</p>
+              <p class="mt-1 text-emerald-800">Untuk memasang ulang atau memperbarui secara permanen, hapus (uninstall) aplikasi lama terlebih dahulu lalu install kembali.</p>
+            </div>
+          </div>
+        `,
         icon: 'success',
-        confirmButtonText: 'Oke',
+        confirmButtonText: 'Mengerti',
         confirmButtonColor: '#0284c7',
-        timer: 2000,
         showConfirmButton: true
       });
     } else {
-      // Fallback: belum ada prompt, bukan iOS, bukan in-app browser
+      // Fallback: prompt otomatis tidak muncul (sering karena app sudah terinstal di perangkat)
       Swal.fire({
-        title: 'Cara Install Manual',
+        title: 'Aplikasi Sudah Ada?',
         html: `
-          <div class="text-left space-y-3 mt-2 text-sm">
-            <p>Browser belum menampilkan popup instalasi otomatis. Anda tetap bisa install langsung lewat browser:</p>
-            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
-              <p class="font-bold text-sky-900">💻 Di Laptop (Chrome / Edge)</p>
-              <p class="text-sky-800">Klik ikon <b>Install (⊕ / layar bertanda panah)</b> di ujung kanan address bar, atau klik menu <b>⋮ → "Install Trengdi"</b>.</p>
+          <div class="text-left space-y-2.5 mt-2 text-sm">
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+              <p class="font-bold">Sudah pernah install di perangkat ini?</p>
+              <p class="mt-1 text-amber-800">Hapus (uninstall) aplikasi <b>Trengdi</b> yang lama terlebih dahulu agar bisa memasang ulang versi terbaru secara permanen.</p>
             </div>
-            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
-              <p class="font-bold text-emerald-900">📱 Di HP Android (Chrome)</p>
-              <p class="text-emerald-800">Klik menu <b>⋮ → "Install aplikasi"</b> atau <b>"Tambahkan ke layar utama"</b>.</p>
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900">
+              <p class="font-bold">Belum terpasang?</p>
+              <p class="mt-1 text-sky-800">Klik ikon <b>Install (⊕)</b> di ujung kanan address bar (Chrome/Edge) atau menu <b>⋮ → "Install Trengdi"</b>.</p>
             </div>
-            <p class="text-xs text-slate-500">Pastikan tidak menggunakan mode Incognito/Samaran, situs dibuka lewat HTTPS, lalu muat ulang halaman jika ikon belum muncul.</p>
           </div>
         `,
         icon: 'info',
