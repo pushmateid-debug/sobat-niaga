@@ -1,7 +1,7 @@
 // Service Worker untuk Trengdi - Offline-First & Aggressive Caching (Spotify-style)
 // PENTING: naikkan CACHE_NAME setiap rilis agar cache lama terhapus saat SW
 // baru aktif. Tanpa bump versi, user terjebak di JS/HTML lama selamanya.
-const CACHE_NAME = 'trengdi-cache-v9';
+const CACHE_NAME = 'trengdi-cache-v10';
 const IMAGE_CACHE_NAME = 'trengdi-images-v5';
 
 // Aset statis inti yang dicache saat install

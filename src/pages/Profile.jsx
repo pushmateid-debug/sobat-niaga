@@ -31,6 +31,10 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
   const [driverMetrics, setDriverMetrics] = useState({ rating: 5, totalTrips: 0, isDriver: false });
   const [passengerMetrics, setPassengerMetrics] = useState({ rating: 5, totalTrips: 0 });
   const [savedAddress, setSavedAddress] = useState(null);
+  const [installStatus, setInstallStatus] = useState({
+    canInstall: Boolean(pwaInstall.getDeferredPrompt()),
+    isInstalled: pwaInstall.getIsStandalone() || pwaInstall.getIsAppInstalled(),
+  });
   const { theme, toggleTheme } = useTheme() || { theme: 'light', toggleTheme: () => {} }; // 🛡️ Safety check context
   const isDarkMode = theme === 'dark'; // Helper variable biar kodingan lebih bersih
   const normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
@@ -80,6 +84,16 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
       setPhotoURL(URL.createObjectURL(file)); // Preview lokal
     }
   };
+
+  // Sinkronisasi status instalasi PWA secara real-time
+  useEffect(() => {
+    return pwaInstall.onChange(() => {
+      setInstallStatus({
+        canInstall: Boolean(pwaInstall.getDeferredPrompt()),
+        isInstalled: pwaInstall.getIsStandalone() || pwaInstall.getIsAppInstalled(),
+      });
+    });
+  }, []);
 
   // Fungsi Jadikan Aplikasi (PWA Install)
   const handleInstallApp = async () => {
@@ -144,15 +158,19 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
     } else {
       // Fallback: belum ada prompt, bukan iOS, bukan in-app browser
       Swal.fire({
-        title: 'Belum Siap Install',
+        title: 'Cara Install Manual',
         html: `
-          <div class="text-left space-y-2 mt-2">
-            <p class="text-sm">Prompt instalasi otomatis belum muncul. Coba:</p>
-            <ul class="text-sm space-y-1 list-disc list-inside">
-              <li>Buka di Chrome/Edge desktop/HP</li>
-              <li>Klik menu ⋮ → "Install Trengdi"</li>
-              <li>Jika opsi instalasi tidak ada, pastikan situs dibuka lewat alamat HTTPS dan coba muat ulang halaman.</li>
-            </ul>
+          <div class="text-left space-y-3 mt-2 text-sm">
+            <p>Browser belum menampilkan popup instalasi otomatis. Anda tetap bisa install langsung lewat browser:</p>
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+              <p class="font-bold text-sky-900">💻 Di Laptop (Chrome / Edge)</p>
+              <p class="text-sky-800">Klik ikon <b>Install (⊕ / layar bertanda panah)</b> di ujung kanan address bar, atau klik menu <b>⋮ → "Install Trengdi"</b>.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
+              <p class="font-bold text-emerald-900">📱 Di HP Android (Chrome)</p>
+              <p class="text-emerald-800">Klik menu <b>⋮ → "Install aplikasi"</b> atau <b>"Tambahkan ke layar utama"</b>.</p>
+            </div>
+            <p class="text-xs text-slate-500">Pastikan tidak menggunakan mode Incognito/Samaran, situs dibuka lewat HTTPS, lalu muat ulang halaman jika ikon belum muncul.</p>
           </div>
         `,
         icon: 'info',
@@ -422,7 +440,14 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
               <div className="flex items-center gap-3">
                 <Smartphone size={18} className={isDarkMode ? 'text-sky-400' : 'text-sky-600'} />
                 <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>
-                  Jadikan Aplikasi <span className={`text-xs px-1.5 py-0.5 rounded-full ${isDarkMode ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-100 text-sky-700'}`}>Install App</span>
+                  Jadikan Aplikasi{' '}
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${
+                    installStatus.isInstalled
+                      ? (isDarkMode ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700')
+                      : (isDarkMode ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-100 text-sky-700')
+                  }`}>
+                    {installStatus.isInstalled ? 'Terpasang' : installStatus.canInstall ? 'Siap Install' : 'Install App'}
+                  </span>
                 </span>
               </div>
               <ChevronRight size={16} className="text-gray-400" />
