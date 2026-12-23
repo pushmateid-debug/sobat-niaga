@@ -18,7 +18,7 @@ Gunakan putih sebagai permukaan dominan, navy untuk hierarki teks, dan oranye un
 - Tombol menggunakan sudut membulat dan fokus keyboard yang terlihat.
 - Kartu produk memakai border abu-abu, bayangan lembut, dan harga navy.
 - Gunakan ikon Lucide dengan ukuran dan ketebalan konsisten.
-- Gunakan `FoxMark` untuk logo ringkas dan `BrandWordmark` untuk logo lengkap. Ilustrasi hero tersedia di `public/arctic-fox.svg`.
-- Mulai dari tata letak mobile, lalu gunakan breakpoint 768 px untuk hero horizontal.
+- Gunakan `FoxMark` untuk logo ringkas dan `BrandWordmark` untuk logo lengkap.
+- Mulai dari tata letak mobile dan sesuaikan untuk desktop.
 
 Token dan kelas bersama berada di `src/styles/trengdi-design-system.css`. Komponen merek berada di `src/components/TrengdiBrand.jsx`.

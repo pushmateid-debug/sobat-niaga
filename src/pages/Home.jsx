@@ -1361,20 +1361,6 @@ const Home = ({ initialView = 'home' }) => {
 
       default: return ( 
         <>
-      <section className="trengdi-hero-wrap" aria-labelledby="trengdi-hero-title">
-        <div className="trengdi-hero">
-          <div className="trengdi-hero-copy">
-            <div className="trengdi-eyebrow"><span className="trengdi-eyebrow-dot" /> Arctic Fox Edition</div>
-            <h1 id="trengdi-hero-title">Belanja Lebih <span>Trendi!</span></h1>
-            <p>Temukan produk, makanan, dan layanan favoritmu dalam satu tempat. Praktis, seru, dan terpercaya bersama Trengdi.</p>
-            <div className="trengdi-hero-actions">
-              <button type="button" className="trengdi-button trengdi-button-primary" onClick={() => scrollToSection('Populer')}>Belanja Sekarang <ChevronRight size={18} /></button>
-              <button type="button" className="trengdi-button trengdi-button-secondary" onClick={() => startTransition(() => setCurrentView('all-categories'))}>Lihat Kategori</button>
-            </div>
-          </div>
-          <div className="trengdi-hero-art" aria-hidden="true"><img src="/arctic-fox.svg" alt="" /></div>
-        </div>
-      </section>
       {/* 1. Hero Section (Coverflow Effect) */}
       {banners.length > 0 && <div
         className="trengdi-promos relative w-full overflow-hidden bg-cover bg-center"
