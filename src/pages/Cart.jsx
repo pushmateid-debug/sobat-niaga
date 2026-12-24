@@ -433,6 +433,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
         sellerId: item.sellerId,
         name: item.name || '',
         category: item.category || '',
+        image: item.image || item.mediaUrl || item.imageUrl || (Array.isArray(item.images) ? item.images[0] : '') || '',
         quantity: Number(item.quantity) || 1,
         price: Number(item.price) || 0,
         originalPrice: Number(item.originalPrice) || Number(item.price) || 0,

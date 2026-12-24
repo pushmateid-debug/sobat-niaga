@@ -21,6 +21,8 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [orders, setOrders] = useState([]);
+  const [productImages, setProductImages] = useState({});
+  const fetchedProductIdsRef = useRef(new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(initialTab || 'waiting_payment');
   const [mainTab, setMainTab] = useState(initialMainTab);
@@ -73,6 +75,35 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
           .filter(order => !order.hiddenForBuyer) : [];
         setOrders(loadedOrders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
         setIsLoading(false);
+        const missingProductIds = new Set();
+        loadedOrders.forEach((ord) => {
+          const itemsList = Array.isArray(ord.items) ? ord.items : Object.values(ord.items || {});
+          itemsList.forEach((it) => {
+            const directImg = it?.image || it?.mediaUrl || it?.imageUrl || (Array.isArray(it?.images) ? it.images[0] : '');
+            const pid = it?.productId || it?.id;
+            if (!directImg && pid && !fetchedProductIdsRef.current.has(pid)) {
+              fetchedProductIdsRef.current.add(pid);
+              missingProductIds.add(pid);
+            }
+          });
+        });
+        if (missingProductIds.size > 0) {
+          Promise.allSettled([...missingProductIds].map(async (pid) => {
+            const prodSnap = await get(ref(db, `products/${pid}`));
+            if (!prodSnap.exists()) return null;
+            const prod = prodSnap.val() || {};
+            const url = prod.image || prod.mediaUrl || prod.imageUrl || (Array.isArray(prod.images) ? prod.images[0] : '') || '';
+            return url ? [pid, url] : null;
+          })).then((results) => {
+            const additions = {};
+            results.forEach((res) => {
+              if (res.status === 'fulfilled' && res.value) additions[res.value[0]] = res.value[1];
+            });
+            if (Object.keys(additions).length > 0) {
+              setProductImages((prev) => ({ ...prev, ...additions }));
+            }
+          });
+        }
       });
       return () => unsubscribe();
     }
@@ -630,9 +661,20 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
               <div className="space-y-3">
                 {(Array.isArray(order.items) ? order.items : Object.values(order.items || {})).map((item, idx) => (
                   <div key={idx} className="flex gap-4">
-                    <div className={`w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
-                        <img src={item.image || 'https://via.placeholder.com/150'} className="w-full h-full object-cover" alt={item.name} />
-                    </div>
+                    {(() => {
+                      const itemImg = item.image || item.mediaUrl || item.imageUrl || (Array.isArray(item.images) ? item.images[0] : '') || productImages[item.productId || item.id] || '';
+                      return (
+                        <div className={`w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
+                          {itemImg ? (
+                            <img src={itemImg} className="w-full h-full object-cover" alt={item.name} />
+                          ) : isNiagaFoodOrder ? (
+                            <Utensils size={20} className="text-orange-400 opacity-70" />
+                          ) : (
+                            <ShoppingBag size={20} className="text-slate-400 opacity-70" />
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div className="flex-1">
                         <h4 className={`font-bold text-sm line-clamp-2 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</h4>
                         <div className="flex justify-between items-center mt-1">

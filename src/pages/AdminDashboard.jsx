@@ -6,9 +6,10 @@ import {
   LogOut, TrendingUp, CreditCard, Loader2, ZoomIn, User, ArrowLeft, Search,
   Info, FileText, Lock, HelpCircle, Trophy, Crown, Target, ChevronDown, ChevronRight, Clock,
   Eye, Mail, Copy, HeartHandshake, UtensilsCrossed, Music, Volume2, Upload, Film, Calendar as CalendarIcon, Brain, Bot, Database,
-  AlertTriangle, RefreshCw, CheckCircle2
+  AlertTriangle, RefreshCw, CheckCircle2, Ticket
 } from 'lucide-react';
 import { dbFirestore, db as realDb, auth, storage } from '../config/firebase';
+import AdminTicketQueue from '../components/AdminTicketQueue';
 import { useNavigate } from 'react-router-dom';
 import { collection, query as queryFirestore, where, onSnapshot, doc, updateDoc, orderBy, limit, setDoc, getDoc, runTransaction as runFirestoreTransaction } from 'firebase/firestore';
 import { ref, update, onValue, push, serverTimestamp, get, query as realQuery, orderByChild, equalTo, limitToLast, remove, runTransaction, set, child } from 'firebase/database'; // Import ref, update, onValue, push, serverTimestamp, get, query, orderByChild, equalTo, remove, runTransaction, set, child
@@ -2893,6 +2894,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     { id: 'finance', label: 'Laporan Keuangan', icon: <TrendingUp size={20} /> },
     { id: 'images', label: 'Manajemen Gambar', icon: <ImageIcon size={20} /> },
     { id: 'chat', label: 'Pesan Pelanggan', icon: <MessageCircle size={20} />, badge: stats.unreadMessages },
+    { id: 'ai-tickets', label: 'Laporan & Asisten AI', icon: <Ticket size={20} /> },
     { id: 'ai-agent', label: 'Trengdi AI Manager', icon: <Brain size={20} /> },
     { id: 'security-ai', label: 'Keamanan AI', icon: <Shield size={20} />, badge: securityAlertCount },
     { id: 'settings', label: 'Pengaturan', icon: <Settings size={20} /> },
@@ -4129,6 +4131,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                 <div className={`p-3 border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
                   <div className="flex items-center justify-between gap-2">
                     <div><h3 className={`font-bold text-sm ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>Pesan Masuk</h3><p className="mt-0.5 text-[10px] opacity-60">Chat admin dan masukan dari pengguna</p></div>
+                    <button type="button" onClick={() => { setSelectedChat(null); setActiveTab('ai-tickets'); }} className="shrink-0 rounded-lg bg-violet-600 px-2.5 py-2 text-[10px] font-bold text-white">Laporan & Asisten AI</button>
                   </div>
                 </div>
                 <div className={`flex-1 overflow-y-auto ${isDarkMode ? 'bg-slate-900' : 'bg-white'}`}>
@@ -4262,6 +4265,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
               </div>
             </div>
           )}
+
+          {activeTab === 'ai-tickets' && <AdminTicketQueue isDarkMode={isDarkMode} />}
 
           {/* --- DAFTAR PENJUAL & SALDO --- */}
           {activeTab === 'sellers' && (
