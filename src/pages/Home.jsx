@@ -1484,18 +1484,18 @@ const Home = ({ initialView = 'home' }) => {
       {/* MOBILE: TrengdiGo Banner (Tetap di Atas Kategori) */}
       <div className="md:hidden mt-8 mb-6 w-full">
         <div className="max-w-7xl mx-auto px-4">
-          <div className="relative isolate flex min-h-[76px] w-full items-center gap-2 overflow-visible rounded-[20px] bg-gradient-to-r from-[#002B5B] via-[#004A8F] to-[#0077C2] py-3 pl-3 pr-[4.9rem] text-white shadow-lg">
-            <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500"><ShieldCheck className="h-5 w-5 text-white" strokeWidth={2.5} /></span>
+          <div className="relative isolate flex min-h-[66px] w-full items-center gap-1.5 overflow-visible rounded-[18px] bg-gradient-to-r from-[#002B5B] via-[#004A8F] to-[#0077C2] py-2.5 pl-2.5 pr-[3.15rem] text-white shadow-lg">
+            <div className="relative z-10 flex min-w-0 flex-1 items-center gap-1.5">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-500"><ShieldCheck className="h-4 w-4 text-white" strokeWidth={2.5} /></span>
               <div className="min-w-0">
-                <h2 className="whitespace-nowrap text-[13px] font-extrabold leading-tight">Butuh Tebengan?</h2>
-                <p className="mt-0.5 whitespace-nowrap text-[9px] leading-tight text-blue-100">Ojek mahasiswa hemat &amp; aman!</p>
+                <h2 className="whitespace-nowrap text-[11px] font-extrabold leading-tight">Butuh Tebengan?</h2>
+                <p className="mt-0.5 whitespace-nowrap text-[8px] leading-tight text-blue-100">Ojek mahasiswa hemat &amp; aman!</p>
               </div>
             </div>
-            <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-2 text-[10px] font-extrabold text-[#002B5B] shadow-md transition hover:bg-blue-50 active:scale-95">
-              Buka TrengdiGo <ArrowRight size={13} className="text-orange-500" />
+            <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white px-2 py-1.5 text-[9px] font-extrabold text-[#002B5B] shadow-md transition hover:bg-blue-50 active:scale-95">
+              Buka TrengdiGo <ArrowRight size={11} className="shrink-0 text-orange-500" />
             </button>
-            {niagaGoMascotUrl && <img src={niagaGoMascotUrl} alt="Maskot TrengdiGo naik motor" loading="lazy" className="pointer-events-none absolute -right-1 bottom-0 z-20 h-[125%] w-[4.75rem] object-contain object-bottom" />}
+            {niagaGoMascotUrl && <img src={niagaGoMascotUrl} alt="Maskot TrengdiGo naik motor" loading="lazy" className="pointer-events-none absolute right-0 bottom-0 z-20 h-[108%] w-11 object-contain object-bottom" />}
           </div>
         </div>
       </div>
