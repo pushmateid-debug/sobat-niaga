@@ -14,6 +14,7 @@ import Swal from 'sweetalert2';
 import { Line } from 'react-chartjs-2';
 import { normalizeCompetitionSettings, isCompetitionVisible } from '../utils/competitionUtils';
 import { formatRupiah } from '../utils/formatIdNumber';
+import { buildBatchKey, getDeliverySlot, groupFoodOrdersByBatch } from '../utils/foodBatching';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -68,6 +69,8 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
   const [storeForm, setStoreForm] = useState({
     storeName: '',
     storeAddress: '',
+    storeLat: '',
+    storeLng: '',
   });
   const [mediaFile, setMediaFile] = useState(null);
   const [selectedImages, setSelectedImages] = useState([]); // Array untuk menampung {file, url, isNew}
@@ -85,6 +88,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     return { startDate: toLocalISO(start), endDate: toLocalISO(end) };
   });
   const [sellerOrders, setSellerOrders] = useState([]);
+  const [foodDispatchBatches, setFoodDispatchBatches] = useState({});
   const [withdrawals, setWithdrawals] = useState([]); // State Riwayat Penarikan
   const [pendingWithdrawals, setPendingWithdrawals] = useState([]); // State Penarikan Pending
   const [incomingOrdersCount, setIncomingOrdersCount] = useState(0);
@@ -134,37 +138,47 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
   const groupedOrders = useMemo(() => {
     const uid = user?.uid;
     if (!uid) return [];
-    const groups = [];
+    const foodOrders = [];
+    const regularOrders = [];
     sellerOrders.forEach(order => {
       const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
       const sellerItems = items.filter(item => item && item.sellerId === uid);
       const foodOrder = isFoodOrderGroup(sellerItems);
-      // Grouping condition: Status is 'processed' (Belum Di-packing/Dikirim)
-      if (order.status === 'processed') {
-        const group = groups.find(g => g.buyerId === order.buyerId && g.status === 'processed' && g.foodOrder === foodOrder);
-        if (group) {
-          sellerItems.forEach(item => {
-            const existing = group.mergedItems.find(mi => (mi.productId || mi.id) === (item.productId || item.id));
-            if (existing) {
-              existing.quantity += parseInt(item.quantity, 10) || 0;
-            } else {
-              group.mergedItems.push({ ...item, quantity: parseInt(item.quantity, 10) || 0 });
-            }
-          });
-          group.totalPrice += (order.totalPrice || 0);
-          group.orderIds.push(order.id);
-          return;
-        }
+      if (foodOrder && ['processed', 'being_prepared'].includes(order.status)) {
+        const queuedBatch = Object.values(foodDispatchBatches || {}).find((batch) => batch?.orderIds?.includes(order.id));
+        if (queuedBatch) return;
+        const generatedBatchId = buildBatchKey(order.sellerId || uid, order.deliverySlot || getDeliverySlot(order.createdAt || Date.now()));
+        const sellerBatchPrefix = `${String(order.sellerId || uid).replace(/[.#$/[\]]/g, '_')}__`;
+        const baseBatchId = order.batchId?.startsWith(sellerBatchPrefix) ? order.batchId : generatedBatchId;
+        let nextBatchId = baseBatchId;
+        while (foodDispatchBatches?.[nextBatchId]) nextBatchId = `${nextBatchId}__next`;
+        foodOrders.push({ ...order, batchId: nextBatchId, items: sellerItems, sellerId: order.sellerId || uid });
+        return;
       }
-      groups.push({
+      regularOrders.push({
         ...order,
-        foodOrder,
+        foodOrder: false,
         orderIds: [order.id],
         mergedItems: sellerItems.map(i => ({ ...i, quantity: parseInt(i.quantity, 10) || 0 }))
       });
     });
-    return groups;
-  }, [sellerOrders, user?.uid]);
+    const foodGroups = groupFoodOrdersByBatch(foodOrders, uid).map(batch => {
+      const orders = batch.orders;
+      const mergedItems = orders.flatMap(order => (order.items || []).map(item => ({ ...item, quantity: parseInt(item.quantity, 10) || 0 })));
+      return {
+        ...orders[0],
+        id: batch.batchId,
+        batchId: batch.batchId,
+        orderIds: orders.map(order => order.id),
+        foodOrder: true,
+        status: orders.every(order => order.status === 'being_prepared') ? 'being_prepared' : 'processed',
+        buyerName: orders.length > 1 ? `${orders.length} penerima • ${orders.map(order => order.buyerName || 'Pembeli').join(', ')}` : orders[0].buyerName,
+        mergedItems,
+        totalPrice: orders.reduce((sum, order) => sum + (Number(order.totalPrice) || 0), 0),
+      };
+    });
+    return [...foodGroups, ...regularOrders];
+  }, [sellerOrders, user?.uid, foodDispatchBatches]);
   
   // State Pembayaran Toko
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -180,7 +194,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     orderKindFilter === 'all' || (orderKindFilter === 'food' ? order.foodOrder : !order.foodOrder)
   );
   const visibleSellerOrders = orderFilter === 'processed'
-    ? categoryFilteredOrders.filter(order => order.status === 'processed')
+    ? categoryFilteredOrders.filter(order => order.status === 'processed' || (order.foodOrder && order.status === 'being_prepared'))
     : categoryFilteredOrders;
   const [selectedWithdrawalProof, setSelectedWithdrawalProof] = useState(null); // State Modal Bukti Transfer
   const [mobileView, setMobileView] = useState('menu'); // 'menu', 'add_product', 'product_list', 'finance', 'stats', 'orders'
@@ -287,6 +301,8 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
           setStoreForm({
             storeName: data.storeName || '',
             storeAddress: data.storeAddress || '',
+            storeLat: data.storeLat ?? data.pickupLocation?.lat ?? '',
+            storeLng: data.storeLng ?? data.pickupLocation?.lng ?? '',
           });
 
           // Load Payment Details jika ada
@@ -408,6 +424,10 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         }
       });
 
+      const foodPoolUnsubscribe = onValue(ref(db, 'food_delivery_pool'), (snap) => {
+        setFoodDispatchBatches(snap.exists() ? snap.val() : {});
+      }, (error) => console.warn('Gagal memuat status antrean driver Food:', error));
+
       // 4. Load Riwayat Penarikan (Withdrawals)
       const withdrawalsRef = realQuery(ref(db, 'withdrawals'), orderByChild('sellerId'), equalTo(user.uid));
       const unsubscribeWithdrawals = onValue(withdrawalsRef, (snap) => {
@@ -447,6 +467,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         unsubscribeSeller();
         unsubscribeProducts();
         unsubscribeOrders();
+        foodPoolUnsubscribe();
         unsubscribeComp();
         unsubscribeWithdrawals();
         unsubscribeUsers();
@@ -962,8 +983,23 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
       // 1. Update di node user/sellerInfo
       await update(ref(db, `users/${user.uid}/sellerInfo`), {
         storeName: storeForm.storeName,
-        storeAddress: storeForm.storeAddress
+        storeAddress: storeForm.storeAddress,
+        storeLat: storeForm.storeLat === '' ? null : Number(storeForm.storeLat),
+        storeLng: storeForm.storeLng === '' ? null : Number(storeForm.storeLng),
+        pickupLocation: {
+          detail: storeForm.storeAddress,
+          lat: Number(storeForm.storeLat),
+          lng: Number(storeForm.storeLng),
+        },
       });
+      setSellerInfo((current) => ({
+        ...(current || {}),
+        storeName: storeForm.storeName,
+        storeAddress: storeForm.storeAddress,
+        storeLat: storeForm.storeLat === '' ? null : Number(storeForm.storeLat),
+        storeLng: storeForm.storeLng === '' ? null : Number(storeForm.storeLng),
+        pickupLocation: { detail: storeForm.storeAddress, lat: Number(storeForm.storeLat), lng: Number(storeForm.storeLng) },
+      }));
 
       // 2. Sync nama toko ke semua produk milik seller ini agar sinkron di halaman pembeli
       const pRef = realQuery(ref(db, 'products'), orderByChild('sellerId'), equalTo(user.uid));
@@ -982,6 +1018,14 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     } finally {
       setIsUploading(false);
     }
+  };
+
+  const handleUseStoreGps = () => {
+    if (!navigator.geolocation) return Swal.fire('GPS tidak tersedia', 'Isi latitude dan longitude pin resto secara manual.', 'warning');
+    navigator.geolocation.getCurrentPosition((position) => {
+      setStoreForm((current) => ({ ...current, storeLat: position.coords.latitude, storeLng: position.coords.longitude }));
+      Swal.fire({ icon: 'success', title: 'Pin resto tersimpan', timer: 1400, showConfirmButton: false });
+    }, () => Swal.fire('Lokasi tidak terbaca', 'Izinkan akses lokasi atau isi koordinat pin secara manual.', 'warning'), { enableHighAccuracy: true, timeout: 10000 });
   };
 
   // Handle Hapus Produk
@@ -1269,22 +1313,6 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
               await update(ref(db, `orders/${orderId}`), { status: 'being_prepared' });
             }
 
-            // --- LOGIKA BARU: Broadcast order ke driver ---
-            if (order && order.deliveryFee > 0) {
-              const deliveryData = {
-                orderId: order.id,
-                storeName: sellerInfo?.storeName,
-                storeLocation: sellerInfo?.storeAddress,
-                buyerName: order.buyerName,
-                buyerLocation: order.deliveryAddress,
-                deliveryFee: order.deliveryFee,
-                note: order.note || '',
-                itemsSummary: (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).map(i => `${i?.quantity || 1}x ${i?.name || 'Item'}`).join(', '),
-                createdAt: new Date().toISOString(),
-              };
-              await set(ref(db, `food_delivery_pool/${order.id}`), deliveryData);
-            }
-
             // Kirim notifikasi ke pembeli
             if (order) {
               await push(ref(db, 'notifications'), {
@@ -1308,6 +1336,81 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
         }
       }
     });
+  };
+
+  const handleReadyFoodBatch = async (orderIds) => {
+    const ids = (Array.isArray(orderIds) ? orderIds : [orderIds]).filter(Boolean);
+    const orders = ids.map((id) => sellerOrders.find((order) => order.id === id)).filter((order) => order?.status === 'being_prepared');
+    if (!orders.length) return;
+    const slot = orders[0].deliverySlot || getDeliverySlot(orders[0].createdAt || Date.now());
+    const sellerUid = user?.uid;
+    const effectiveGroup = groupedOrders.find((group) => group.foodOrder && group.orderIds?.length === ids.length && ids.every((id) => group.orderIds.includes(id)));
+    const baseBatchId = effectiveGroup?.batchId || buildBatchKey(sellerUid, slot);
+    const pickupLocation = sellerInfo?.pickupLocation || {
+      detail: sellerInfo?.storeAddress || '',
+      lat: Number(sellerInfo?.storeLat),
+      lng: Number(sellerInfo?.storeLng),
+    };
+    if (!pickupLocation.detail?.trim() || storeForm.storeLat === '' || storeForm.storeLng === '' || !Number.isFinite(pickupLocation.lat) || !Number.isFinite(pickupLocation.lng)) {
+      Swal.fire('Lokasi resto belum lengkap', 'Simpan alamat resto dan koordinat pin pada Profil Toko sebelum memanggil driver.', 'warning');
+      return;
+    }
+    const invalidDrop = orders.find((order) => !order.deliveryLocation || !Number.isFinite(Number(order.deliveryLocation.lat)) || !Number.isFinite(Number(order.deliveryLocation.lng)));
+    if (invalidDrop) {
+      Swal.fire('Titik pembeli belum lengkap', 'Batch ini punya pesanan tanpa koordinat pengantaran. Minta pembeli memperbarui pin lalu checkout kembali.', 'warning');
+      return;
+    }
+    try {
+      const basePoolRef = ref(db, `food_delivery_pool/${baseBatchId}`);
+      const existingBatchSnap = await get(basePoolRef);
+      const batchId = existingBatchSnap.exists() ? `${baseBatchId}__next_${orders[0].id}` : baseBatchId;
+      const points = orders.map((order) => {
+        const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
+        return {
+          orderId: order.id,
+          buyerId: order.buyerId,
+          buyerName: order.buyerName || 'Pembeli',
+          deliveryLocation: order.deliveryLocation,
+          buyerLocation: order.foodDeliveryAddress || order.deliveryAddress || order.deliveryLocation.detail || '',
+          deliveryFee: Number(order.deliveryFee) || 0,
+          note: order.note || '',
+          itemsSummary: items.map((item) => `${item?.quantity || 1}x ${item?.name || 'Menu'}`).join(', '),
+        };
+      });
+      if (batchId !== baseBatchId) {
+        const updates = {};
+        orders.forEach((order) => { updates[`orders/${order.id}/batchId`] = batchId; });
+        await update(ref(db), updates);
+      }
+      await set(ref(db, `food_delivery_pool/${batchId}`), {
+        batchId,
+        orderId: points[0].orderId,
+        orderIds: points.map((point) => point.orderId),
+        isBatch: points.length > 1,
+        status: 'available',
+        deliverySlot: slot,
+        sellerId: sellerUid,
+        storeName: sellerInfo?.storeName || 'Resto',
+        storeLocation: pickupLocation.detail,
+        pickupLocation,
+        buyerName: points.length > 1 ? `${points.length} titik pengantaran` : points[0].buyerName,
+        buyerLocation: points[0].buyerLocation,
+        deliveryPoints: points,
+        deliveryFee: points.reduce((sum, point) => sum + point.deliveryFee, 0),
+        itemsSummary: points.map((point) => `${point.buyerName}: ${point.itemsSummary}`).join(' • '),
+        createdAt: new Date().toISOString(),
+      });
+      await Promise.all(points.map((point) => push(ref(db, 'notifications'), {
+        userId: point.buyerId,
+        title: 'Pesanan siap dicari driver 🚴',
+        message: `${sellerInfo?.storeName || 'Resto'} sudah menyiapkan pesananmu untuk slot ${slot.split('_')[1] || ''}.`,
+        type: 'info', targetView: 'history', targetTab: 'being_prepared', orderId: point.orderId, createdAt: new Date().toISOString(), isRead: false,
+      })));
+      Swal.fire('Batch siap!', `Driver TrengdiGo dapat mengambil ${points.length} pesanan pada slot yang sama.`, 'success');
+    } catch (error) {
+      console.error('Gagal menyiapkan batch Food:', error);
+      Swal.fire('Belum berhasil', `Batch belum masuk antrean driver. ${error?.message || ''}`, 'error');
+    }
   };
 
   // Handle Save Payment Settings
@@ -2176,11 +2279,13 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                                             ) : (
                                                                 <button onClick={() => handleProcessOrder(order.orderIds || order.id, isJasa)} className="text-white bg-sky-600 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-sky-700 transition-colors shadow-sm">{isJasa ? 'Tandai Selesai' : 'Proses & Kirim'}</button>
                                                             )
+                                                        ) : (isNiagaFoodOrder && order.status === 'being_prepared' ? (
+                                                            <button onClick={() => handleReadyFoodBatch(order.orderIds || order.id)} className="text-white bg-orange-500 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-orange-600 transition-colors shadow-sm">Pesanan Siap Diambil</button>
                                                         ) : (
                                                             <button className="p-1.5 rounded-lg bg-gray-100 dark:bg-slate-700 text-gray-500 hover:text-sky-600 transition-colors">
                                                                 <Eye size={14}/>
                                                             </button>
-                                                        )}
+                                                        ))}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -2453,6 +2558,14 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                           required 
                         />
                       </div>
+                      <div className="space-y-2">
+                        <label className={`block text-xs font-bold ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Pin penjemputan TrengdiGo (wajib untuk Food)</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input type="number" step="any" placeholder="Latitude" value={storeForm.storeLat} onChange={e => setStoreForm({...storeForm, storeLat: e.target.value})} className={`w-full p-3 rounded-xl border text-xs ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-200'}`} />
+                          <input type="number" step="any" placeholder="Longitude" value={storeForm.storeLng} onChange={e => setStoreForm({...storeForm, storeLng: e.target.value})} className={`w-full p-3 rounded-xl border text-xs ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white border-gray-200'}`} />
+                        </div>
+                        <button type="button" onClick={handleUseStoreGps} className="text-xs font-bold text-sky-500">Gunakan lokasi GPS resto</button>
+                      </div>
                       <button disabled={isUploading} type="submit" className={`w-full py-4 bg-sky-600 text-white font-bold rounded-2xl shadow-xl shadow-sky-200 transition-all hover:bg-sky-700 active:scale-[0.98] ${isDarkMode ? 'shadow-none' : ''}`}>
                         {isUploading ? <Loader2 size={24} className="animate-spin mx-auto" /> : 'Simpan Perubahan Profil'}
                       </button>
@@ -2677,6 +2790,14 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                             className={`w-full p-3 rounded-xl border outline-none transition-all min-h-[100px] ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white focus:border-sky-500' : 'bg-gray-50 border-gray-200 focus:border-sky-500'}`} 
                             required 
                         />
+                    </div>
+                    <div className="space-y-2">
+                      <label className={`block text-xs font-bold ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Pin penjemputan TrengdiGo (wajib untuk Food)</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input type="number" step="any" placeholder="Latitude" value={storeForm.storeLat} onChange={e => setStoreForm({...storeForm, storeLat: e.target.value})} className={`w-full p-3 rounded-xl border text-xs ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`} />
+                        <input type="number" step="any" placeholder="Longitude" value={storeForm.storeLng} onChange={e => setStoreForm({...storeForm, storeLng: e.target.value})} className={`w-full p-3 rounded-xl border text-xs ${isDarkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-gray-50 border-gray-200'}`} />
+                      </div>
+                      <button type="button" onClick={handleUseStoreGps} className="text-xs font-bold text-sky-500">Gunakan lokasi GPS resto</button>
                     </div>
                     <button disabled={isUploading} type="submit" className={`w-full py-4 bg-sky-600 text-white font-bold rounded-2xl shadow-lg transition-all active:scale-[0.98] ${isUploading ? 'opacity-50' : ''}`}>
                         {isUploading ? <Loader2 size={24} className="animate-spin mx-auto" /> : 'Update Profil Toko'}
@@ -3297,6 +3418,9 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                         ) : (
                                             <button onClick={() => handleProcessOrder(order.orderIds || order.id, isJasa)} className="text-white bg-sky-600 px-4 py-2 rounded-lg text-xs font-bold hover:bg-sky-700 shadow-sm transition-colors">{isJasa ? 'Tandai Selesai' : 'Proses & Kirim'}</button>
                                         )
+                                    )}
+                                    {isNiagaFoodOrder && order.status === 'being_prepared' && (
+                                        <button onClick={() => handleReadyFoodBatch(order.orderIds || order.id)} className="text-white bg-orange-500 px-4 py-2 rounded-lg text-xs font-bold hover:bg-orange-600 shadow-sm transition-colors">Pesanan Siap Diambil</button>
                                     )}
                                     {order.status === 'waiting_verification' && <span className="text-xs text-gray-400 italic">Menunggu Admin</span>}
                                 </td>

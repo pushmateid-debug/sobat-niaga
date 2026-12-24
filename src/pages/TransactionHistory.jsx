@@ -731,7 +731,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
                         <h4 className={`font-bold text-sm line-clamp-2 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</h4>
                         <div className="flex justify-between items-center mt-1">
                            <p className={`text-xs ${isDarkMode ? 'text-orange-300' : 'text-gray-500'}`}>{item.quantity}x @ Rp {parseInt(item.price).toLocaleString('id-ID')}</p>
-                           <p className={`text-xs font-bold ${isDarkMode ? 'text-orange-400' : 'text-gray-700'}`}>Rp {(item.quantity * item.price).toLocaleString('id-ID')}</p>
+                           <p className={`text-xs font-bold ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {(item.quantity * item.price).toLocaleString('id-ID')}</p>
                         </div>
                     </div>
                     
@@ -823,7 +823,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
               <div className={`mt-4 pt-3 border-t flex justify-between items-center ${isDarkMode ? 'border-slate-700' : 'border-gray-50'}`}>
                 <div>
                     <p className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Total Belanja</p>
-                    <p className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {order.totalPrice?.toLocaleString('id-ID')}</p>
+                    <p className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {order.totalPrice?.toLocaleString('id-ID')}</p>
                 </div>
                 
                 {/* Tombol Aksi Berdasarkan Status */}

@@ -22,6 +22,7 @@ import { getNiagaGoFare, getOsrmRoute } from '../utils/niagaGoPricing';
 import { formatRupiah } from '../utils/formatIdNumber';
 import { MAP_PROVIDERS, calculateDistanceMeters, getSavedMapProvider, saveMapProvider } from '../utils/googleMaps';
 import { RED_PIN_ICON_URL, RED_PIN_WIDTH, RED_PIN_HEIGHT } from '../utils/mapPin';
+import { buildGoogleMapsDirectionsUrl, formatLocationForMaps } from '../utils/foodBatching';
 import { getNearbyRecommendations, reverseGeocodeArea, resolveSpecificPlaceLabel, fetchGooglePlaceDetails } from '../utils/smartLocationSearch';
 // import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useNavigate } from 'react-router-dom';
@@ -2218,16 +2219,22 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         if (!transactionResult.committed) {
           Swal.fire('Gagal', 'Orderan ini sudah diambil driver lain!', 'warning');
         } else {
-          // Jika transaksi berhasil, update data order
+          // Jika transaksi berhasil, ambil seluruh pesanan di batch yang sama.
           try {
-            await update(ref(realDb, `orders/${delivery.orderId}`), {
-              driverId: userProfile.uid,
-              driverName: driverName,
-              driverPlate: userProfile.plateNumber || 'N/A',
-              status: 'ready_for_pickup', // Driver OTW Resto
-              storeName: delivery.storeName,
-              storeLocation: delivery.storeLocation
+            const batchOrderIds = [...new Set(delivery.orderIds?.length ? delivery.orderIds : [delivery.orderId])];
+            const orderUpdates = {};
+            batchOrderIds.forEach((orderId) => {
+              orderUpdates[`orders/${orderId}/driverId`] = userProfile.uid;
+              orderUpdates[`orders/${orderId}/driverName`] = driverName;
+              orderUpdates[`orders/${orderId}/driverPlate`] = userProfile.plateNumber || 'N/A';
+              orderUpdates[`orders/${orderId}/status`] = 'ready_for_pickup';
+              orderUpdates[`orders/${orderId}/storeName`] = delivery.storeName;
+              orderUpdates[`orders/${orderId}/storeLocation`] = delivery.storeLocation;
+              orderUpdates[`orders/${orderId}/pickupLocation`] = delivery.pickupLocation || { detail: delivery.storeLocation };
+              orderUpdates[`orders/${orderId}/batchId`] = delivery.batchId || delivery.id;
+              orderUpdates[`orders/${orderId}/batchOrderIds`] = batchOrderIds;
             });
+            await update(ref(realDb), orderUpdates);
 
             // Kirim notifikasi ke Seller & Pembeli
             const orderSnap = await get(ref(realDb, `orders/${delivery.orderId}`));
@@ -2265,6 +2272,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             });
           } catch (updateError) {
             console.error("Error updating order after transaction:", updateError);
+            try { await setDbValue(ref(realDb, `food_delivery_pool/${delivery.id}`), { ...delivery, status: 'available' }); } catch (restoreError) { console.warn('Gagal mengembalikan batch ke antrean:', restoreError); }
             Swal.fire('Error', `Gagal memproses order: ${updateError.message}`, 'error');
           }
         }
@@ -2356,25 +2364,29 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
     } else {
         // Status: Delivering (Mulai Antar)
         try {
-            await update(ref(realDb, `orders/${orderId}`), { status: newStatus });
+            const selectedOrder = activeFoodOrders.find((item) => item.id === orderId);
+            const batchOrders = selectedOrder?.batchId
+              ? activeFoodOrders.filter((item) => item.batchId === selectedOrder.batchId)
+              : [selectedOrder].filter(Boolean);
+            const updates = {};
+            batchOrders.forEach((item) => { updates[`orders/${item.id}/status`] = newStatus; });
+            if (Object.keys(updates).length) await update(ref(realDb), updates);
             
             // Notifikasi Pembeli: Driver OTW
             if (newStatus === 'delivering') {
-                 const snapshot = await get(ref(realDb, `orders/${orderId}`));
-                 if (snapshot.exists()) {
-                     const orderData = snapshot.val();
+                 await Promise.all(batchOrders.map(async (item) => {
                      await push(ref(realDb, 'notifications'), {
-                        userId: orderData.buyerId,
+                        userId: item.buyerId,
                         title: 'Driver Menuju Lokasi!',
-                        message: 'Driver sedang mengantarkan pesananmu. Siap-siap ya!',
+                        message: `Driver sedang mengantarkan pesanan Food dari batch ${selectedOrder?.deliverySlot?.split('_')[1] || ''}. Siap-siap ya!`,
                         type: 'info',
                         targetView: 'history',
                         targetTab: 'delivering',
-                        orderId: orderId,
+                        orderId: item.id,
                         createdAt: new Date().toISOString(),
                         isRead: false
                     });
-                 }
+                 }));
             }
             Swal.fire('Status Updated', 'Status berubah jadi Diantar.', 'success');
         } catch (error) {
@@ -4540,7 +4552,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     </div>
                     <div>
                       <h4 className="font-bold">{delivery.storeName}</h4>
-                      <p className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12}/> {new Date(delivery.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
+                      <p className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12}/> Slot {delivery.deliverySlot?.split('_')[1]?.replace('-', '–') || new Date(delivery.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} · {delivery.orderIds?.length || 1} pesanan</p>
                     </div>
                   </div>
                   <div className="space-y-2 mb-4">
@@ -4552,6 +4564,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                       <Navigation size={16} className="text-blue-500 shrink-0" />
                       <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>{delivery.buyerLocation}</span>
                     </div>
+                    {delivery.deliveryPoints?.length > 1 && delivery.deliveryPoints.map((point, index) => (
+                      <div key={point.orderId} className={`ml-6 text-xs ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>{index + 1}. {point.buyerName}: {point.buyerLocation}</div>
+                    ))}
                     {delivery.itemsSummary && (
                       <p className={`text-xs ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>Menu: {delivery.itemsSummary}</p>
                     )}
@@ -4562,7 +4577,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     )}
                     {(delivery.buyerLocation || delivery.storeLocation) && (
                       <a
-                        href={`https://www.google.com/maps/dir/?api=1${delivery.storeLocation ? `&origin=${encodeURIComponent(delivery.storeLocation)}` : ''}&destination=${encodeURIComponent(delivery.buyerLocation || delivery.storeLocation)}`}
+                        href={buildGoogleMapsDirectionsUrl(delivery.pickupLocation || delivery.storeLocation, delivery.deliveryPoints?.length ? delivery.deliveryPoints.map(point => point.deliveryLocation || point.buyerLocation) : [delivery.buyerLocation || delivery.storeLocation])}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${isDarkMode ? 'bg-sky-900/40 text-sky-300 hover:bg-sky-900/60' : 'bg-sky-50 text-sky-700 hover:bg-sky-100'}`}
@@ -4935,7 +4950,9 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                       <div className="flex flex-wrap gap-2 justify-end">
                         {(order.status === 'ready_for_pickup' ? order.storeLocation : order.deliveryAddress) && (
                           <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(order.status === 'ready_for_pickup' ? order.storeLocation : order.deliveryAddress)}`}
+                            href={order.status === 'ready_for_pickup'
+                              ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(formatLocationForMaps(order.pickupLocation, order.storeLocation))}`
+                              : buildGoogleMapsDirectionsUrl(order.pickupLocation || order.storeLocation, activeFoodOrders.filter(item => item.batchId && item.batchId === order.batchId).sort((a, b) => (order.batchOrderIds || []).indexOf(a.id) - (order.batchOrderIds || []).indexOf(b.id)).map(item => item.deliveryLocation || item.deliveryAddress))}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-sm font-bold flex items-center gap-1.5"

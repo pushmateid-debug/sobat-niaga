@@ -3,6 +3,7 @@ import { Trash2, Minus, Plus, ShoppingBag, TicketPercent, Loader2, ChevronLeft, 
 import { db } from '../config/firebase';
 import { useFlashSale } from '../hooks/useFlashSale';
 import { getFlashPrice } from '../utils/flashSalePricing';
+import { buildBatchKey, getDeliverySlot, getUpcomingDeliverySlots } from '../utils/foodBatching';
 import { ref, onValue, remove, update, push, serverTimestamp, get } from 'firebase/database';
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
@@ -25,7 +26,16 @@ const SummaryComponent = ({
   setDeliveryAddress,  // Prop baru
   onBackToStep1,
   onGoToAddress,      // Prop baru
-  selectedItems
+  selectedItems,
+  foodDeliveryAddress,
+  setFoodDeliveryAddress,
+  foodCoords,
+  setFoodCoords,
+  foodDeliverySlot,
+  setFoodDeliverySlot,
+  foodSlots,
+  onUseFoodGps,
+  locatingFoodGps
 }) => (
   <>
       <h3 className={`font-bold mb-4 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Ringkasan Belanja</h3>
@@ -52,7 +62,30 @@ const SummaryComponent = ({
       {/* Alamat Pengiriman — otomatis dari profil tersimpan, bisa diganti saat checkout */}
       {(
         <div className="mb-4">
-          <label className={`block text-xs font-bold mb-2 flex items-center gap-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}><MapPin size={14}/> Alamat Pengiriman</label>
+          {isNiagaFoodInCart ? (
+            <div className={`mb-3 rounded-xl border p-2.5 ${isDarkMode ? 'border-orange-700/50 bg-orange-950/20' : 'border-orange-200 bg-orange-50/60'}`}>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className={`text-xs font-bold flex items-center gap-1 ${isDarkMode ? 'text-orange-300' : 'text-orange-700'}`}><MapPin size={13}/> Alamat Pengantaran Food</label>
+                <button type="button" onClick={onUseFoodGps} disabled={locatingFoodGps} className={`text-[10px] font-bold px-2 py-1 rounded-lg ${isDarkMode ? 'bg-sky-900/60 text-sky-300' : 'bg-sky-100 text-sky-700'} disabled:opacity-50`}>
+                  {locatingFoodGps ? 'Mencari GPS...' : (foodCoords ? 'Perbarui GPS' : 'Pakai GPS')}
+                </button>
+              </div>
+              <textarea value={foodDeliveryAddress} onChange={(e) => setFoodDeliveryAddress(e.target.value)} placeholder="Alamat Food: patokan, nomor rumah, warna pagar..." className={`w-full px-3 py-2 text-xs border rounded-lg focus:outline-none h-20 resize-none leading-relaxed ${isDarkMode ? 'bg-slate-800 border-slate-600 text-gray-200' : 'bg-white border-orange-200 text-slate-800'}`} />
+              <div className="mt-1 flex items-center justify-between text-[10px]">
+                <span className={foodCoords ? 'text-emerald-500 font-bold' : 'text-red-500 font-bold'}>{foodCoords ? `Pin aktif (${foodCoords.lat.toFixed(4)}, ${foodCoords.lng.toFixed(4)})` : 'Pin lokasi wajib dipilih'}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                <input aria-label="Latitude lokasi Food" type="number" step="any" placeholder="Latitude pin" value={foodCoords?.lat ?? ''} onChange={(e) => setFoodCoords(e.target.value === '' ? null : { ...(foodCoords || {}), lat: Number(e.target.value) })} className={`min-w-0 px-2 py-2 text-xs border rounded-lg ${isDarkMode ? 'bg-slate-800 border-slate-600 text-gray-200' : 'bg-white border-orange-200 text-slate-800'}`} />
+                <input aria-label="Longitude lokasi Food" type="number" step="any" placeholder="Longitude pin" value={foodCoords?.lng ?? ''} onChange={(e) => setFoodCoords(e.target.value === '' ? null : { ...(foodCoords || {}), lng: Number(e.target.value) })} className={`min-w-0 px-2 py-2 text-xs border rounded-lg ${isDarkMode ? 'bg-slate-800 border-slate-600 text-gray-200' : 'bg-white border-orange-200 text-slate-800'}`} />
+              </div>
+              <label className={`block mt-2 text-[10px] font-bold ${isDarkMode ? 'text-orange-300' : 'text-orange-700'}`}>Pilih slot pengantaran (30 menit)</label>
+              <select value={foodDeliverySlot} onChange={(e) => setFoodDeliverySlot(e.target.value)} className={`w-full mt-1 px-2 py-2 text-xs border rounded-lg ${isDarkMode ? 'bg-slate-800 border-slate-600 text-gray-200' : 'bg-white border-orange-200 text-slate-800'}`}>
+                {foodSlots.map((slot) => <option key={slot.value} value={slot.value}>{slot.date}, {slot.label}</option>)}
+              </select>
+              <p className={`mt-1 text-[10px] ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>Terpisah dari alamat profil utama & pengiriman produk.</p>
+            </div>
+          ) : null}
+          <label className={`block text-xs font-bold mb-2 flex items-center gap-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}><MapPin size={14}/> {isNiagaFoodInCart ? 'Alamat Profil Utama (Cadangan)' : 'Alamat Pengiriman'}</label>
           {deliveryAddress ? (
             <>
             <textarea 
@@ -81,7 +114,7 @@ const SummaryComponent = ({
           </div>
           <div className={`flex justify-between ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               <span>Total Harga ({totalItems} barang)</span>
-              <span className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-slate-800'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
+              <span className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
           </div>
           <div className={`flex justify-between ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               <span className="flex items-center gap-1"><NotebookPen size={14}/> Catatan</span>
@@ -97,7 +130,7 @@ const SummaryComponent = ({
           </div>
           <div className={`flex justify-between ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               <span>Ongkos Kirim</span>
-              <span className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-slate-800'}`}>
+              <span className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>
                 Rp {(isNiagaFoodInCart ? 3000 : 0).toLocaleString('id-ID')}
               </span>
           </div>
@@ -110,7 +143,7 @@ const SummaryComponent = ({
       <div className={`border-t pt-4 mb-6 ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
           <div className="flex justify-between items-center">
               <span className={`font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Total Belanja</span>
-              <span className={`font-price font-black text-lg tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
+              <span className={`font-price font-black text-lg tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
           </div>
       </div>
 
@@ -164,7 +197,12 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   const [promoCode, setPromoCode] = useState('');
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [orderNote, setOrderNote] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState(''); // State untuk alamat pengiriman
+  const [deliveryAddress, setDeliveryAddress] = useState(''); // Alamat pengiriman produk utama
+  const [foodDeliveryAddress, setFoodDeliveryAddress] = useState(''); // Alamat khusus TrengdiFood
+  const [foodCoords, setFoodCoords] = useState(null); // { lat, lng } khusus TrengdiFood
+  const [foodSlots] = useState(() => getUpcomingDeliverySlots(new Date(), 12));
+  const [foodDeliverySlot, setFoodDeliverySlot] = useState(() => getUpcomingDeliverySlots(new Date(), 12)[0]?.value || getDeliverySlot(new Date()));
+  const [locatingFoodGps, setLocatingFoodGps] = useState(false);
 
   // Fetch cart data from Firebase
   useEffect(() => {
@@ -193,6 +231,15 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   useEffect(() => {
     if (user?.uid) {
       const addressRef = ref(db, `users/${user.uid}/addresses`);
+      get(ref(db, `users/${user.uid}/savedFoodAddress`)).then((snap) => {
+        if (snap.exists()) {
+          const saved = snap.val() || {};
+          if (saved.detail) setFoodDeliveryAddress(saved.detail);
+          if (Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lng))) {
+            setFoodCoords({ lat: Number(saved.lat), lng: Number(saved.lng) });
+          }
+        }
+      }).catch(() => {});
       get(addressRef).then((snapshot) => {
         if (snapshot.exists()) {
           const data = snapshot.val();
@@ -369,6 +416,28 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
     }
   }
 
+  const handleUseFoodGps = () => {
+    if (!navigator.geolocation) {
+      Swal.fire('GPS Tidak Tersedia', 'Browser ini tidak mendukung lokasi otomatis.', 'info');
+      return;
+    }
+    setLocatingFoodGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setFoodCoords({ lat, lng });
+        setLocatingFoodGps(false);
+        Swal.fire({ icon: 'success', title: 'Titik GPS Tersimpan', text: `Koordinat (${lat.toFixed(5)}, ${lng.toFixed(5)}) siap dipakai driver.`, timer: 2000, showConfirmButton: false });
+      },
+      () => {
+        setLocatingFoodGps(false);
+        Swal.fire('Gagal Ambil GPS', 'Izinkan akses lokasi pada browser lalu coba lagi.', 'warning');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
   const handleFinalCheckout = async () => {
     if (checkingOut) return;
     const selectedItems = pricedItems.filter(item => item?.selected);
@@ -393,7 +462,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
       });
       return;
     }
-    if (isNiagaFoodInCart && !deliveryAddress.trim()) {
+    if (isNiagaFoodInCart && !foodDeliveryAddress.trim()) {
       Swal.fire({
         icon: 'warning',
         title: 'Alamat Kosong',
@@ -404,6 +473,10 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
           confirmButton: 'px-10 py-3 rounded-xl text-sm font-black text-white bg-sky-600 hover:bg-sky-700 shadow-lg shadow-sky-200 transition-all !opacity-100 active:scale-95'
         }
       });
+      return;
+    }
+    if (isNiagaFoodInCart && (!Number.isFinite(Number(foodCoords?.lat)) || !Number.isFinite(Number(foodCoords?.lng)))) {
+      Swal.fire({ icon: 'warning', title: 'Pin Lokasi Food Belum Dipilih', text: 'Gunakan GPS atau isi koordinat pin pengantaran agar driver mendapat titik yang tepat.' });
       return;
     }
 
@@ -445,12 +518,32 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
         discountSource: item.flashQuote?.sale?.type || null,
         inventoryReserved: false,
       }));
+      const hasFoodItem = isNiagaFoodInCart;
+      const primarySellerId = involvedSellerIds.length === 1 ? involvedSellerIds[0] : (involvedSellerIds[0] || null);
+      const deliverySlot = hasFoodItem ? foodDeliverySlot : null;
+      const batchId = hasFoodItem && primarySellerId ? buildBatchKey(primarySellerId, deliverySlot) : null;
+      const resolvedFoodAddress = (foodDeliveryAddress || '').trim();
+      const deliveryLocation = hasFoodItem
+        ? {
+            detail: resolvedFoodAddress,
+            ...(foodCoords ? { lat: foodCoords.lat, lng: foodCoords.lng } : {}),
+          }
+        : null;
+      if (hasFoodItem && resolvedFoodAddress && user?.uid) {
+        update(ref(db, `users/${user.uid}/savedFoodAddress`), {
+          detail: resolvedFoodAddress,
+          ...(foodCoords ? { lat: foodCoords.lat, lng: foodCoords.lng } : {}),
+          updatedAt: new Date().toISOString(),
+        }).catch(() => {});
+      }
       const orderData = {
         buyerId: user.uid,
         buyerName: user.displayName || 'Pembeli',
+        orderType: hasFoodItem ? 'food' : 'product',
+        ...(hasFoodItem ? { deliverySlot, batchId, deliveryLocation, foodDeliveryAddress: resolvedFoodAddress || null } : {}),
         items: orderItems,
         deliveryFee,
-        deliveryAddress: deliveryAddress || null,
+        deliveryAddress: (hasFoodItem ? resolvedFoodAddress : deliveryAddress) || null,
         note: orderNote || '',
         totalPrice,
         appliedVoucher: appliedVoucher && selectedItems.some(item => item.id === appliedVoucher.itemId)
@@ -543,7 +636,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                         <ShoppingBag size={18}/>
                         <span>{totalItems} barang terpilih</span>
                     </div>
-                    <div className={`text-sm font-bold ${isDarkMode ? 'text-orange-400' : 'text-slate-800'}`}>
+                    <div className={`text-sm font-bold ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>
                         Total: Rp {(totalPrice || 0).toLocaleString('id-ID')}
                     </div>
                 </div>
@@ -600,7 +693,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                                 <h3 className={`text-sm font-medium line-clamp-2 mb-1 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</h3>
                                 {item.variant && <p className={`text-xs mb-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Varian: {item.variant}</p>}
                                 <div className="flex items-center gap-2 mb-2">
-                                    <span className={`font-price font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {parseInt(item.price || 0).toLocaleString('id-ID')}</span>
+                                    <span className={`font-price font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {parseInt(item.price || 0).toLocaleString('id-ID')}</span>
                                     {item.originalPrice && (
                                         <span className={`font-price text-xs line-through ${isDarkMode ? 'text-gray-500' : 'text-gray-400'}`}>Rp {parseInt(item.originalPrice || 0).toLocaleString('id-ID')}</span>
                                     )}
@@ -642,7 +735,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                     <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
                         <div className="hidden md:block">
                             <p className="text-xs text-gray-400">Total Harga</p>
-                            <p className={`text-lg font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</p>
+                            <p className={`text-lg font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</p>
                         </div>
                         <button 
                             onClick={() => setCheckoutStep(2)}
@@ -667,7 +760,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                                 <p className={`text-xs ${isDarkMode ? 'text-orange-300' : 'text-gray-500'}`}>{item.quantity} x Rp {item.price.toLocaleString('id-ID')}</p>
                             </div>
                             <div className="text-right">
-                                <p className={`text-sm font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(item.price * item.quantity).toLocaleString('id-ID')}</p>
+                                <p className={`text-sm font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {(item.price * item.quantity).toLocaleString('id-ID')}</p>
                             </div>
                         </div>
                     ))}
@@ -681,6 +774,9 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                                 totalItems, totalPrice, appliedVoucher, orderNote, 
                                 setOrderNote, handleFinalCheckout, isNiagaFoodInCart, 
                                 deliveryAddress, setDeliveryAddress, 
+                                foodDeliveryAddress, setFoodDeliveryAddress, foodCoords, setFoodCoords,
+                                foodDeliverySlot, setFoodDeliverySlot, foodSlots,
+                                onUseFoodGps: handleUseFoodGps, locatingFoodGps,
                                 onBackToStep1: () => setCheckoutStep(1),
                                 onGoToAddress
                             }} 
@@ -693,7 +789,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                     <div className="max-w-5xl mx-auto flex flex-col gap-3">
                         <div className="flex justify-between items-center">
                             <span className={`text-sm font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>Total Belanja</span>
-                            <span className={`font-price font-black text-lg tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
+                            <span className={`font-price font-black text-lg tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
                         </div>
                         <div className="flex gap-3">
                             <button 

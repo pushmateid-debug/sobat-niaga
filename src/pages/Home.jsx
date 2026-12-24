@@ -1773,7 +1773,7 @@ const Home = ({ initialView = 'home' }) => {
                 </div>
                 <div className="text-center w-full">
                   <p className={`text-sm font-bold line-clamp-1 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{product.name}</p>
-                  <div className="font-black text-sm md:text-base mt-1 text-[#EE4D2D]">
+                  <div className={`font-black text-sm md:text-base mt-1 ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>
                     <span className="text-xs font-medium mr-0.5">Rp</span>
                     <span>{parseInt(product.price).toLocaleString('id-ID')}</span>
                   </div>
