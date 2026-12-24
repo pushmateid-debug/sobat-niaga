@@ -1,6 +1,7 @@
 import { auth } from '../config/firebase';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_DIRECT_IMAGE_TYPES = new Set([...ALLOWED_IMAGE_TYPES, 'image/heic', 'image/heif', 'image/avif']);
 const MAX_DIRECT_UPLOAD_BYTES = 9 * 1024 * 1024;
 const MAX_SERVER_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -21,9 +22,13 @@ const assertHttpsUrlString = (value) => {
   return url;
 };
 
-const validateImageFile = (file) => {
-  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-    throw new Error('Pilih gambar JPG, JPEG, PNG, atau WebP.');
+const validateImageFile = (file, allowExtendedFormats = false) => {
+  const allowedTypes = allowExtendedFormats ? ALLOWED_DIRECT_IMAGE_TYPES : ALLOWED_IMAGE_TYPES;
+  const extensionAllowed = allowExtendedFormats && /\.(heic|heif|avif)$/i.test(file?.name || '');
+  if (!allowedTypes.has(String(file?.type || '').toLowerCase()) && !extensionAllowed) {
+    throw new Error(allowExtendedFormats
+      ? 'Pilih gambar JPG, PNG, WebP, HEIC, HEIF, atau AVIF.'
+      : 'Pilih gambar JPG, JPEG, PNG, atau WebP.');
   }
   return file;
 };
@@ -76,7 +81,7 @@ export const uploadToCloudinary = async (file, folder, resourceType, options = {
   const resolvedResourceType = resourceType || (isVideo ? 'video' : 'image');
   const token = await user.getIdToken();
 
-  if (resolvedResourceType === 'image') {
+  if (resolvedResourceType === 'image' && !options.directUpload) {
     // Kirim sumber asli tanpa kompresi canvas. Server memvalidasi byte lalu
     // mengubahnya satu kali dengan sharp agar detail tidak hilang akibat
     // kompresi WebP berulang di browser dan server.
@@ -111,6 +116,8 @@ export const uploadToCloudinary = async (file, folder, resourceType, options = {
     }
   }
 
+  const uploadFile = resolvedResourceType === 'image' ? validateImageFile(file, options.directUpload) : file;
+
   const signatureResponse = await fetch('/api/cloudinary-signature', {
     method: 'POST',
     headers: {
@@ -126,7 +133,7 @@ export const uploadToCloudinary = async (file, folder, resourceType, options = {
   }
 
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', uploadFile, uploadFile.name || 'image');
   formData.append('api_key', signatureData.apiKey);
   formData.append('timestamp', signatureData.timestamp);
   formData.append('signature', signatureData.signature);
@@ -145,5 +152,8 @@ export const uploadToCloudinary = async (file, folder, resourceType, options = {
     throw new Error('Cloudinary tidak mengembalikan URL gambar.');
   }
 
-  return assertHttpsUrlString(uploadData.secure_url);
+  const secureUrl = assertHttpsUrlString(uploadData.secure_url);
+  return options.autoFormat && resolvedResourceType === 'image'
+    ? secureUrl.replace('/image/upload/', '/image/upload/f_auto,q_auto/')
+    : secureUrl;
 };

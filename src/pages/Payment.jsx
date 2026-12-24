@@ -202,8 +202,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
   };
 
   const uploadToCloudinary = async (file) => {
-    const secureUrl = await uploadCloudinaryFile(file, 'sobatniaga/payments');
-    // Auto-Compress: Quality Auto & Format Auto
+    const secureUrl = await uploadCloudinaryFile(file, 'sobatniaga/payments', 'image', { directUpload: true, autoFormat: true });
     return secureUrl;
   };
 
@@ -343,8 +342,8 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
     } catch (error) {
       console.error("Payment error:", error);
       Swal.fire({
-        title: 'Gagal',
-        text: 'Terjadi kesalahan saat upload bukti.',
+        title: 'Upload bukti gagal',
+        text: error?.message || 'Periksa koneksi internet lalu coba upload lagi.',
         icon: 'error',
         buttonsStyling: false,
         customClass: {
@@ -737,7 +736,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
           <div className={`border-2 border-dashed rounded-xl px-4 py-6 flex flex-col items-center justify-center text-center transition-all relative ${isDarkMode ? 'border-slate-600 hover:bg-slate-700' : 'border-gray-300 hover:bg-gray-50'}`}>
             <input 
               type="file" 
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"
               onChange={handleFileChange} 
               className="absolute inset-0 opacity-0 cursor-pointer"
             />
@@ -754,7 +753,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
                   <Upload size={24} />
                 </div>
                 <p className={`text-sm font-bold ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>Klik untuk upload foto</p>
-                <p className={`text-xs mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Format JPG, PNG (Max 5MB)</p>
+                <p className={`text-xs mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>JPG, PNG, WebP, HEIC/HEIF, atau AVIF · kirim langsung tanpa batas ukuran dari aplikasi</p>
               </>
             )}
           </div>

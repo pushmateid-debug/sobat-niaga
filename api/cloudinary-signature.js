@@ -69,14 +69,12 @@ module.exports = async (request, response) => {
   const isAllowedFolder = isAdmin
     ? ADMIN_FOLDERS.has(folder) || USER_FOLDERS.has(folder)
     : USER_FOLDERS.has(folder);
-  // Image uploads must go through /api/image-upload so scanning and WebP
-  // conversion cannot be bypassed with a client-side Cloudinary signature.
-  // Folder khusus pop-up promo (admin saja) boleh signed upload gambar
-  // langsung: file besar/animasi tidak mentok batas body Vercel dan tidak
-  // melewati konversi canvas yang membunuh animasi/transparansi. Folder
-  // lain tetap wajib lewat /api/image-upload (scan + re-encode server).
+  // Bukti transfer menggunakan signed upload langsung agar file tidak melewati
+  // batas request body Vercel. Folder lain tetap lewat /api/image-upload
+  // untuk pemindaian dan konversi server.
   const isPromoDirectImageUpload = isAdmin && folder === 'sobatniaga/promo-popup' && resourceType === 'image';
-  const allowedResourceType = isPromoDirectImageUpload || (resourceType === 'video'
+  const isPaymentProofDirectImageUpload = folder === 'sobatniaga/payments' && resourceType === 'image';
+  const allowedResourceType = isPromoDirectImageUpload || isPaymentProofDirectImageUpload || (resourceType === 'video'
     && ['sobatniaga/login', 'sobatniaga/products', 'sobatniaga/reviews'].includes(folder));
 
   if (!isAllowedFolder || !allowedResourceType) {
