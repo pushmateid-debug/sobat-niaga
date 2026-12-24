@@ -20,7 +20,17 @@ const TicketEscalationModal = ({ user, suggestion, isDarkMode, onClose, onCreate
       const result = await createTicket({ category, summary, description, userName: user.displayName || 'Pengguna', sourceChatId: `ai:${user.uid}` });
       onCreated(result.data);
     } catch (submitError) {
-      setError(submitError?.message || 'Laporan belum terkirim. Coba lagi.');
+      console.error('Gagal mengirim laporan ke admin:', submitError);
+      const code = String(submitError?.code || '').replace(/^functions\//, '');
+      const messages = {
+        unauthenticated: 'Sesi login kamu sudah berakhir. Masuk kembali lalu coba kirim lagi.',
+        'permission-denied': 'Akun ini belum diizinkan mengirim laporan. Hubungi admin melalui Chat Admin.',
+        'invalid-argument': submitError?.message || 'Periksa kembali kategori, ringkasan, dan detail laporan.',
+        unavailable: 'Layanan laporan sedang tidak terhubung. Coba lagi beberapa saat.',
+        'not-found': 'Layanan laporan admin belum aktif. Admin perlu mengaktifkan fungsi pengiriman laporan.',
+        internal: 'Server laporan admin sedang bermasalah. Laporan belum terkirim; coba lagi nanti atau hubungi admin lewat Chat Admin.'
+      };
+      setError(messages[code] || submitError?.message || 'Laporan belum terkirim. Coba lagi.');
     } finally {
       setBusy(false);
     }
