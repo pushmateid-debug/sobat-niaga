@@ -104,6 +104,14 @@
         ".write": "auth != null && ($uid == auth.uid || auth.token.email == 'pushmate.id@gmail.com')"
       }
     },
+    "chats_admin": {
+      ".indexOn": ["lastMessageTime"],
+      ".read": "auth != null && auth.token.email == 'pushmate.id@gmail.com'",
+      "$uid": {
+        ".read": "auth != null && ($uid == auth.uid || auth.token.email == 'pushmate.id@gmail.com')",
+        ".write": "auth != null && ($uid == auth.uid || auth.token.email == 'pushmate.id@gmail.com')"
+      }
+    },
 
     "niagago_chats": {
       "$orderId": {

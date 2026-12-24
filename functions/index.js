@@ -4,6 +4,8 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { FieldValue } = require('firebase-admin/firestore');
+const crypto = require('crypto');
 
 initializeApp({
   databaseURL: 'https://sobatniaga-default-rtdb.asia-southeast1.firebasedatabase.app'
@@ -15,6 +17,237 @@ const chatImageBucket = getStorage().bucket('sobatniaga.firebasestorage.app');
 
 const NIAGAGO_CHAT_ACTIVE_STATUSES = new Set(['accepted', 'paid', 'verified', 'ongoing']);
 const NIAGAGO_CHAT_CLOSED_STATUSES = new Set(['completed', 'cancelled', 'expired', 'payment_rejected']);
+const ADMIN_EMAIL = 'pushmate.id@gmail.com';
+
+const createAiTicket = onCall({ region: 'asia-southeast1', enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Silakan login untuk mengirim laporan.');
+  const category = String(request.data?.category || '').trim();
+  const summary = String(request.data?.summary || '').trim();
+  const description = String(request.data?.description || '').trim();
+  const sourceChatId = String(request.data?.sourceChatId || '').trim().slice(0, 160);
+  const validCategories = new Set(['bug', 'suggestion', 'complaint', 'refund', 'other']);
+  if (!validCategories.has(category)) throw new HttpsError('invalid-argument', 'Kategori laporan tidak valid.');
+  if (summary.length < 6 || summary.length > 180) throw new HttpsError('invalid-argument', 'Ringkasan laporan harus 6–180 karakter.');
+  if (description.length < 10 || description.length > 4000) throw new HttpsError('invalid-argument', 'Detail laporan harus 10–4.000 karakter.');
+
+  const normalized = `${request.auth.uid}|${category}|${summary.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ')}`;
+  const dedupeKey = crypto.createHash('sha256').update(normalized).digest('hex');
+  const dedupeRef = firestore.collection('ai_ticket_dedupe').doc(dedupeKey);
+  const now = Date.now();
+  const outcome = await firestore.runTransaction(async (transaction) => {
+    const dedupeSnapshot = await transaction.get(dedupeRef);
+    if (dedupeSnapshot.exists) {
+      const prior = dedupeSnapshot.data();
+      const ticketRef = firestore.collection('ai_tickets').doc(prior.ticketId);
+      const ticketSnapshot = await transaction.get(ticketRef);
+      if (ticketSnapshot.exists) {
+        const ticket = ticketSnapshot.data();
+        const createdAt = ticket.createdAt?.toMillis?.() || 0;
+        if (ticket.status !== 'done' && now - createdAt < 48 * 60 * 60 * 1000) {
+          return { ticketId: ticketRef.id, duplicate: true, status: ticket.status };
+        }
+      }
+    }
+    const ticketRef = firestore.collection('ai_tickets').doc();
+    const ticket = {
+      userId: request.auth.uid,
+      userEmail: request.auth.token.email || '',
+      userName: String(request.auth.token.name || request.data?.userName || 'Pengguna').slice(0, 120),
+      category,
+      summary,
+      description,
+      status: 'open',
+      source: 'ai_handoff',
+      sourceChatId,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      createdAtMs: now,
+      updatedBy: 'user',
+      adminNote: '',
+      resolutionNote: '',
+      knowledgeDraft: null,
+      version: 1,
+    };
+    transaction.create(ticketRef, ticket);
+    transaction.set(dedupeRef, { ticketId: ticketRef.id, updatedAt: FieldValue.serverTimestamp() });
+    transaction.set(firestore.collection('admin_ai_memory').doc(ticketRef.id), {
+      ticketId: ticketRef.id,
+      status: 'open',
+      summary,
+      category,
+      userId: request.auth.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedBy: 'user',
+      latestAdminNote: '',
+    });
+    transaction.create(firestore.collection('admin_ai_memory').doc(ticketRef.id).collection('events').doc(), {
+      action: 'ticket_created',
+      actorUid: request.auth.uid,
+      status: 'open',
+      note: summary,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return { ticketId: ticketRef.id, duplicate: false, status: 'open' };
+  });
+  return outcome;
+});
+
+const updateAiTicket = onCall({ region: 'asia-southeast1' }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Silakan login kembali.');
+  if (String(request.auth.token.email || '').toLowerCase() !== ADMIN_EMAIL) {
+    throw new HttpsError('permission-denied', 'Hanya admin yang dapat memperbarui laporan.');
+  }
+  const ticketId = String(request.data?.ticketId || '').trim();
+  const status = String(request.data?.status || '').trim();
+  const note = String(request.data?.note || '').trim().slice(0, 2000);
+  const expectedVersion = Number(request.data?.expectedVersion);
+  if (!ticketId || !['open', 'in_progress', 'done'].includes(status) || !Number.isInteger(expectedVersion) || expectedVersion < 1) {
+    throw new HttpsError('invalid-argument', 'Laporan atau status tidak valid.');
+  }
+  const ticketRef = firestore.collection('ai_tickets').doc(ticketId);
+  const memoryRef = firestore.collection('admin_ai_memory').doc(ticketId);
+  const result = await firestore.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ticketRef);
+    if (!snapshot.exists) throw new HttpsError('not-found', 'Laporan tidak ditemukan.');
+    const ticket = snapshot.data();
+    if (ticket.version !== expectedVersion) {
+      throw new HttpsError('aborted', 'Laporan sudah diperbarui admin lain. Muat ulang sebelum mengubahnya lagi.');
+    }
+    const nextVersion = (Number(ticket.version) || 0) + 1;
+    const updatedAt = FieldValue.serverTimestamp();
+    const resolutionNote = status === 'done' ? (note || ticket.resolutionNote || '') : '';
+    transaction.update(ticketRef, {
+      status,
+      adminNote: note || ticket.adminNote || '',
+      resolutionNote,
+      updatedAt,
+      updatedAtMs: Date.now(),
+      updatedBy: request.auth.uid,
+      version: nextVersion,
+    });
+    transaction.set(memoryRef, {
+      ticketId,
+      status,
+      summary: ticket.summary,
+      category: ticket.category,
+      userId: ticket.userId,
+      updatedAt,
+      updatedBy: request.auth.uid,
+      latestAdminNote: note || ticket.adminNote || '',
+      version: nextVersion,
+    }, { merge: true });
+    transaction.create(memoryRef.collection('events').doc(), {
+      action: 'ticket_updated',
+      actorUid: request.auth.uid,
+      status,
+      note,
+      createdAt: FieldValue.serverTimestamp(),
+      version: nextVersion,
+    });
+    return { status, version: nextVersion };
+  });
+  return result;
+});
+
+const saveAiKnowledgeDraft = onCall({ region: 'asia-southeast1' }, async (request) => {
+  if (!request.auth || String(request.auth.token.email || '').toLowerCase() !== ADMIN_EMAIL) {
+    throw new HttpsError('permission-denied', 'Hanya admin yang dapat membuat draft pengetahuan AI.');
+  }
+  const ticketId = String(request.data?.ticketId || '').trim();
+  const text = String(request.data?.text || '').trim();
+  if (!ticketId || text.length < 20 || text.length > 4000) throw new HttpsError('invalid-argument', 'Isi draft pengetahuan tidak valid.');
+  const ticketRef = firestore.collection('ai_tickets').doc(ticketId);
+  const ticketSnapshot = await ticketRef.get();
+  if (!ticketSnapshot.exists || ticketSnapshot.data().status !== 'done') {
+    throw new HttpsError('failed-precondition', 'Tandai laporan selesai sebelum mengusulkan pengetahuan AI.');
+  }
+  const draftRef = firestore.collection('ai_knowledge_drafts').doc(ticketId);
+  await firestore.runTransaction(async (transaction) => {
+    transaction.set(draftRef, {
+      sourceTicketId: ticketId,
+      text,
+      status: 'draft',
+      testPassed: false,
+      createdBy: request.auth.uid,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    transaction.set(firestore.collection('admin_ai_memory').doc(ticketId).collection('events').doc(), {
+      action: 'knowledge_draft_created',
+      actorUid: request.auth.uid,
+      note: text.slice(0, 300),
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { status: 'draft' };
+});
+
+const appendAdminAiMemory = onCall({ region: 'asia-southeast1' }, async (request) => {
+  if (!request.auth || String(request.auth.token.email || '').toLowerCase() !== ADMIN_EMAIL) {
+    throw new HttpsError('permission-denied', 'Hanya admin yang dapat menyimpan catatan asisten.');
+  }
+  const ticketId = String(request.data?.ticketId || '').trim();
+  const role = request.data?.role === 'assistant' ? 'assistant' : 'admin';
+  const text = String(request.data?.text || '').trim().slice(0, 2000);
+  if (!ticketId || !text) throw new HttpsError('invalid-argument', 'Catatan asisten kosong.');
+  const ticketSnapshot = await firestore.collection('ai_tickets').doc(ticketId).get();
+  if (!ticketSnapshot.exists) throw new HttpsError('not-found', 'Laporan tidak ditemukan.');
+  await firestore.collection('admin_ai_memory').doc(ticketId).collection('events').add({
+    action: role === 'admin' ? 'admin_assistant_input' : 'admin_assistant_reply',
+    actorUid: request.auth.uid,
+    role,
+    note: text,
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  await firestore.collection('admin_ai_memory').doc(ticketId).set({
+    ticketId,
+    status: ticketSnapshot.data().status,
+    summary: ticketSnapshot.data().summary,
+    category: ticketSnapshot.data().category,
+    userId: ticketSnapshot.data().userId,
+    updatedAt: FieldValue.serverTimestamp(),
+    updatedBy: request.auth.uid,
+    assistantSummary: role === 'assistant' ? text.slice(0, 1000) : FieldValue.delete(),
+  }, { merge: true });
+  return { saved: true };
+});
+
+const publishAiKnowledgeDraft = onCall({ region: 'asia-southeast1' }, async (request) => {
+  if (!request.auth || String(request.auth.token.email || '').toLowerCase() !== ADMIN_EMAIL) {
+    throw new HttpsError('permission-denied', 'Hanya admin yang dapat menerbitkan pengetahuan AI.');
+  }
+  const ticketId = String(request.data?.ticketId || '').trim();
+  const testPassed = request.data?.testPassed === true;
+  if (!ticketId || !testPassed) throw new HttpsError('failed-precondition', 'Jalankan uji jawaban yang berhasil sebelum menerbitkan draft.');
+  const draftRef = firestore.collection('ai_knowledge_drafts').doc(ticketId);
+  const ticketRef = firestore.collection('ai_tickets').doc(ticketId);
+  const draft = await firestore.runTransaction(async (transaction) => {
+    const [draftSnapshot, ticketSnapshot] = await Promise.all([transaction.get(draftRef), transaction.get(ticketRef)]);
+    if (!draftSnapshot.exists || !ticketSnapshot.exists || ticketSnapshot.data().status !== 'done') {
+      throw new HttpsError('failed-precondition', 'Draft atau laporan selesai tidak ditemukan.');
+    }
+    const currentDraft = draftSnapshot.data();
+    if (currentDraft.status === 'published') return { alreadyPublished: true, text: currentDraft.text };
+    if (currentDraft.status !== 'draft') throw new HttpsError('aborted', 'Draft sedang diproses admin lain.');
+    transaction.update(draftRef, { status: 'publishing', testPassed: true, updatedAt: FieldValue.serverTimestamp() });
+    return { alreadyPublished: false, text: currentDraft.text };
+  });
+  if (!draft.alreadyPublished) {
+    const knowledgeRef = database.ref('admin/aiKnowledge/entries').push();
+    try {
+      await knowledgeRef.set({ text: draft.text, sourceTicketId: ticketId, createdAt: Date.now(), createdBy: request.auth.uid });
+      await draftRef.update({ status: 'published', publishedAt: FieldValue.serverTimestamp(), publishedBy: request.auth.uid });
+      await firestore.collection('admin_ai_memory').doc(ticketId).collection('events').add({
+        action: 'knowledge_published', actorUid: request.auth.uid, note: draft.text.slice(0, 300), createdAt: FieldValue.serverTimestamp()
+      });
+    } catch (error) {
+      await draftRef.update({ status: 'draft', testPassed: false, updatedAt: FieldValue.serverTimestamp() }).catch(() => {});
+      throw new HttpsError('internal', 'Draft belum berhasil diterbitkan ke database pengetahuan AI.');
+    }
+  }
+  await database.ref('admin/aiKnowledge').update({ updatedAt: Date.now(), updatedBy: request.auth.token.email || 'Administrator' });
+  return { status: 'published' };
+});
 
 const syncNiagaGoChatRoom = async (orderId, order) => {
   const { userId, driverId, status } = order;
@@ -680,6 +913,11 @@ const updateSellerOrderStatus = onCall({ region: 'asia-southeast1' }, async (req
 
 module.exports = {
   ...require('./flashCheckout'),
+  createAiTicket,
+  updateAiTicket,
+  saveAiKnowledgeDraft,
+  publishAiKnowledgeDraft,
+  appendAdminAiMemory,
   completeOrderTransaction,
   completeFoodDelivery,
   updateSellerOrderStatus,

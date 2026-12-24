@@ -6,12 +6,13 @@ import {
   LogOut, TrendingUp, CreditCard, Loader2, ZoomIn, User, ArrowLeft, Search,
   Info, FileText, Lock, HelpCircle, Trophy, Crown, Target, ChevronDown, ChevronRight, Clock,
   Eye, Mail, Copy, HeartHandshake, UtensilsCrossed, Music, Volume2, Upload, Film, Calendar as CalendarIcon, Brain, Bot, Database,
-  AlertTriangle, RefreshCw, CheckCircle2
+  AlertTriangle, RefreshCw, CheckCircle2, Ticket
 } from 'lucide-react';
 import { dbFirestore, db as realDb, auth, storage } from '../config/firebase';
 import { useNavigate } from 'react-router-dom';
+import AdminTicketQueue from '../components/AdminTicketQueue';
 import { collection, query as queryFirestore, where, onSnapshot, doc, updateDoc, orderBy, limit, setDoc, getDoc, runTransaction as runFirestoreTransaction } from 'firebase/firestore';
-import { ref, update, onValue, push, serverTimestamp, get, query as realQuery, orderByChild, equalTo, remove, runTransaction, set, child } from 'firebase/database'; // Import ref, update, onValue, push, serverTimestamp, get, query, orderByChild, equalTo, remove, runTransaction, set, child
+import { ref, update, onValue, push, serverTimestamp, get, query as realQuery, orderByChild, equalTo, limitToLast, remove, runTransaction, set, child } from 'firebase/database'; // Import ref, update, onValue, push, serverTimestamp, get, query, orderByChild, equalTo, remove, runTransaction, set, child
 import Swal from 'sweetalert2';
 import Cropper from 'react-cropper';
 import axios from 'axios'; // Import axios
@@ -277,6 +278,8 @@ const AdminDashboard = ({ onBack, user }) => {
 
   // State Chat
   const [chatList, setChatList] = useState([]);
+  const [adminChatPageSize, setAdminChatPageSize] = useState(100);
+  const [hasMoreAdminChats, setHasMoreAdminChats] = useState(false);
   const [selectedChat, setSelectedChat] = useState(null);
   const [selectedChatName, setSelectedChatName] = useState('');
   const [chatMessages, setChatMessages] = useState([]);
@@ -1446,28 +1449,32 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
 
   // Fetch Chat List
   useEffect(() => {
-    const chatsRef = ref(realDb, 'chats');
-    const unsubscribe = onValue(chatsRef, (snapshot) => {
-      if (snapshot.exists()) {
-        const data = snapshot.val();
-        const list = Object.keys(data).map(key => ({
-          uid: key,
-          ...data[key]
-        })).sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
+    let legacyChats = {};
+    let adminChats = {};
+    const refreshList = () => {
+        const list = [
+          ...Object.keys(legacyChats).map((key) => ({ ...legacyChats[key], uid: key, chatPath: 'chats' })),
+          ...Object.keys(adminChats).map((key) => ({ ...adminChats[key], uid: key, chatPath: 'chats_admin' })),
+        ].sort((a, b) => Number(b.lastMessageTime || 0) - Number(a.lastMessageTime || 0));
         setChatList(list);
-
-        // Count unread
         const unread = list.filter(c => c.hasUnreadAdmin).length;
         setStats(prev => ({ ...prev, unreadMessages: unread }));
-      }
+    };
+    const legacyUnsubscribe = onValue(ref(realDb, 'chats'), (snapshot) => { legacyChats = snapshot.val() || {}; refreshList(); });
+    const adminQuery = realQuery(ref(realDb, 'chats_admin'), orderByChild('lastMessageTime'), limitToLast(adminChatPageSize));
+    const adminUnsubscribe = onValue(adminQuery, (snapshot) => {
+      adminChats = snapshot.val() || {};
+      setHasMoreAdminChats(Object.keys(adminChats).length === adminChatPageSize);
+      refreshList();
     });
-    return () => unsubscribe();
-  }, []);
+    return () => { legacyUnsubscribe(); adminUnsubscribe(); };
+  }, [adminChatPageSize]);
 
   // Fetch Selected Chat Messages
   useEffect(() => {
     if (selectedChat) {
-      const msgsRef = ref(realDb, `chats/${selectedChat.uid}/messages`);
+      const chatPath = selectedChat.chatPath || 'chats';
+      const msgsRef = ref(realDb, `${chatPath}/${selectedChat.uid}/messages`);
       setSelectedChatName(selectedChat.userName)
       const unsubscribe = onValue(msgsRef, (snapshot) => {
         if (snapshot.exists()) {
@@ -1482,7 +1489,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
 
       // Mark as read
       if (selectedChat.hasUnreadAdmin) {
-        update(ref(realDb, `chats/${selectedChat.uid}`), { hasUnreadAdmin: false });
+        update(ref(realDb, `${chatPath}/${selectedChat.uid}`), { hasUnreadAdmin: false });
       }
 
       return () => unsubscribe();
@@ -2044,7 +2051,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     if (!adminMessage.trim() || !selectedChat) return;
 
     try {
-      await push(ref(realDb, `chats/${selectedChat.uid}/messages`), {
+      const chatPath = selectedChat.chatPath || 'chats';
+      await push(ref(realDb, `${chatPath}/${selectedChat.uid}/messages`), {
         text: adminMessage,
         sender: 'admin',
         timestamp: serverTimestamp(),
@@ -2052,7 +2060,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       });
       
       // Notify user
-      await update(ref(realDb, `chats/${selectedChat.uid}`), {
+      await update(ref(realDb, `${chatPath}/${selectedChat.uid}`), {
         hasUnreadUser: true,
         lastMessageTime: serverTimestamp()
       });
@@ -2886,6 +2894,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     { id: 'finance', label: 'Laporan Keuangan', icon: <TrendingUp size={20} /> },
     { id: 'images', label: 'Manajemen Gambar', icon: <ImageIcon size={20} /> },
     { id: 'chat', label: 'Pesan Pelanggan', icon: <MessageCircle size={20} />, badge: stats.unreadMessages },
+    { id: 'ai-tickets', label: 'Laporan & Asisten AI', icon: <Ticket size={20} /> },
     { id: 'ai-agent', label: 'Trengdi AI Manager', icon: <Brain size={20} /> },
     { id: 'security-ai', label: 'Keamanan AI', icon: <Shield size={20} />, badge: securityAlertCount },
     { id: 'settings', label: 'Pengaturan', icon: <Settings size={20} /> },
@@ -4120,7 +4129,10 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
               {/* Chat List */}
               <div className={`w-full md:w-1/3 border-r flex flex-col ${selectedChat ? 'hidden md:flex' : 'flex'} ${isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-gray-200'}`}>
                 <div className={`p-3 border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
-                  <h3 className={`font-bold text-sm ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>Pesan Masuk</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <div><h3 className={`font-bold text-sm ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>Pesan Masuk</h3><p className="mt-0.5 text-[10px] opacity-60">Chat admin dan eskalasi dari AI</p></div>
+                    <button type="button" onClick={() => { setSelectedChat(null); setActiveTab('ai-tickets'); }} className="shrink-0 rounded-lg bg-violet-600 px-2.5 py-2 text-[10px] font-bold text-white">Laporan & Asisten AI</button>
+                  </div>
                 </div>
                 <div className={`flex-1 overflow-y-auto ${isDarkMode ? 'bg-slate-900' : 'bg-white'}`}>
                   {chatList.map(chat => (
@@ -4147,10 +4159,11 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                             <h4 className={`font-bold text-xs md:text-sm truncate ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{chat.userName || 'User'}</h4>
                             {chat.hasUnreadAdmin && <span className="w-2 h-2 bg-red-500 rounded-full flex-shrink-0"></span>}
                         </div>
-                        <p className={`text-[10px] md:text-xs truncate mt-0.5 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Klik untuk lihat pesan</p>
+                        <p className={`text-[10px] md:text-xs truncate mt-0.5 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>{chat.chatPath === 'chats_admin' ? 'Chat Admin' : (chat.lastMessageText || 'Klik untuk lihat pesan')}</p>
                       </div>
                     </div>
                   ))}
+                  {hasMoreAdminChats && <button type="button" onClick={() => setAdminChatPageSize((size) => size + 100)} className="m-3 w-[calc(100%-1.5rem)] rounded-lg bg-slate-500/10 px-3 py-2 text-[10px] font-bold">Muat 100 chat admin sebelumnya</button>}
                 </div>
               </div>
 
@@ -4197,8 +4210,9 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                                     cancelButtonText: 'Batal'
                                   });
                                   if (result.isConfirmed) {
-                                    await remove(ref(realDb, `chats/${selectedChat.uid}/messages`));
-                                    await update(ref(realDb, `chats/${selectedChat.uid}`), { hasUnreadAdmin: false, hasUnreadUser: false });
+                                    const chatPath = selectedChat.chatPath || 'chats';
+                                    await remove(ref(realDb, `${chatPath}/${selectedChat.uid}/messages`));
+                                    await update(ref(realDb, `${chatPath}/${selectedChat.uid}`), { hasUnreadAdmin: false, hasUnreadUser: false });
                                     Swal.fire('Berhasil!', 'Chat user berhasil dibersihkan!', 'success');
                                     setIsChatMenuOpen(false);
                                   }
@@ -4251,6 +4265,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
               </div>
             </div>
           )}
+
+          {activeTab === 'ai-tickets' && <AdminTicketQueue isDarkMode={isDarkMode} />}
 
           {/* --- DAFTAR PENJUAL & SALDO --- */}
           {activeTab === 'sellers' && (
