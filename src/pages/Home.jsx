@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, Suspense, useTransition, useCallback } from 'react';
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
-import { Search, Bell, ShoppingCart, User, Utensils, Sparkles, ShoppingBag, ChevronRight, Wrench, Package, CheckCircle, Loader2, ArrowLeft, Info, AlertTriangle, XCircle, Trash2, Gamepad2, Instagram, HelpCircle, MessageCircle, Bike, Smartphone, Star, Home as HomeIcon, Store, MapPin, LogOut, LayoutDashboard, Send, ChevronLeft, MoreVertical, Mail, X, Grid, HeartHandshake, PlayCircle } from 'lucide-react';
+import { Search, Bell, ShoppingCart, User, Utensils, Sparkles, ShoppingBag, ChevronRight, Wrench, Package, CheckCircle, Loader2, ArrowLeft, Info, AlertTriangle, XCircle, Trash2, Gamepad2, Instagram, HelpCircle, MessageCircle, Bike, Smartphone, Star, Home as HomeIcon, Store, MapPin, LogOut, LayoutDashboard, Send, ChevronLeft, MoreVertical, Mail, X, Grid, HeartHandshake, PlayCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, EffectCoverflow, Navigation } from 'swiper/modules';
 import Swal from 'sweetalert2';
@@ -43,6 +43,13 @@ const SearchResults = React.lazy(() => import('./SearchResults'));
 const SearchPage = React.lazy(() => import('./SearchPage'));
 const AllCategories = React.lazy(() => import('./AllCategories'));
 const TrengdiBerbagi = React.lazy(() => import('./TrengdiBerbagi'));
+
+const optimizeCloudinaryImage = (imageData) => {
+  const rawUrl = typeof imageData === 'object' && imageData !== null ? imageData.url : imageData;
+  if (typeof rawUrl !== 'string' || !rawUrl) return '';
+  if (!rawUrl.includes('res.cloudinary.com') || !rawUrl.includes('/upload/')) return rawUrl;
+  return rawUrl.replace('/upload/', '/upload/f_auto,q_auto/');
+};
 const NiagaVideo = React.lazy(() => import('./NiagaVideo'));
 const UserPublicProfile = React.lazy(() => import('./UserPublicProfile'));
 const SellerInbox = React.lazy(() => import('./SellerInbox'));
@@ -116,6 +123,7 @@ const Home = ({ initialView = 'home' }) => {
   const [historyMainTab, setHistoryMainTab] = useState('products');
   const [highlightOrderId, setHighlightOrderId] = useState(null);
   const [bannerImages, setBannerImages] = useState(readCachedBanners); // State buat nampung URL banner dari database
+  const niagaGoMascotUrl = optimizeCloudinaryImage(bannerImages?.niagago_mascot);
   const [showPromoPopup, setShowPromoPopup] = useState(false);
   const [selectedSellerId, setSelectedSellerId] = useState(routeParams.sellerId || null); // ID Toko yang sedang dilihat
   const [searchQuery, setSearchQuery] = useState(''); // State untuk input pencarian
@@ -1476,23 +1484,19 @@ const Home = ({ initialView = 'home' }) => {
       {/* MOBILE: TrengdiGo Banner (Tetap di Atas Kategori) */}
       <div className="md:hidden mt-8 mb-6 w-full">
         <div className="max-w-7xl mx-auto px-4">
-          <div className={`w-full rounded-xl p-2.5 flex flex-row items-center justify-between gap-3 shadow-lg relative overflow-hidden ${isDarkMode ? 'bg-emerald-900/50 border border-emerald-800' : 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white'}`}>
-          <div className="relative z-10 text-left flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <Bike className={`w-5 h-5 shrink-0 ${isDarkMode ? 'text-emerald-400' : 'text-white'}`} />
-              <h2 className={`text-sm font-bold whitespace-nowrap ${isDarkMode ? 'text-emerald-100' : 'text-white'}`}>Butuh Tebengan?</h2>
+          <div className="relative isolate flex min-h-[76px] w-full items-center gap-2 overflow-visible rounded-[20px] bg-gradient-to-r from-[#002B5B] via-[#004A8F] to-[#0077C2] py-3 pl-3 pr-[4.9rem] text-white shadow-lg">
+            <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500"><ShieldCheck className="h-5 w-5 text-white" strokeWidth={2.5} /></span>
+              <div className="min-w-0">
+                <h2 className="whitespace-nowrap text-[13px] font-extrabold leading-tight">Butuh Tebengan?</h2>
+                <p className="mt-0.5 whitespace-nowrap text-[9px] leading-tight text-blue-100">Ojek mahasiswa hemat &amp; aman!</p>
+              </div>
             </div>
-            <p className={`text-[10px] max-w-md leading-tight truncate ${isDarkMode ? 'text-emerald-200' : 'text-emerald-100'}`}>
-              Ojek mahasiswa hemat & aman!
-            </p>
+            <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-2 text-[10px] font-extrabold text-[#002B5B] shadow-md transition hover:bg-blue-50 active:scale-95">
+              Buka TrengdiGo <ArrowRight size={13} className="text-orange-500" />
+            </button>
+            {niagaGoMascotUrl && <img src={niagaGoMascotUrl} alt="Maskot TrengdiGo naik motor" loading="lazy" className="pointer-events-none absolute -right-1 bottom-0 z-20 h-[125%] w-[4.75rem] object-contain object-bottom" />}
           </div>
-          <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 px-3 py-1.5 bg-white text-emerald-600 font-bold text-[11px] rounded-lg shadow-lg hover:bg-gray-100 transition-all whitespace-nowrap shrink-0">
-            Buka TrengdiGo
-          </button>
-          <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-2 translate-y-2">
-            <Bike className="w-20 h-20" />
-          </div>
-        </div>
         </div>
       </div>
 
@@ -1581,24 +1585,19 @@ const Home = ({ initialView = 'home' }) => {
       {/* DESKTOP: TrengdiGo Banner (Pindah ke Bawah Kategori & Full Width) */}
       <div ref={niagaGoRef} className="hidden md:block scroll-mt-40 mt-8 w-full">
         <div className="max-w-7xl mx-auto px-4">
-          <div className={`w-full rounded-2xl p-6 flex flex-row items-center justify-between gap-6 shadow-lg relative overflow-hidden ${isDarkMode ? 'bg-emerald-900/50 border border-emerald-800' : 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white'}`}>
-          <div className="relative z-10 text-left flex-1">
-            <div className="flex items-center gap-2 mb-2">
-              <Bike className={`w-6 h-6 ${isDarkMode ? 'text-emerald-400' : 'text-white'}`} />
-              <h2 className={`text-2xl font-bold ${isDarkMode ? 'text-emerald-100' : 'text-white'}`}>Butuh Tebengan?</h2>
-            </div> 
-            <p className={`text-sm max-w-md leading-tight ${isDarkMode ? 'text-emerald-200' : 'text-emerald-100'}`}>
-              Cobain <b>TrengdiGo</b>! Ojek khusus mahasiswa dengan harga bersahabat. Bisa jadi driver juga lho buat nambah uang jajan.
-            </p>
+          <div className="relative isolate flex min-h-[112px] w-full items-center gap-5 overflow-visible rounded-[20px] bg-gradient-to-r from-[#002B5B] via-[#004A8F] to-[#0077C2] px-6 py-5 pr-48 text-white shadow-lg">
+            <div className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500"><ShieldCheck className="h-7 w-7 text-white" strokeWidth={2.5} /></span>
+              <div>
+                <h2 className="text-2xl font-extrabold">Butuh Tebengan?</h2>
+                <p className="mt-1 text-sm text-blue-100">Ojek mahasiswa hemat &amp; aman!</p>
+              </div>
+            </div>
+            <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-[#002B5B] shadow-lg transition hover:bg-blue-50 active:scale-95">
+              Buka TrengdiGo <ArrowRight size={17} className="text-orange-500" />
+            </button>
+            {niagaGoMascotUrl && <img src={niagaGoMascotUrl} alt="Maskot TrengdiGo naik motor" loading="lazy" className="pointer-events-none absolute -right-1 bottom-0 z-20 h-[130%] w-44 object-contain object-bottom" />}
           </div>
-          <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 px-6 py-3 bg-white text-emerald-600 font-bold text-base rounded-xl shadow-lg hover:bg-gray-100 transition-all whitespace-nowrap">
-            Buka TrengdiGo
-          </button>
-          {/* Decor */}
-          <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-10 translate-y-10">
-            <Bike className="w-48 h-48" />
-          </div>
-        </div>
         </div>
       </div>
 

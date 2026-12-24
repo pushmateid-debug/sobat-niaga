@@ -3561,6 +3561,12 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     onFileSelect={(file) => handleFileSelect(file, 'chat_icon')}
                     isIcon
                   />
+                  <ImageUploader
+                    label="Maskot TrengdiGo (PNG/WebP transparan)"
+                    currentUrl={banners['niagago_mascot']}
+                    onFileSelect={(file) => handleFileSelect(file, 'niagago_mascot')}
+                    isIcon
+                  />
                   <ImageUploader 
                     label="Banner Flash Deal" 
                     currentUrl={flashDeal.bannerUrl} 
