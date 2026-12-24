@@ -1,8 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, startAfter } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { auth, dbFirestore, functions } from '../config/firebase';
-import { Brain, Loader2, Send, Sparkles, Ticket } from 'lucide-react';
+import {
+  addDoc,
+  collection,
+  deleteField,
+  doc,
+  getDocs,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  startAfter,
+  updateDoc,
+} from 'firebase/firestore';
+import { push, ref as dbRef, set as dbSet, update as dbUpdate } from 'firebase/database';
+import { auth, db, dbFirestore } from '../config/firebase';
+import { Brain, Send, Sparkles, Ticket } from 'lucide-react';
 
 const statusLabels = { open: 'Baru', in_progress: 'Sedang dikerjakan', done: 'Selesai' };
 const categoryLabels = { bug: 'Bug / kendala', suggestion: 'Saran fitur', complaint: 'Keluhan', refund: 'Refund', other: 'Lainnya' };
@@ -100,13 +115,87 @@ const AdminTicketQueue = ({ isDarkMode }) => {
     finally { setLoadingMore(false); }
   };
 
+  const writeTicketUpdate = async ({ ticketId, nextStatus, note, expectedVersion }) => {
+    const adminUser = auth.currentUser;
+    if (!adminUser) throw new Error('Sesi admin berakhir. Login kembali untuk melanjutkan.');
+    const cleanNote = String(note || '').trim().slice(0, 2000);
+    const ticketRef = doc(dbFirestore, 'ai_tickets', ticketId);
+    const memoryRef = doc(dbFirestore, 'admin_ai_memory', ticketId);
+    const eventsCol = collection(dbFirestore, 'admin_ai_memory', ticketId, 'events');
+    return runTransaction(dbFirestore, async (transaction) => {
+      const snapshot = await transaction.get(ticketRef);
+      if (!snapshot.exists()) throw new Error('Laporan tidak ditemukan.');
+      const ticket = snapshot.data();
+      const currentVersion = Number(ticket.version) || 1;
+      if (expectedVersion && currentVersion !== Number(expectedVersion)) {
+        throw new Error('Laporan sudah diperbarui admin lain. Muat ulang sebelum mengubahnya lagi.');
+      }
+      const nextVersion = currentVersion + 1;
+      const updatedAt = serverTimestamp();
+      const resolutionNote = nextStatus === 'done' ? (cleanNote || ticket.resolutionNote || '') : '';
+      transaction.update(ticketRef, {
+        status: nextStatus,
+        adminNote: cleanNote || ticket.adminNote || '',
+        resolutionNote,
+        updatedAt,
+        updatedAtMs: Date.now(),
+        updatedBy: adminUser.uid,
+        version: nextVersion,
+      });
+      transaction.set(memoryRef, {
+        ticketId,
+        status: nextStatus,
+        summary: ticket.summary || '',
+        category: ticket.category || 'other',
+        userId: ticket.userId || '',
+        updatedAt,
+        updatedBy: adminUser.uid,
+        latestAdminNote: cleanNote || ticket.adminNote || '',
+        version: nextVersion,
+      }, { merge: true });
+      transaction.set(doc(eventsCol), {
+        action: 'ticket_updated',
+        actorUid: adminUser.uid,
+        status: nextStatus,
+        note: cleanNote,
+        createdAt: updatedAt,
+        version: nextVersion,
+      });
+      return { status: nextStatus, version: nextVersion };
+    });
+  };
+
+  const appendMemoryEvent = async ({ ticketId, role, text }) => {
+    const adminUser = auth.currentUser;
+    if (!adminUser) throw new Error('Sesi admin berakhir. Login kembali untuk melanjutkan.');
+    const cleanRole = role === 'assistant' ? 'assistant' : 'admin';
+    const cleanText = String(text || '').trim().slice(0, 2000);
+    if (!cleanText) return;
+    await addDoc(collection(dbFirestore, 'admin_ai_memory', ticketId, 'events'), {
+      action: cleanRole === 'admin' ? 'admin_assistant_input' : 'admin_assistant_reply',
+      actorUid: adminUser.uid,
+      role: cleanRole,
+      note: cleanText,
+      createdAt: serverTimestamp(),
+    });
+    await setDoc(doc(dbFirestore, 'admin_ai_memory', ticketId), {
+      ticketId,
+      status: selectedTicket?.status || 'open',
+      summary: selectedTicket?.summary || '',
+      category: selectedTicket?.category || 'other',
+      userId: selectedTicket?.userId || '',
+      updatedAt: serverTimestamp(),
+      updatedBy: adminUser.uid,
+      assistantSummary: cleanRole === 'assistant' ? cleanText.slice(0, 1000) : deleteField(),
+    }, { merge: true });
+  };
+
   const updateTicket = async (nextStatus = status, note = adminNote) => {
     if (!selectedTicket) return;
     setBusy(true);
     setNotice('');
     try {
-      const update = httpsCallable(functions, 'updateAiTicket');
-      await update({ ticketId: selectedTicket.id, status: nextStatus, note, expectedVersion: selectedTicket.version });
+      await writeTicketUpdate({ ticketId: selectedTicket.id, nextStatus, note, expectedVersion: selectedTicket.version });
       setNotice('Laporan dan memori kerja admin sudah diperbarui.');
     } catch (error) {
       setNotice(error?.message || 'Laporan belum berhasil diperbarui.');
@@ -121,8 +210,7 @@ const AdminTicketQueue = ({ isDarkMode }) => {
     setNotice('');
     setAssistantInput('');
     try {
-      const appendMemory = httpsCallable(functions, 'appendAdminAiMemory');
-      await appendMemory({ ticketId: selectedTicket.id, role: 'admin', text });
+      await appendMemoryEvent({ ticketId: selectedTicket.id, role: 'admin', text });
       const token = await auth.currentUser?.getIdToken();
       if (!token) throw new Error('Sesi admin berakhir. Login kembali untuk melanjutkan.');
       const context = JSON.stringify({
@@ -138,10 +226,9 @@ const AdminTicketQueue = ({ isDarkMode }) => {
       if (!response.ok) throw new Error(data.error || 'Asisten admin belum bisa menjawab.');
       const reply = String(data.reply || 'Asisten admin belum memberi jawaban.');
       setAssistantReply(reply);
-      await appendMemory({ ticketId: selectedTicket.id, role: 'assistant', text: reply });
+      await appendMemoryEvent({ ticketId: selectedTicket.id, role: 'assistant', text: reply });
       if (data.action?.status) {
-        const update = httpsCallable(functions, 'updateAiTicket');
-        await update({ ticketId: selectedTicket.id, status: data.action.status, note: data.action.note || text, expectedVersion: selectedTicket.version });
+        await writeTicketUpdate({ ticketId: selectedTicket.id, nextStatus: data.action.status, note: data.action.note || text, expectedVersion: selectedTicket.version });
         setNotice(`Asisten mencatat status laporan sebagai ${statusLabels[data.action.status] || data.action.status}.`);
       }
     } catch (error) {
@@ -151,10 +238,38 @@ const AdminTicketQueue = ({ isDarkMode }) => {
 
   const saveDraft = async () => {
     if (!selectedTicket || !knowledgeDraft.trim()) return;
+    const adminUser = auth.currentUser;
+    if (!adminUser) return;
+    const text = knowledgeDraft.trim();
+    if (text.length < 20 || text.length > 4000) {
+      setKnowledgeStatus('Isi draft pengetahuan harus 20–4.000 karakter.');
+      return;
+    }
     setBusy(true);
     try {
-      const save = httpsCallable(functions, 'saveAiKnowledgeDraft');
-      await save({ ticketId: selectedTicket.id, text: knowledgeDraft.trim() });
+      const draftRef = doc(dbFirestore, 'ai_knowledge_drafts', selectedTicket.id);
+      const ticketRef = doc(dbFirestore, 'ai_tickets', selectedTicket.id);
+      await runTransaction(dbFirestore, async (transaction) => {
+        const ticketSnap = await transaction.get(ticketRef);
+        if (!ticketSnap.exists() || ticketSnap.data().status !== 'done') {
+          throw new Error('Tandai laporan selesai sebelum mengusulkan pengetahuan AI.');
+        }
+        transaction.set(draftRef, {
+          sourceTicketId: selectedTicket.id,
+          text,
+          status: 'draft',
+          testPassed: false,
+          createdBy: adminUser.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+        transaction.set(doc(collection(dbFirestore, 'admin_ai_memory', selectedTicket.id, 'events')), {
+          action: 'knowledge_draft_created',
+          actorUid: adminUser.uid,
+          note: text.slice(0, 300),
+          createdAt: serverTimestamp(),
+        });
+      });
       setDraftSaved(true);
       setDraftStatus('draft');
       setKnowledgePassed(false);
@@ -187,10 +302,51 @@ const AdminTicketQueue = ({ isDarkMode }) => {
 
   const publishDraft = async () => {
     if (!selectedTicket || !draftSaved || !knowledgePassed) return;
+    const adminUser = auth.currentUser;
+    if (!adminUser) return;
     setBusy(true);
     try {
-      const publish = httpsCallable(functions, 'publishAiKnowledgeDraft');
-      await publish({ ticketId: selectedTicket.id, testPassed: true });
+      const draftRef = doc(dbFirestore, 'ai_knowledge_drafts', selectedTicket.id);
+      const ticketRef = doc(dbFirestore, 'ai_tickets', selectedTicket.id);
+      const draft = await runTransaction(dbFirestore, async (transaction) => {
+        const [draftSnap, ticketSnap] = await Promise.all([transaction.get(draftRef), transaction.get(ticketRef)]);
+        if (!draftSnap.exists() || !ticketSnap.exists() || ticketSnap.data().status !== 'done') {
+          throw new Error('Draft atau laporan selesai tidak ditemukan.');
+        }
+        const currentDraft = draftSnap.data();
+        if (currentDraft.status === 'published') return { alreadyPublished: true, text: currentDraft.text };
+        transaction.update(draftRef, { status: 'publishing', testPassed: true, updatedAt: serverTimestamp() });
+        return { alreadyPublished: false, text: currentDraft.text };
+      });
+      if (!draft.alreadyPublished) {
+        const knowledgeRef = push(dbRef(db, 'admin/aiKnowledge/entries'));
+        try {
+          await dbSet(knowledgeRef, {
+            text: draft.text,
+            sourceTicketId: selectedTicket.id,
+            createdAt: Date.now(),
+            createdBy: adminUser.uid,
+          });
+          await updateDoc(draftRef, {
+            status: 'published',
+            publishedAt: serverTimestamp(),
+            publishedBy: adminUser.uid,
+          });
+          await addDoc(collection(dbFirestore, 'admin_ai_memory', selectedTicket.id, 'events'), {
+            action: 'knowledge_published',
+            actorUid: adminUser.uid,
+            note: draft.text.slice(0, 300),
+            createdAt: serverTimestamp(),
+          });
+        } catch (publishError) {
+          await updateDoc(draftRef, { status: 'draft', testPassed: false, updatedAt: serverTimestamp() }).catch(() => {});
+          throw publishError;
+        }
+      }
+      await dbUpdate(dbRef(db, 'admin/aiKnowledge'), {
+        updatedAt: Date.now(),
+        updatedBy: adminUser.email || 'Administrator',
+      });
       setKnowledgeStatus('Draft sudah diterbitkan ke Database Pengetahuan AI.');
       setDraftStatus('published');
     } catch (error) { setKnowledgeStatus(error.message || 'Draft belum bisa diterbitkan.'); }

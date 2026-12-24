@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { Loader2, X } from 'lucide-react';
+import { dbFirestore } from '../config/firebase';
 
 const TicketEscalationModal = ({ user, suggestion, isDarkMode, onClose, onCreated }) => {
   const [category, setCategory] = useState(suggestion?.category || 'bug');
@@ -11,19 +13,51 @@ const TicketEscalationModal = ({ user, suggestion, isDarkMode, onClose, onCreate
   const submit = async (event) => {
     event.preventDefault();
     if (!user?.uid || busy) return;
+    const cleanSummary = summary.trim();
+    const cleanDescription = description.trim();
+    if (cleanSummary.length < 6 || cleanSummary.length > 180) {
+      setError('Ringkasan laporan harus 6–180 karakter.');
+      return;
+    }
+    if (cleanDescription.length < 10 || cleanDescription.length > 4000) {
+      setError('Detail laporan harus 10–4.000 karakter.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
+      const now = Date.now();
+      const ticketRef = await addDoc(collection(dbFirestore, 'ai_tickets'), {
+        userId: user.uid,
+        userEmail: user.email || '',
+        userName: String(user.displayName || 'Pengguna').slice(0, 120),
+        category,
+        summary: cleanSummary,
+        description: cleanDescription,
+        status: 'open',
+        source: 'ai_handoff',
+        sourceChatId: String(suggestion?.sourceChatId || `chats/${user.uid}`).slice(0, 160),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        createdAtMs: now,
+        updatedBy: 'user',
+        adminNote: '',
+        resolutionNote: '',
+        knowledgeDraft: null,
+        version: 1,
+      });
       await onCreated({
-        ticketId: `feedback-${Date.now().toString(36)}`,
+        ticketId: ticketRef.id,
         duplicate: false,
         category,
-        summary,
-        description,
+        summary: cleanSummary,
+        description: cleanDescription,
       });
     } catch (submitError) {
-      console.error('Gagal mengirim laporan ke chat admin:', submitError);
-      setError('Pesan belum terkirim. Periksa koneksi lalu coba lagi.');
+      console.error('Gagal mengirim laporan ke admin:', submitError);
+      setError(submitError?.code === 'permission-denied'
+        ? 'Izin penyimpanan laporan ditolak. Pastikan aturan Firestore terbaru sudah dipublikasikan.'
+        : 'Pesan belum terkirim. Periksa koneksi lalu coba lagi.');
     } finally {
       setBusy(false);
     }
@@ -34,7 +68,7 @@ const TicketEscalationModal = ({ user, suggestion, isDarkMode, onClose, onCreate
     <div className="fixed inset-0 z-[1400] flex items-end justify-center bg-black/55 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="ticket-title">
       <form onSubmit={submit} className={`w-full max-w-lg rounded-2xl border p-4 shadow-2xl ${isDarkMode ? 'border-slate-700 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-900'}`}>
         <div className="mb-3 flex items-start justify-between">
-          <div><h2 id="ticket-title" className="font-bold">Teruskan ke Admin</h2><p className="mt-1 text-xs opacity-70">Cek ringkasan ini sebelum dikirim ke Chat Admin.</p></div>
+          <div><h2 id="ticket-title" className="font-bold">Teruskan ke Admin</h2><p className="mt-1 text-xs opacity-70">Laporan akan masuk ke antrean admin & diteruskan ke Chat Admin.</p></div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-full p-1 hover:bg-slate-500/10"><X size={18}/></button>
         </div>
         <label className="block text-xs font-bold">Kategori

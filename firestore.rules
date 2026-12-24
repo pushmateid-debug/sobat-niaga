@@ -15,10 +15,22 @@ service cloud.firestore {
       return request.auth.uid;
     }
 
-    // Laporan AI dibuat dan diperbarui melalui Cloud Functions.
+    // Laporan AI: user login hanya boleh membuat tiket baru (open) miliknya sendiri;
+    // hanya admin yang boleh memperbarui atau menghapus tiket.
     match /ai_tickets/{ticketId} {
       allow read: if isAuth() && (isAdmin() || resource.data.userId == uid());
-      allow write: if false;
+      allow create: if isAuth()
+        && request.resource.data.userId == uid()
+        && request.resource.data.status == 'open'
+        && request.resource.data.category in ['bug', 'suggestion', 'complaint', 'refund', 'other']
+        && request.resource.data.summary is string
+        && request.resource.data.summary.size() >= 6
+        && request.resource.data.summary.size() <= 180
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 4000
+        && request.resource.data.version == 1;
+      allow update, delete: if isAdmin();
     }
 
     match /admin_ai_memory/{memoryId} {
@@ -34,8 +46,7 @@ service cloud.firestore {
     }
 
     match /ai_knowledge_drafts/{ticketId} {
-      allow read: if isAdmin();
-      allow write: if false;
+      allow read, write: if isAdmin();
     }
 
     // ─── OJEK ORDERS (NiagaGo) ──────────────────────────────────────────────
