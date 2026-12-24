@@ -1492,10 +1492,10 @@ const Home = ({ initialView = 'home' }) => {
                 <p className="mt-0.5 whitespace-nowrap text-[8px] leading-tight text-blue-100">Ojek mahasiswa hemat &amp; aman!</p>
               </div>
             </div>
-            <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white px-2 py-1.5 text-[9px] font-extrabold text-[#002B5B] shadow-md transition hover:bg-blue-50 active:scale-95">
+            <button onClick={() => startTransition(() => setCurrentView('niagago'))} className="relative z-10 mr-2 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white px-2 py-1.5 text-[9px] font-extrabold text-[#002B5B] shadow-md transition hover:bg-blue-50 active:scale-95">
               Buka TrengdiGo <ArrowRight size={11} className="shrink-0 text-orange-500" />
             </button>
-            {niagaGoMascotUrl && <img src={niagaGoMascotUrl} alt="Maskot TrengdiGo naik motor" loading="lazy" className="pointer-events-none absolute right-0 bottom-0 z-20 h-[108%] w-11 object-contain object-bottom" />}
+            {niagaGoMascotUrl && <img src={niagaGoMascotUrl} alt="Maskot TrengdiGo naik motor" loading="lazy" className="pointer-events-none absolute right-0.5 bottom-1.5 z-20 h-[130%] w-14 object-contain object-bottom" />}
           </div>
         </div>
       </div>
