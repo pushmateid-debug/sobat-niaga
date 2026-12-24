@@ -10,6 +10,10 @@ export const ChatWidget = ({ user, customIcon }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('faq'); // 'faq' | 'chat'
   const [message, setMessage] = useState('');
+  const [feedbackCategory, setFeedbackCategory] = useState('Saran');
+  const [feedbackText, setFeedbackText] = useState('');
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState('');
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
@@ -121,6 +125,40 @@ export const ChatWidget = ({ user, customIcon }) => {
     }
   };
 
+  const handleSendFeedback = async (event) => {
+    event.preventDefault();
+    if (!user?.uid || !feedbackText.trim() || isSubmittingFeedback) return;
+    setIsSubmittingFeedback(true);
+    setFeedbackNotice('');
+    try {
+      const messageRef = push(ref(db, `chats/${user.uid}/messages`));
+      const submittedText = `[Saran & Pesan · ${feedbackCategory}] ${feedbackText.trim()}`;
+      const timestamp = serverTimestamp();
+      await update(ref(db), {
+        [`chats/${user.uid}/messages/${messageRef.key}`]: {
+          text: submittedText,
+          sender: 'user',
+          timestamp,
+          userName: user.displayName || 'Pengguna',
+          status: 'sent',
+          messageType: 'feedback',
+          feedbackCategory,
+        },
+        [`chats/${user.uid}/hasUnreadAdmin`]: true,
+        [`chats/${user.uid}/lastMessageTime`]: timestamp,
+        [`chats/${user.uid}/userName`]: user.displayName || 'Pengguna',
+        [`chats/${user.uid}/userPhoto`]: user.photoURL || '',
+      });
+      setFeedbackText('');
+      setFeedbackNotice('Makasih! Masukanmu sudah terkirim dan akan dibaca tim Trengdi.');
+    } catch (error) {
+      console.error('Gagal mengirim saran dan pesan:', error);
+      setFeedbackNotice('Masukan belum terkirim. Coba lagi sebentar ya.');
+    } finally {
+      setIsSubmittingFeedback(false);
+    }
+  };
+
   const handleClearChat = () => {
     if (user?.uid && messages.length > 0) {
       setShowDeleteConfirm(true);
@@ -196,8 +234,8 @@ export const ChatWidget = ({ user, customIcon }) => {
                 <MessageCircle size={18} />
               </div>
               <div>
-                <h3 className="font-bold text-sm">Customer Service</h3>
-                <p className="text-[10px] text-sky-100">Siap membantu 24/7</p>
+                <h3 className="font-bold text-sm">Bantuan & Masukan</h3>
+                <p className="text-[10px] text-sky-100">Tanya, lapor bug, atau berbagi ide</p>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -213,18 +251,24 @@ export const ChatWidget = ({ user, customIcon }) => {
           </div>
 
           {/* Tabs */}
-          <div className={`flex border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
+          <div className={`grid grid-cols-3 border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
             <button 
               onClick={() => setActiveTab('faq')} 
-              className={`flex-1 py-3 text-xs font-bold transition-colors ${activeTab === 'faq' ? (isDarkMode ? 'text-sky-400 border-b-2 border-sky-400 bg-slate-700' : 'text-sky-600 border-b-2 border-sky-600 bg-sky-50') : (isDarkMode ? 'text-gray-400 hover:bg-slate-700' : 'text-gray-500 hover:bg-gray-50')}`}
+              className={`py-3 px-1 text-[10px] sm:text-xs font-bold transition-colors ${activeTab === 'faq' ? (isDarkMode ? 'text-sky-400 border-b-2 border-sky-400 bg-slate-700' : 'text-sky-600 border-b-2 border-sky-600 bg-sky-50') : (isDarkMode ? 'text-gray-400 hover:bg-slate-700' : 'text-gray-500 hover:bg-gray-50')}`}
             >
               FAQ (Tanya Jawab)
             </button>
             <button 
               onClick={() => setActiveTab('chat')} 
-              className={`flex-1 py-3 text-xs font-bold transition-colors ${activeTab === 'chat' ? (isDarkMode ? 'text-sky-400 border-b-2 border-sky-400 bg-slate-700' : 'text-sky-600 border-b-2 border-sky-600 bg-sky-50') : (isDarkMode ? 'text-gray-400 hover:bg-slate-700' : 'text-gray-500 hover:bg-gray-50')}`}
+              className={`py-3 px-1 text-[10px] sm:text-xs font-bold transition-colors ${activeTab === 'chat' ? (isDarkMode ? 'text-sky-400 border-b-2 border-sky-400 bg-slate-700' : 'text-sky-600 border-b-2 border-sky-600 bg-sky-50') : (isDarkMode ? 'text-gray-400 hover:bg-slate-700' : 'text-gray-500 hover:bg-gray-50')}`}
             >
               Live Chat Admin
+            </button>
+            <button
+              onClick={() => { setActiveTab('feedback'); setFeedbackNotice(''); }}
+              className={`py-3 px-1 text-[10px] sm:text-xs font-bold transition-colors ${activeTab === 'feedback' ? (isDarkMode ? 'text-sky-400 border-b-2 border-sky-400 bg-slate-700' : 'text-sky-600 border-b-2 border-sky-600 bg-sky-50') : (isDarkMode ? 'text-gray-400 hover:bg-slate-700' : 'text-gray-500 hover:bg-gray-50')}`}
+            >
+              Saran & Pesan
             </button>
           </div>
 
@@ -291,6 +335,40 @@ export const ChatWidget = ({ user, customIcon }) => {
                   </div>
                 )}
               </>
+            )}
+
+            {activeTab === 'feedback' && (
+              !user ? (
+                <div className="flex h-full flex-col items-center justify-center text-center text-gray-500">
+                  <User size={32} className="mb-2 opacity-50" />
+                  <p className="text-xs">Login dulu agar tim kami bisa meninjau dan menindaklanjuti masukanmu.</p>
+                </div>
+              ) : (
+                <form onSubmit={handleSendFeedback} className="space-y-3">
+                  <div>
+                    <h4 className={`text-sm font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Ceritakan masukanmu</h4>
+                    <p className={`mt-1 text-xs leading-relaxed ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Ada bug, fitur yang kurang, saran, atau pesan untuk pengembangan Trengdi? Tulis di sini.</p>
+                  </div>
+                  <label className={`block text-xs font-semibold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Jenis masukan
+                    <select value={feedbackCategory} onChange={(event) => setFeedbackCategory(event.target.value)} className={`mt-1.5 w-full rounded-xl border px-3 py-2.5 text-xs outline-none focus:ring-2 focus:ring-sky-500 ${isDarkMode ? 'border-slate-700 bg-slate-800 text-white' : 'border-gray-200 bg-white text-gray-800'}`}>
+                      <option>Bug / kendala</option>
+                      <option>Fitur yang dibutuhkan</option>
+                      <option>Saran</option>
+                      <option>Pesan lainnya</option>
+                    </select>
+                  </label>
+                  <label className={`block text-xs font-semibold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Cerita atau saran
+                    <textarea required maxLength={2000} rows={5} value={feedbackText} onChange={(event) => setFeedbackText(event.target.value)} placeholder="Contoh: Saat membuka keranjang di HP, tombol checkout tertutup..." className={`mt-1.5 w-full resize-y rounded-xl border px-3 py-2.5 text-xs leading-relaxed outline-none focus:ring-2 focus:ring-sky-500 ${isDarkMode ? 'border-slate-700 bg-slate-800 text-white placeholder:text-slate-500' : 'border-gray-200 bg-white text-gray-800 placeholder:text-gray-400'}`} />
+                  </label>
+                  {feedbackNotice && <p role="status" className={`text-xs ${feedbackNotice.startsWith('Makasih') ? 'text-emerald-600' : 'text-rose-500'}`}>{feedbackNotice}</p>}
+                  <button type="submit" disabled={!feedbackText.trim() || isSubmittingFeedback} className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    {isSubmittingFeedback ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                    {isSubmittingFeedback ? 'Mengirim...' : 'Kirim Masukan'}
+                  </button>
+                </form>
+              )
             )}
           </div>
 
