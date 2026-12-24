@@ -730,7 +730,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             <p className={`text-sm mb-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
               {orderData?.status === 'waiting_verification' ? 'Total Pembayaran' : 'Total Tagihan'}
             </p>
-            <h2 className={`font-price text-2xl sm:text-3xl font-black leading-tight tracking-tight [overflow-wrap:anywhere] ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>Rp {(orderData?.totalPrice || 0).toLocaleString('id-ID')}</h2>
+            <h2 className={`font-price text-2xl sm:text-3xl font-black leading-tight tracking-tight [overflow-wrap:anywhere] ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(orderData?.totalPrice || 0).toLocaleString('id-ID')}</h2>
             <div className={`text-xs font-medium ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
               Harga: Rp {((orderData?.totalPrice || 0) - calculateAdminFee(orderData?.totalPrice || 0)).toLocaleString('id-ID')} +
               Admin: Rp {calculateAdminFee(orderData?.totalPrice || 0).toLocaleString('id-ID')}
