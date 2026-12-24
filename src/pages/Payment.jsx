@@ -216,21 +216,17 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
       }
 
       setIsUploading(true);
+      const balanceRef = ref(db, `users/${auth.currentUser.uid}/balance`);
+      let balanceDebited = false;
+      let saldoStage = 'memotong saldo';
       try {
-        const userRef = ref(db, `users/${auth.currentUser.uid}`);
-
-        // Verifikasi dan pemotongan saldo secara atomik dengan runTransaction
-        const txResult = await runTransaction(userRef, (userData) => {
-          if (!userData) return userData;
-          const currentBal = parseInt(userData.balance || 0);
+        // Hanya transaksi pada node saldo agar tidak menulis ulang seluruh profil.
+        const txResult = await runTransaction(balanceRef, (balance) => {
+          const currentBal = parseInt(balance || 0, 10);
           if (currentBal < totalToPay) {
-            // Abort transaksi jika dana tidak mencukupi
             return undefined;
           }
-          return {
-            ...userData,
-            balance: currentBal - totalToPay
-          };
+          return currentBal - totalToPay;
         });
 
         if (!txResult.committed) {
@@ -248,21 +244,24 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
           setIsUploading(false);
           return;
         }
+        balanceDebited = true;
 
         const instantResi = generateInstantResi();
         
         // 2. Update Status Order: Langsung 'processed' (Bypass Admin)
+        saldoStage = 'memperbarui pesanan';
         await update(ref(db, `orders/${order.id}`), {
           status: 'processed',
           paymentMethod: 'saldo',
           resi: instantResi, // Langsung kasih No. Resi booking agar struk tidak kosong
           paidAt: new Date().toISOString()
         });
+        balanceDebited = false;
 
         // 3. Notifikasi ke Seller (Agar langsung di-ACC/Kirim)
+        saldoStage = 'mengirim notifikasi';
         const sellers = orderData.involvedSellerIds || (orderData.sellerId ? [orderData.sellerId] : []);
-        for (const sid of sellers) {
-          await push(ref(db, 'notifications'), {
+        await Promise.allSettled(sellers.map((sid) => push(ref(db, 'notifications'), {
             recipientId: sid,
             title: 'Pesanan Terbayar (Saldo)!',
             message: `Pembayaran pesanan #${order.id.slice(-6)} berhasil via saldo. Silakan langsung proses kirim!`,
@@ -270,15 +269,26 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             createdAt: serverTimestamp(),
             type: 'success',
             targetView: 'dashboard-seller'
-          });
-        }
+          })));
 
         setShowReceipt(true);
         Swal.fire('Pembayaran Berhasil!', 'Saldo terpotong dan pesanan langsung diteruskan ke penjual, Bro.', 'success');
         return;
       } catch (error) {
         console.error("Saldo payment error:", error);
-        Swal.fire('Terjadi Kesalahan', 'Gagal memproses pembayaran via saldo. Silakan coba lagi.', 'error');
+        let refundFailed = false;
+        if (balanceDebited) {
+          try {
+            await runTransaction(balanceRef, (balance) => Number(balance || 0) + totalToPay);
+          } catch (refundError) {
+            console.error('Gagal mengembalikan saldo setelah pembayaran gagal:', refundError);
+            refundFailed = true;
+          }
+        }
+        const errorMessage = error?.code === 'PERMISSION_DENIED'
+          ? `Firebase menolak izin saat ${saldoStage}.${refundFailed ? ' Pengembalian saldo otomatis juga gagal, jadi hubungi admin sebelum mencoba lagi.' : balanceDebited ? ' Saldo sudah dikembalikan.' : ''}`
+          : error?.message || `Gagal saat ${saldoStage}.`;
+        Swal.fire('Terjadi Kesalahan', errorMessage, 'error');
       } finally { setIsUploading(false); return; }
     }
 
@@ -297,6 +307,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
     }
 
     setIsUploading(true);
+    let proofStage = 'mengunggah file bukti';
     try {
       const instantResi = generateInstantResi();
       
@@ -304,6 +315,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
       const proofUrl = await uploadToCloudinary(proofFile);
 
       // 2. Update Status ke 'waiting_verification'
+      proofStage = 'menyimpan bukti ke pesanan';
       await update(ref(db, `orders/${order.id}`), {
         status: 'waiting_verification',
         proofUrl: proofUrl,
@@ -312,7 +324,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
       });
 
       // --- TRIGGER NOTIFICATION UNTUK ADMIN ---
-      await push(ref(db, 'notifications'), {
+      await Promise.allSettled([push(ref(db, 'notifications'), {
         recipientId: 'ADMIN_GLOBAL',
         title: 'Bukti Pembayaran Baru!',
         message: `User ${orderData.buyerName} mengunggah bukti transfer untuk pesanan #${order.id.slice(-6)}.`,
@@ -320,7 +332,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
         createdAt: serverTimestamp(),
         orderId: order.id,
         targetView: 'admin-dashboard'
-      });
+      })]);
 
       // Langsung munculkan struk untuk di download
       setShowReceipt(true);
@@ -341,9 +353,12 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
 
     } catch (error) {
       console.error("Payment error:", error);
+      const permissionDenied = error?.code === 'PERMISSION_DENIED' || /PERMISSION_DENIED|permission denied/i.test(error?.message || '');
       Swal.fire({
         title: 'Upload bukti gagal',
-        text: error?.message || 'Periksa koneksi internet lalu coba upload lagi.',
+        text: permissionDenied
+          ? `Firebase menolak izin saat ${proofStage}. Pastikan aturan Realtime Database terbaru sudah dipublikasikan. Jangan bayar ulang dulu; cek status pesanan di Pesanan Saya.`
+          : error?.message || `Gagal saat ${proofStage}. Periksa koneksi internet lalu coba lagi.`,
         icon: 'error',
         buttonsStyling: false,
         customClass: {
