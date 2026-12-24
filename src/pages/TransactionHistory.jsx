@@ -13,15 +13,17 @@ const calculateAdminFee = (amount) => {
   return 2000;
 };
 
-const isNiagaFood = (order) => (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(i => i.category === 'Niaga Food'); // Helper to identify Trengdi Food orders
+const isNiagaFoodItem = (item) => ['niaga food', 'trengdi food'].includes(String(item?.category || '').trim().toLowerCase());
+const isNiagaFood = (order) => order?.orderType === 'food' || order?.type === 'food' ||
+  (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(isNiagaFoodItem);
 
-const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId }) => {
+const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 'products', highlightOrderId }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(initialTab || 'waiting_payment');
-  const [mainTab, setMainTab] = useState('products'); // 'products' | 'food'
+  const [mainTab, setMainTab] = useState(initialMainTab);
   const tabButtonRefs = useRef({});
   const [statusIndicator, setStatusIndicator] = useState({ left: 0, width: 0 });
   useEffect(() => {
@@ -48,6 +50,9 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
   useEffect(() => {
     if (initialTab) setActiveTab(initialTab);
   }, [initialTab]);
+  useEffect(() => {
+    setMainTab(initialMainTab === 'food' ? 'food' : 'products');
+  }, [initialMainTab]);
 
   // Efek Flash Highlight
   useEffect(() => {
@@ -576,7 +581,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
               {/* Cek apakah ini order Trengdi Food */}
               {(() => {
                   const isJasa = (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(i => i.category === 'Jasa');
-                  const isNiagaFoodOrder = (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(i => i.category === 'Niaga Food');
+                  const isNiagaFoodOrder = isNiagaFood(order);
                   return (
                     <>
               <div 
@@ -631,8 +636,8 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
                     <div className="flex-1">
                         <h4 className={`font-bold text-sm line-clamp-2 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</h4>
                         <div className="flex justify-between items-center mt-1">
-                           <p className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>{item.quantity}x @ Rp {parseInt(item.price).toLocaleString('id-ID')}</p>
-                           <p className={`text-xs font-bold ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>Rp {(item.quantity * item.price).toLocaleString('id-ID')}</p>
+                           <p className={`text-xs ${isDarkMode ? 'text-orange-300' : 'text-gray-500'}`}>{item.quantity}x @ Rp {parseInt(item.price).toLocaleString('id-ID')}</p>
+                           <p className={`text-xs font-bold ${isDarkMode ? 'text-orange-400' : 'text-gray-700'}`}>Rp {(item.quantity * item.price).toLocaleString('id-ID')}</p>
                         </div>
                     </div>
                     
@@ -713,18 +718,18 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, highlightOrderId 
                 const subtotal = (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).reduce((sum, item) => sum + (item.price * item.quantity), 0);
                 return (
                   <div className="text-xs space-y-1 mt-3">
-                      <div className="flex justify-between"><span className={isDarkMode ? 'text-gray-400' : 'text-gray-500'}>Subtotal Produk</span><span>Rp {subtotal.toLocaleString('id-ID')}</span></div>
+                      <div className="flex justify-between"><span className={isDarkMode ? 'text-gray-400' : 'text-gray-500'}>Subtotal Produk</span><span className={isDarkMode ? 'text-orange-300' : ''}>Rp {subtotal.toLocaleString('id-ID')}</span></div>
                       {order.deliveryFee > 0 && (
-                        <div className="flex justify-between"><span className={isDarkMode ? 'text-gray-400' : 'text-gray-500'}>Ongkos Kirim</span><span>Rp {order.deliveryFee.toLocaleString('id-ID')}</span></div>
+                        <div className="flex justify-between"><span className={isDarkMode ? 'text-gray-400' : 'text-gray-500'}>Ongkos Kirim</span><span className={isDarkMode ? 'text-orange-300' : ''}>Rp {order.deliveryFee.toLocaleString('id-ID')}</span></div>
                       )}
-                      <div className="flex justify-between"><span className={isDarkMode ? 'text-gray-400' : 'text-gray-500'}>Biaya Admin</span><span>Rp {calculateAdminFee(subtotal).toLocaleString('id-ID')}</span></div>
+                      <div className="flex justify-between"><span className={isDarkMode ? 'text-gray-400' : 'text-gray-500'}>Biaya Admin</span><span className={isDarkMode ? 'text-orange-300' : ''}>Rp {calculateAdminFee(subtotal).toLocaleString('id-ID')}</span></div>
                   </div>);
               })()}
 
               <div className={`mt-4 pt-3 border-t flex justify-between items-center ${isDarkMode ? 'border-slate-700' : 'border-gray-50'}`}>
                 <div>
                     <p className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Total Belanja</p>
-                    <p className="font-price font-bold text-sky-600">Rp {order.totalPrice?.toLocaleString('id-ID')}</p>
+                    <p className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {order.totalPrice?.toLocaleString('id-ID')}</p>
                 </div>
                 
                 {/* Tombol Aksi Berdasarkan Status */}

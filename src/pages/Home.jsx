@@ -113,6 +113,7 @@ const Home = ({ initialView = 'home' }) => {
   const [currentOrder, setCurrentOrder] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [historyTab, setHistoryTab] = useState('waiting_payment');
+  const [historyMainTab, setHistoryMainTab] = useState('products');
   const [highlightOrderId, setHighlightOrderId] = useState(null);
   const [bannerImages, setBannerImages] = useState(readCachedBanners); // State buat nampung URL banner dari database
   const [showPromoPopup, setShowPromoPopup] = useState(false);
@@ -236,6 +237,11 @@ const Home = ({ initialView = 'home' }) => {
   const [pendingProduct, setPendingProduct] = useState(null); // Produk yang akan ditanyakan
   const desktopChatRef = useRef(null);
   const [isPending, startTransition] = useTransition(); // Ini baris yang ditambahkan
+
+  const openOrderHistory = (sourceView = currentView) => {
+    setHistoryMainTab(sourceView === 'food' ? 'food' : 'products');
+    startTransition(() => setCurrentView('history'));
+  };
   const openLogin = useCallback((mode = 'login') => {
     navigate(`/login?mode=${mode}`, { state: { from: location.pathname } });
   }, [location.pathname, navigate]);
@@ -1097,7 +1103,7 @@ const Home = ({ initialView = 'home' }) => {
   const renderContent = () => {
     switch (currentView) {
       case 'topup': return <TopUp onBack={() => setCurrentView('home')} />;
-      case 'food': return <FoodOrder onBack={() => setCurrentView('home')} products={products} onProductClick={handleProductClick} />;
+      case 'food': return <FoodOrder onBack={() => setCurrentView('home')} onViewOrders={() => openOrderHistory('food')} products={products} onProductClick={handleProductClick} />;
       case 'skincare': return <SkinCare onBack={() => setCurrentView('home')} products={products} onProductClick={handleProductClick} />;
       case 'fashion': return <Fashion onBack={() => setCurrentView('home')} products={products} onProductClick={handleProductClick} />;
       case 'jasa': return <Jasa onBack={() => setCurrentView('home')} products={products} onProductClick={handleProductClick} />;
@@ -1141,7 +1147,7 @@ const Home = ({ initialView = 'home' }) => {
           user={user} 
           onBack={() => startTransition(() => setCurrentView('home'))} 
           onUpdateUser={(updatedUser) => setUser({ ...user, ...updatedUser })}
-          onViewHistory={() => startTransition(() => setCurrentView('history'))} 
+          onViewHistory={() => openOrderHistory('products')}
           onViewSellerDashboard={() => startTransition(() => setCurrentView('dashboard-seller'))}
           onOpenAddress={() => { setPreviousView('profile'); startTransition(() => setCurrentView('address')); }}
         />
@@ -1163,8 +1169,12 @@ const Home = ({ initialView = 'home' }) => {
           }}
         />
       );
-      case 'payment': return <Payment order={currentOrder} onBack={openCart} onPaymentSuccess={() => startTransition(() => setCurrentView('history'))} />;
-      case 'history': return <TransactionHistory user={user} onBack={() => startTransition(() => setCurrentView('home'))} onPay={(order) => startTransition(() => { setCurrentOrder(order); setCurrentView('payment'); })} initialTab={historyTab} highlightOrderId={highlightOrderId} playCustomNotificationSound={playCustomNotificationSound} />;
+      case 'payment': return <Payment order={currentOrder} onBack={openCart} onPaymentSuccess={(paidOrder) => {
+        const items = Array.isArray(paidOrder?.items) ? paidOrder.items : Object.values(paidOrder?.items || {});
+        setHistoryMainTab(items.some(item => ['niaga food', 'trengdi food'].includes(String(item?.category || '').trim().toLowerCase())) ? 'food' : 'products');
+        startTransition(() => setCurrentView('history'));
+      }} />;
+      case 'history': return <TransactionHistory user={user} onBack={() => startTransition(() => setCurrentView('home'))} onPay={(order) => startTransition(() => { setCurrentOrder(order); setCurrentView('payment'); })} initialTab={historyTab} initialMainTab={historyMainTab} highlightOrderId={highlightOrderId} playCustomNotificationSound={playCustomNotificationSound} />;
       case 'admin-dashboard': return <AdminDashboard user={user} onBack={() => startTransition(() => setCurrentView('home'))} />;
       case 'store-profile': return (
         <StoreProfile 
@@ -1329,7 +1339,7 @@ const Home = ({ initialView = 'home' }) => {
               { label: 'Profil Saya', icon: <User size={20} />, action: () => startTransition(() => setCurrentView('profile')) },
               { label: user?.sellerInfo?.isVerifiedSeller ? 'Toko Saya (Dashboard)' : 'Mulai Jualan', icon: <Store size={20} />, action: () => startTransition(() => setCurrentView('dashboard-seller')) },
               { label: 'Chat Pelanggan', icon: <MessageCircle size={20} />, action: () => startTransition(() => setCurrentView('seller-inbox')), hidden: !user?.sellerInfo?.isVerifiedSeller },
-              { label: 'Pesanan Saya', icon: <ShoppingBag size={20} />, action: () => startTransition(() => setCurrentView('history')) },
+              { label: 'Pesanan Saya', icon: <ShoppingBag size={20} />, action: () => openOrderHistory(previousView) },
               { label: 'Alamat & Lokasi', icon: <MapPin size={20} />, action: () => { setPreviousView('account-menu'); startTransition(() => setCurrentView('address')); } },
               { label: 'Admin Panel', icon: <LayoutDashboard size={20} />, action: () => startTransition(() => setCurrentView('admin-dashboard')), hidden: user?.email !== 'pushmate.id@gmail.com' },
               { label: 'Pusat Bantuan', icon: <HelpCircle size={20} />, action: () => startTransition(() => setCurrentView('help')) },
@@ -2042,7 +2052,7 @@ const Home = ({ initialView = 'home' }) => {
                     <p className="text-sm font-bold theme-text">Halo, {user.displayName || 'User'}!</p>
                   </div>
                   <button onClick={() => startTransition(() => { setCurrentView('profile'); setIsProfileOpen(false); })} className="block w-full text-left px-4 py-2 text-sm theme-text hover:text-sky-600">Profil Saya</button>
-                  <button onClick={() => startTransition(() => { setCurrentView('history'); setIsProfileOpen(false); })} className="block w-full text-left px-4 py-2 text-sm theme-text hover:text-sky-600">Pesanan Saya</button>
+                  <button onClick={() => { openOrderHistory(currentView); setIsProfileOpen(false); }} className="block w-full text-left px-4 py-2 text-sm theme-text hover:text-sky-600">Pesanan Saya</button>
                   {user?.email === 'pushmate.id@gmail.com' && ( // Admin Dashboard
                     <button onClick={() => startTransition(() => { setCurrentView('admin-dashboard'); setIsProfileOpen(false); })} className="block w-full text-left px-4 py-2 text-sm theme-text hover:text-sky-600">Admin Dashboard</button>
                   )}
@@ -2228,7 +2238,7 @@ const Home = ({ initialView = 'home' }) => {
             <span className="text-[10px] font-medium">Chat</span>
           </button>
 
-          <button onClick={() => user ? startTransition(() => setCurrentView('account-menu')) : openLogin('login')} className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${currentView === 'account-menu' ? 'text-sky-600' : (isDarkMode ? 'text-gray-500' : 'text-gray-400')}`}>
+          <button onClick={() => user ? startTransition(() => { setPreviousView(currentView); setCurrentView('account-menu'); }) : openLogin('login')} className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${currentView === 'account-menu' ? 'text-sky-600' : (isDarkMode ? 'text-gray-500' : 'text-gray-400')}`}>
             {user?.photoURL ? <img src={user.photoURL} alt="" className="h-6 w-6 rounded-full object-cover" /> : <User size={24} strokeWidth={currentView === 'account-menu' ? 2.5 : 2} />}
             <span className="text-[10px] font-medium">{user ? 'Profil' : 'Login'}</span>
           </button>

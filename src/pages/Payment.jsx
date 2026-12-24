@@ -568,7 +568,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
             </button>
             <button
               onClick={() => {
-                onPaymentSuccess();
+                onPaymentSuccess(orderData);
               }}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2.5 text-sm font-bold transition-all active:scale-95 ${isDarkMode ? 'border-slate-700 bg-slate-800 text-gray-200' : 'border-gray-300 bg-white text-gray-700'}`}
             >

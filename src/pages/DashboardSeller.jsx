@@ -35,6 +35,10 @@ const calculateAdminFee = (amount) => { // This is for marketplace, not TrengdiG
   return 2000;
 };
 
+const isFoodOrderGroup = (items = []) => items.some((item) =>
+  ['niaga food', 'trengdi food'].includes(String(item?.category || '').trim().toLowerCase())
+);
+
 const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbox }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
@@ -133,12 +137,14 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     if (!uid) return [];
     const groups = [];
     sellerOrders.forEach(order => {
+      const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
+      const sellerItems = items.filter(item => item && item.sellerId === uid);
+      const foodOrder = isFoodOrderGroup(sellerItems);
       // Grouping condition: Status is 'processed' (Belum Di-packing/Dikirim)
       if (order.status === 'processed') {
-        const group = groups.find(g => g.buyerId === order.buyerId && g.status === 'processed');
+        const group = groups.find(g => g.buyerId === order.buyerId && g.status === 'processed' && g.foodOrder === foodOrder);
         if (group) {
-          const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
-          items.filter(i => i && i.sellerId === uid).forEach(item => {
+          sellerItems.forEach(item => {
             const existing = group.mergedItems.find(mi => (mi.productId || mi.id) === (item.productId || item.id));
             if (existing) {
               existing.quantity += parseInt(item.quantity, 10) || 0;
@@ -151,12 +157,11 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
           return;
         }
       }
-      
-      const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
       groups.push({
         ...order,
+        foodOrder,
         orderIds: [order.id],
-        mergedItems: items.filter(i => i && i.sellerId === uid).map(i => ({ ...i, quantity: parseInt(i.quantity, 10) || 0 }))
+        mergedItems: sellerItems.map(i => ({ ...i, quantity: parseInt(i.quantity, 10) || 0 }))
       });
     });
     return groups;
@@ -171,6 +176,13 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
   const [qrisPreview, setQrisPreview] = useState(null);
   const [editingProductId, setEditingProductId] = useState(null); // State Mode Edit
   const [orderFilter, setOrderFilter] = useState('processed'); // 'all' | 'processed'
+  const [orderKindFilter, setOrderKindFilter] = useState('all'); // 'all' | 'products' | 'food'
+  const categoryFilteredOrders = groupedOrders.filter(order =>
+    orderKindFilter === 'all' || (orderKindFilter === 'food' ? order.foodOrder : !order.foodOrder)
+  );
+  const visibleSellerOrders = orderFilter === 'processed'
+    ? categoryFilteredOrders.filter(order => order.status === 'processed')
+    : categoryFilteredOrders;
   const [selectedWithdrawalProof, setSelectedWithdrawalProof] = useState(null); // State Modal Bukti Transfer
   const [mobileView, setMobileView] = useState('menu'); // 'menu', 'add_product', 'product_list', 'finance', 'stats', 'orders'
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -2043,7 +2055,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                            <img src={prod.mediaUrl} className="w-20 h-20 rounded-xl object-cover" alt="" />
                            <div className="flex-1">
                               <h4 className="font-bold text-sm line-clamp-1">{prod.name}</h4>
-                              <p className="text-sky-600 font-bold">Rp {parseInt(prod.price).toLocaleString()}</p>
+                              <p className={`font-bold ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {parseInt(prod.price).toLocaleString()}</p>
                               <p className="text-xs text-gray-400">Stok: {prod.stock}</p>
                               <div className="flex gap-2 mt-2">
                                  <button onClick={() => handleEditClick(prod)} className="p-1.5 rounded-lg bg-gray-100 dark:bg-slate-700"><Edit size={14}/></button>
@@ -2062,6 +2074,19 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                   <div className={`rounded-3xl border shadow-sm overflow-hidden ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                     <div className="p-6 border-b flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                        <h3 className="font-bold text-lg">Manajemen Order</h3>
+                       <div className="flex flex-wrap items-center gap-2">
+                       <div className={`flex p-1 rounded-xl ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
+                          {[
+                            { id: 'all', label: 'Semua Jenis' },
+                            { id: 'products', label: 'Produk & Paket' },
+                            { id: 'food', label: 'Trengdi Food' },
+                          ].map((kind) => (
+                            <button key={kind.id} type="button" onClick={() => setOrderKindFilter(kind.id)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${orderKindFilter === kind.id ? (kind.id === 'food' ? 'bg-orange-500 text-white shadow-sm' : 'bg-sky-600 text-white shadow-sm') : 'text-gray-500 hover:text-gray-700'}`}>
+                              {kind.label}
+                            </button>
+                          ))}
+                       </div>
                        <div className={`flex p-1 rounded-xl ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
                           <button 
                             onClick={() => setOrderFilter('processed')}
@@ -2075,6 +2100,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                           >
                             Semua Pesanan
                           </button>
+                       </div>
                        </div>
                     </div>
                     <div className="overflow-x-auto">
@@ -2091,9 +2117,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                             </thead>
                             <tbody className={`divide-y ${isDarkMode ? 'divide-slate-700 text-gray-300' : 'divide-gray-100'}`}>
                                 {(() => {
-                                    const displayOrders = orderFilter === 'processed' 
-                                        ? groupedOrders.filter(o => o.status === 'processed')
-                                        : groupedOrders;
+                                    const displayOrders = visibleSellerOrders;
                                     
                                     if (displayOrders.length === 0) {
                                         return (
@@ -2101,7 +2125,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                                 <td colSpan="6" className="px-6 py-12 text-center text-gray-500">
                                                     <div className="flex flex-col items-center justify-center opacity-40">
                                                         <Package size={48} className="mb-2" />
-                                                        <p className="font-bold">Belum ada pesanan {orderFilter === 'processed' ? 'yang perlu diproses' : ''}.</p>
+                                                    <p className="font-bold">Belum ada pesanan {orderKindFilter === 'food' ? 'Trengdi Food' : orderKindFilter === 'products' ? 'produk atau paket' : ''}{orderFilter === 'processed' ? ' yang perlu diproses' : ''}.</p>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -2110,7 +2134,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
 
                                     return displayOrders.map(order => {
                                         const isJasa = order.mergedItems.some(i => i.category === 'Jasa');
-                                        const isNiagaFoodOrder = order.mergedItems.some(i => i.category === 'Niaga Food');
+                                        const isNiagaFoodOrder = order.foodOrder || isFoodOrderGroup(order.mergedItems);
                                         return (
                                             <tr key={order.id} className={`hover:transition-colors ${isDarkMode ? 'hover:bg-slate-700/50' : 'hover:bg-gray-50'}`}>
                                                 <td className="px-6 py-4 font-medium text-xs">#{order.id.slice(-6).toUpperCase()}</td>
@@ -2135,7 +2159,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                                 <td className="px-6 py-4">
                                                     {getOrderStatusBadge(order.status)}
                                                 </td>
-                                                <td className="px-6 py-4 font-bold text-sky-600">
+                                                <td className={`px-6 py-4 font-bold ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>
                                                     Rp {(order.totalPrice || 0).toLocaleString('id-ID')}
                                                 </td>
                                                 <td className="px-6 py-4">
@@ -3163,7 +3187,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                       </div>
                       <div className="flex-1">
                         <h4 className={`font-bold text-sm line-clamp-1 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{prod.name}</h4>
-                        <p className="font-price text-sky-600 font-bold text-xs tracking-wide">Rp {parseInt(prod.price).toLocaleString('id-ID')}</p>
+                        <p className={`font-price font-bold text-xs tracking-wide ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {parseInt(prod.price).toLocaleString('id-ID')}</p>
                         <p className="text-xs text-gray-500">Stok: {prod.stock}</p>
                         {!prod.isActive && <span className="text-[10px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-bold">Diarsipkan</span>}
                         {prod.moderationStatus === 'pending' && <span className="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-bold">Menunggu Moderasi Admin</span>}
@@ -3183,9 +3207,20 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
             {/* 4. Mobile Orders Table */}
             <div className={`rounded-2xl shadow-sm border overflow-hidden transition-colors ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'} ${mobileView === 'orders' ? 'block' : 'hidden'}`}>
               <div className={`p-4 border-b flex justify-between items-center ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
-                <h3 className={`font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>Status Pesanan</h3>
-
-                <button className="text-sm text-sky-600 font-bold hover:underline">Lihat Semua</button>
+                <h3 className={`font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>{orderKindFilter === 'food' ? 'Pesanan Trengdi Food' : orderKindFilter === 'products' ? 'Pesanan Produk & Paket' : 'Semua Pesanan'}</h3>
+                <button onClick={() => setOrderFilter('all')} className="text-sm text-sky-600 font-bold hover:underline">Lihat Semua</button>
+              </div>
+              <div className="flex gap-2 overflow-x-auto p-3">
+                {[
+                  { id: 'all', label: 'Semua' },
+                  { id: 'products', label: 'Produk & Paket' },
+                  { id: 'food', label: 'Trengdi Food' },
+                ].map((kind) => (
+                  <button key={kind.id} type="button" onClick={() => setOrderKindFilter(kind.id)}
+                    className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold ${orderKindFilter === kind.id ? (kind.id === 'food' ? 'bg-orange-500 text-white' : 'bg-sky-600 text-white') : (isDarkMode ? 'bg-slate-700 text-gray-300' : 'bg-gray-100 text-gray-600')}`}>
+                    {kind.label}
+                  </button>
+                ))}
               </div>
               <div className="overflow-x-auto max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200">
                 <table className="w-full text-sm text-left relative">
@@ -3200,7 +3235,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                     </tr>
                   </thead>
                   <tbody className={`divide-y ${isDarkMode ? 'divide-slate-700 text-gray-300' : 'divide-gray-100'}`}>
-                    {groupedOrders.length === 0 ? (
+                    {visibleSellerOrders.length === 0 ? (
                         <tr>
                             <td colSpan="5" className="px-6 py-12 text-center text-gray-500">
                                 <div className="flex flex-col items-center justify-center">
@@ -3210,11 +3245,11 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                             </td>
                         </tr>
                     ) : (
-                        groupedOrders.map(order => (
+                        visibleSellerOrders.map(order => (
                             <tr key={order.id} className={`hover:transition-colors ${isDarkMode ? 'hover:bg-slate-700/50' : 'hover:bg-gray-50'}`}>
                                 {(() => {
                                     const isJasa = order.mergedItems.some(i => i.category === 'Jasa');
-                                    const isNiagaFoodOrder = order.mergedItems.some(i => i.category === 'Niaga Food');
+                                    const isNiagaFoodOrder = order.foodOrder || isFoodOrderGroup(order.mergedItems);
                                     return (
                                 <>
                                 <td className="px-6 py-4 font-medium text-xs">#{order.id.slice(-6)}</td>
@@ -3226,7 +3261,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                             <p className={`font-bold line-clamp-1 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                                                 {item.name} <span className="text-sky-500 font-black">(x{item.quantity})</span>
                                             </p>
-                                            <p className="text-gray-500">Rp {parseInt(item.price).toLocaleString('id-ID')}</p>
+                                            <p className={isDarkMode ? 'text-orange-300' : 'text-gray-500'}>Rp {parseInt(item.price).toLocaleString('id-ID')}</p>
                                         </div>
                                     ))}
                                   </div>
@@ -3248,7 +3283,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                                         </div>
                                     ) : (isJasa && order.status === 'shipped' ? <span className="bg-purple-100 text-purple-700 px-2 py-1 rounded-full text-xs font-bold">Menunggu Konfirmasi</span> : getOrderStatusBadge(order.status))}
                                 </td>
-                                <td className="px-6 py-4 font-price font-bold text-[#333333]">Rp {(order.totalPrice || 0).toLocaleString('id-ID')}</td>
+                                <td className={`px-6 py-4 font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(order.totalPrice || 0).toLocaleString('id-ID')}</td>
                                 <td className="px-6 py-4">
                                     {order.status === 'processed' && (
                                         isNiagaFoodOrder ? (
@@ -3537,7 +3572,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                   <img src={p.mediaUrl} className="w-12 h-12 rounded-lg object-cover" alt="" />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold truncate">{p.name}</p>
-                    <p className="text-[10px] text-sky-600 font-bold">Rp {parseInt(p.price).toLocaleString()}</p>
+                    <p className={`text-[10px] font-bold ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {parseInt(p.price).toLocaleString()}</p>
                   </div>
                   <div className={`w-5 h-5 rounded-md border flex items-center justify-center ${selectedTaggedProducts.includes(p.id) ? 'bg-sky-500 border-sky-500 text-white' : 'border-gray-300'}`}>
                     {selectedTaggedProducts.includes(p.id) && <Check size={14} />}

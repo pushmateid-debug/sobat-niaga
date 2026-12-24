@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Search, Star, Plus, MapPin, Clock, Utensils, Coffee, Pizza, Soup } from 'lucide-react';
+import { ArrowLeft, Search, Star, Plus, MapPin, Clock, Utensils, Coffee, Pizza, Soup, ShoppingBag } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
-const FoodOrder = ({ onBack, products, onProductClick }) => {
+const FoodOrder = ({ onBack, onViewOrders, products, onProductClick }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [activeCategory, setActiveCategory] = useState('Semua');
@@ -32,6 +32,9 @@ const FoodOrder = ({ onBack, products, onProductClick }) => {
             <h1 className={`text-lg font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Trengdi Food</h1>
             <p className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Lokasi: Kampus Pusat</p>
           </div>
+          <button type="button" onClick={onViewOrders} className={`ml-auto inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${isDarkMode ? 'bg-orange-500/15 text-orange-300 hover:bg-orange-500/25' : 'bg-orange-50 text-orange-700 hover:bg-orange-100'}`}>
+            <ShoppingBag size={16} /> Pesanan Food
+          </button>
         </div>
       </div>
 

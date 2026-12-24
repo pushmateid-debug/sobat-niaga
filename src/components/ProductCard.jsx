@@ -88,7 +88,7 @@ const ProductCard = ({ product, onClick, className }) => {
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
-          <p className={`font-price min-w-0 truncate text-sm font-black tracking-wide ${isDarkMode ? 'text-white' : 'trengdi-ink'}`}>{product.flashQuote?.sale ? 'Rp ' + currentPrice.toLocaleString('id-ID') : product.price}</p>
+          <p className={`font-price min-w-0 truncate text-sm font-black tracking-wide ${isDarkMode ? 'text-orange-400' : 'trengdi-ink'}`}>{product.flashQuote?.sale ? 'Rp ' + currentPrice.toLocaleString('id-ID') : product.price}</p>
           <span className={`shrink-0 text-[10px] ${isDarkMode ? 'text-white' : 'text-slate-600'}`}>Terjual {product.sold ?? product.soldCount ?? '0'}</span>
         </div>
         {originalPrice > currentPrice && <p className="text-xs text-slate-400 line-through">Rp {originalPrice.toLocaleString('id-ID')}</p>}

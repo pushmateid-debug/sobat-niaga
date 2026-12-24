@@ -81,7 +81,7 @@ const SummaryComponent = ({
           </div>
           <div className={`flex justify-between ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               <span>Total Harga ({totalItems} barang)</span>
-              <span className={`font-price font-bold ${isDarkMode ? 'text-gray-100' : ''}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
+              <span className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-slate-800'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
           </div>
           <div className={`flex justify-between ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               <span className="flex items-center gap-1"><NotebookPen size={14}/> Catatan</span>
@@ -97,7 +97,7 @@ const SummaryComponent = ({
           </div>
           <div className={`flex justify-between ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               <span>Ongkos Kirim</span>
-              <span className={`font-price font-bold ${isDarkMode ? 'text-gray-100' : ''}`}>
+              <span className={`font-price font-bold ${isDarkMode ? 'text-orange-400' : 'text-slate-800'}`}>
                 Rp {(isNiagaFoodInCart ? 3000 : 0).toLocaleString('id-ID')}
               </span>
           </div>
@@ -110,7 +110,7 @@ const SummaryComponent = ({
       <div className={`border-t pt-4 mb-6 ${isDarkMode ? 'border-slate-700' : 'border-gray-100'}`}>
           <div className="flex justify-between items-center">
               <span className={`font-bold ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Total Belanja</span>
-              <span className={`font-price font-black text-lg tracking-tight ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
+              <span className={`font-price font-black text-lg tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
           </div>
       </div>
 
@@ -542,7 +542,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                         <ShoppingBag size={18}/>
                         <span>{totalItems} barang terpilih</span>
                     </div>
-                    <div className="text-sm font-bold">
+                    <div className={`text-sm font-bold ${isDarkMode ? 'text-orange-400' : 'text-slate-800'}`}>
                         Total: Rp {(totalPrice || 0).toLocaleString('id-ID')}
                     </div>
                 </div>
@@ -599,7 +599,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                                 <h3 className={`text-sm font-medium line-clamp-2 mb-1 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</h3>
                                 {item.variant && <p className={`text-xs mb-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Varian: {item.variant}</p>}
                                 <div className="flex items-center gap-2 mb-2">
-                                    <span className={`font-price font-black tracking-tight ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>Rp {parseInt(item.price || 0).toLocaleString('id-ID')}</span>
+                                    <span className={`font-price font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {parseInt(item.price || 0).toLocaleString('id-ID')}</span>
                                     {item.originalPrice && (
                                         <span className={`font-price text-xs line-through ${isDarkMode ? 'text-gray-500' : 'text-gray-400'}`}>Rp {parseInt(item.originalPrice || 0).toLocaleString('id-ID')}</span>
                                     )}
@@ -641,7 +641,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                     <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
                         <div className="hidden md:block">
                             <p className="text-xs text-gray-400">Total Harga</p>
-                            <p className={`text-lg font-black tracking-tight ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</p>
+                            <p className={`text-lg font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</p>
                         </div>
                         <button 
                             onClick={() => setCheckoutStep(2)}
@@ -663,10 +663,10 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                             <img src={item.image} className="w-12 h-12 rounded-lg object-cover" alt="" />
                             <div className="flex-1 min-w-0">
                                 <p className={`text-sm font-bold truncate ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{item.name}</p>
-                                <p className="text-xs text-gray-500">{item.quantity} x Rp {item.price.toLocaleString('id-ID')}</p>
+                                <p className={`text-xs ${isDarkMode ? 'text-orange-300' : 'text-gray-500'}`}>{item.quantity} x Rp {item.price.toLocaleString('id-ID')}</p>
                             </div>
                             <div className="text-right">
-                                <p className={`text-sm font-black tracking-tight ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>Rp {(item.price * item.quantity).toLocaleString('id-ID')}</p>
+                                <p className={`text-sm font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(item.price * item.quantity).toLocaleString('id-ID')}</p>
                             </div>
                         </div>
                     ))}
@@ -692,7 +692,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                     <div className="max-w-5xl mx-auto flex flex-col gap-3">
                         <div className="flex justify-between items-center">
                             <span className={`text-sm font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>Total Belanja</span>
-                            <span className={`font-price font-black text-lg tracking-tight ${isDarkMode ? 'text-[#FFD662]' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
+                            <span className={`font-price font-black text-lg tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {(totalPrice || 0).toLocaleString('id-ID')}</span>
                         </div>
                         <div className="flex gap-3">
                             <button 

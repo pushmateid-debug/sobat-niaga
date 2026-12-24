@@ -936,7 +936,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           </div>
           <div className="min-w-0">
             <h3 className="line-clamp-2 text-lg font-bold sm:text-2xl">{product?.name || 'Produk Trengdi'}</h3>
-            <p className="mt-2 text-xl font-bold text-emerald-700 sm:text-2xl">Rp {flashQuote.price.toLocaleString('id-ID')}</p>
+            <p className="mt-2 text-xl font-bold text-orange-500 sm:text-2xl">Rp {flashQuote.price.toLocaleString('id-ID')}</p>
           </div>
         </div>
 
