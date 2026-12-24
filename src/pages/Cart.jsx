@@ -436,7 +436,16 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
       newOrderRef = { key: response.data.orderId };
       involvedSellerIds = response.data.sellerIds;
     } catch (error) {
-      Swal.fire('Checkout belum berhasil', error.message || 'Periksa harga dan stok terbaru lalu coba lagi.', 'warning');
+      console.error('Gagal membuat pesanan saat checkout:', error);
+      const errorCode = String(error?.code || '').replace(/^functions\//, '');
+      const checkoutMessages = {
+        unauthenticated: 'Sesi login kamu sudah berakhir. Masuk kembali lalu coba checkout lagi.',
+        unavailable: 'Layanan checkout sedang tidak terhubung. Coba lagi beberapa saat.',
+        'not-found': 'Layanan checkout belum aktif. Admin perlu mengaktifkan fungsi checkout.',
+        internal: 'Server checkout sedang bermasalah. Pesanan belum berhasil dibuat. Coba lagi beberapa saat; jika tetap gagal, admin perlu memeriksa layanan checkout.'
+      };
+      const message = checkoutMessages[errorCode] || error?.message || 'Periksa harga dan stok terbaru lalu coba lagi.';
+      Swal.fire('Checkout belum berhasil', message, 'warning');
       setCheckingOut(false);
       return;
     }
