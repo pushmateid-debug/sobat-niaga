@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ArrowLeft, Upload, Plus, Edit, Trash2, Package, DollarSign, Award, TrendingUp, Image as ImageIcon, Video, Loader2, MoreHorizontal, Users, Calendar, Tag, Sparkles, Lock, CheckCircle, CreditCard, X, Trophy, Timer, Save, Info, Gamepad2, Menu, ChevronDown, ChevronUp, Settings, HelpCircle, Megaphone, Eye, ListOrdered, Wallet, BarChart2, Grid, PlusSquare, RotateCcw, ShoppingBag, Store, ChevronRight, XCircle, QrCode, HeartHandshake, Radio, Check, MessageCircle, LayoutDashboard, Send, Clock } from 'lucide-react';
-import { db, dbFirestore, functions } from '../config/firebase';
+import { db, dbFirestore } from '../config/firebase';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { doc, getDoc, updateDoc, collection, query, where, onSnapshot, addDoc, serverTimestamp as firestoreTimestamp } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { useTheme } from '../context/ThemeContext';
 import { ref, get, set, push, remove, onValue, query as realQuery, orderByChild, equalTo, update, serverTimestamp } from 'firebase/database';
@@ -1049,8 +1048,13 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
             const currentOrder = sellerOrders.find(o => o.id === orderId);
             const finalResi = isJasa ? 'JASA-INTERNAL' : (currentOrder?.resi || generateResi());
 
-            const updateOrderStatus = httpsCallable(functions, 'updateSellerOrderStatus');
-            await updateOrderStatus({ orderId, status: 'shipped', resi: finalResi });
+            if (currentOrder?.status !== 'shipped') {
+              await update(ref(db, `orders/${orderId}`), {
+                status: 'shipped',
+                resi: finalResi,
+                shippedAt: currentOrder?.shippedAt || new Date().toISOString(),
+              });
+            }
 
             const order = sellerOrders.find(o => o.id === orderId);
             if (order) {
@@ -1259,11 +1263,11 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
       if (result.isConfirmed) {
         try {
           const promises = ids.map(async (orderId) => {
-            // Update status order di Firebase
-            const updateOrderStatus = httpsCallable(functions, 'updateSellerOrderStatus');
-            await updateOrderStatus({ orderId, status: 'being_prepared' });
-
+            // Update status order langsung di Realtime Database (diamankan oleh database.rules.json)
             const order = sellerOrders.find(o => o.id === orderId);
+            if (order?.status !== 'being_prepared') {
+              await update(ref(db, `orders/${orderId}`), { status: 'being_prepared' });
+            }
 
             // --- LOGIKA BARU: Broadcast order ke driver ---
             if (order && order.deliveryFee > 0) {
