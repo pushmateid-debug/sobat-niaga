@@ -2293,10 +2293,50 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
         if (result.isConfirmed) {
             try {
-                const completeDelivery = httpsCallable(functions, 'completeFoodDelivery');
-                const response = await completeDelivery({ orderId });
-                const deliveryFee = Number(response.data?.deliveryFee || 0);
-                const notificationWarning = response.data?.notificationWarnings?.length > 0;
+                const orderRef = ref(realDb, `orders/${orderId}`);
+                const orderSnap = await get(orderRef);
+                if (!orderSnap.exists()) throw new Error('Pesanan tidak ditemukan.');
+                const currentOrder = orderSnap.val();
+                if (currentOrder.driverId !== userProfile.uid) throw new Error('Hanya driver pesanan ini yang dapat menyelesaikan pengantaran.');
+                const alreadyPaid = currentOrder.status === 'completed' && currentOrder.driverPayoutStatus === 'paid';
+                if (!alreadyPaid && !['delivering', 'completing'].includes(currentOrder.status)) {
+                    throw new Error('Pesanan tidak lagi dalam status pengantaran.');
+                }
+                const deliveryFee = Math.max(0, Number.parseInt(currentOrder.driverPayoutAmount ?? currentOrder.deliveryFee ?? 0, 10) || 0);
+                const timestamp = new Date().toISOString();
+                if (!alreadyPaid) {
+                    const payoutRef = ref(realDb, `users/${userProfile.uid}/foodDeliveryPayouts/${orderId}`);
+                    const payoutSnap = await get(payoutRef);
+                    if (!payoutSnap.exists() && deliveryFee > 0) {
+                        await runTransaction(ref(realDb, `users/${userProfile.uid}/balance`), (bal) => (Number.parseInt(bal || 0, 10) || 0) + deliveryFee);
+                        await setDbValue(payoutRef, { amount: deliveryFee, paidAt: timestamp });
+                    }
+                    await update(orderRef, {
+                        status: 'completed',
+                        completedAt: currentOrder.completedAt || timestamp,
+                        driverPayoutStatus: 'paid',
+                        driverPayoutAmount: deliveryFee,
+                        settlementStatus: currentOrder.settlementStatus || 'pending',
+                    });
+                }
+                let notificationWarning = false;
+                if (!alreadyPaid && currentOrder.buyerId) {
+                    try {
+                        await push(ref(realDb, 'notifications'), {
+                            recipientId: currentOrder.buyerId,
+                            title: 'Pesanan Selesai',
+                            message: 'Pesanan Trengdi Food kamu sudah diantar.',
+                            type: 'success',
+                            targetView: 'history',
+                            orderId,
+                            createdAt: timestamp,
+                            status: 'unread',
+                        });
+                    } catch (notifError) {
+                        console.warn('Gagal kirim notif selesai:', notifError);
+                        notificationWarning = true;
+                    }
+                }
                 const completedFoodOrder = activeFoodOrders.find((item) => item.id === orderId);
                 await Swal.fire(
                     notificationWarning ? 'Pesanan Selesai' : 'Selesai!',
@@ -4509,9 +4549,27 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                       <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>{delivery.storeLocation}</span>
                     </div>
                     <div className="flex items-center gap-2 text-sm">
-                      <Navigation size={16} className="text-blue-500" />
+                      <Navigation size={16} className="text-blue-500 shrink-0" />
                       <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>{delivery.buyerLocation}</span>
                     </div>
+                    {delivery.itemsSummary && (
+                      <p className={`text-xs ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>Menu: {delivery.itemsSummary}</p>
+                    )}
+                    {delivery.note && (
+                      <div className={`rounded-lg border px-2.5 py-2 text-xs ${isDarkMode ? 'border-amber-700/60 bg-amber-900/20 text-amber-200' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                        <span className="font-bold">Catatan:</span> {delivery.note}
+                      </div>
+                    )}
+                    {(delivery.buyerLocation || delivery.storeLocation) && (
+                      <a
+                        href={`https://www.google.com/maps/dir/?api=1${delivery.storeLocation ? `&origin=${encodeURIComponent(delivery.storeLocation)}` : ''}&destination=${encodeURIComponent(delivery.buyerLocation || delivery.storeLocation)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${isDarkMode ? 'bg-sky-900/40 text-sky-300 hover:bg-sky-900/60' : 'bg-sky-50 text-sky-700 hover:bg-sky-100'}`}
+                      >
+                        <Navigation size={13} /> Petunjuk Google Maps
+                      </a>
+                    )}
                   </div>
                   <div className="flex justify-between items-center pt-3 border-t border-dashed border-gray-300 dark:border-slate-600">
                     <div>
@@ -4860,27 +4918,52 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
                   {/* 4.5 STATUS PENGANTARAN MAKANAN (DRIVER) */}
                   {isDriverMode && order.type === 'food' && ['ready_for_pickup', 'delivering', 'completing'].includes(order.status) && (
-                    <div className="flex gap-2 justify-end">
-                      <button 
-                        type="button"
-                        onClick={() => handleEmergencyContact(order, 'user')}
-                        className="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-lg text-sm font-bold flex items-center gap-1.5"
-                      >
-                        <Phone size={16} /> Kontak Darurat
-                      </button>
-                      {order.status === 'ready_for_pickup' && (
-                        <button onClick={() => handleUpdateFoodDeliveryStatus(order.id, 'delivering')} className="bg-sky-500 hover:bg-sky-600 text-white px-3 py-2 rounded-lg text-sm font-bold">
-                          Mulai Antar
-                        </button>
-                      )}
-                      {['delivering', 'completing'].includes(order.status) && (
+                    <div className="flex flex-col gap-3 w-full">
+                      <div className={`rounded-xl border p-3 space-y-2 text-xs ${isDarkMode ? 'border-slate-700 bg-slate-900/60 text-slate-200' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+                        {order.storeLocation && (
+                          <p className="flex items-start gap-2"><MapPin size={14} className="text-red-500 shrink-0 mt-0.5" /><span><b>Ambil di Resto:</b> {order.storeName ? `${order.storeName} · ` : ''}{order.storeLocation}</span></p>
+                        )}
+                        {order.deliveryAddress && (
+                          <p className="flex items-start gap-2"><Navigation size={14} className="text-sky-500 shrink-0 mt-0.5" /><span><b>Antar ke:</b> {order.deliveryAddress}</span></p>
+                        )}
+                        {order.note && (
+                          <div className={`rounded-lg border px-2.5 py-1.5 ${isDarkMode ? 'border-amber-700/60 bg-amber-900/20 text-amber-200' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                            <b>Catatan Pembeli:</b> {order.note}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2 justify-end">
+                        {(order.status === 'ready_for_pickup' ? order.storeLocation : order.deliveryAddress) && (
+                          <a
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(order.status === 'ready_for_pickup' ? order.storeLocation : order.deliveryAddress)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-sm font-bold flex items-center gap-1.5"
+                          >
+                            <Navigation size={15} /> {order.status === 'ready_for_pickup' ? 'Rute ke Resto' : 'Rute ke Pembeli'}
+                          </a>
+                        )}
                         <button 
-                          onClick={() => handleUpdateFoodDeliveryStatus(order.id, 'completed')}
-                          className="bg-sky-500 hover:bg-sky-600 text-white px-3 py-2 rounded-lg text-sm font-bold flex items-center gap-2"
+                          type="button"
+                          onClick={() => handleEmergencyContact(order, 'user')}
+                          className="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-lg text-sm font-bold flex items-center gap-1.5"
                         >
-                          <CheckSquare size={16} /> {order.status === 'completing' ? 'Lanjutkan Selesai' : 'Selesai'}
+                          <Phone size={16} /> Kontak Darurat
                         </button>
-                      )}
+                        {order.status === 'ready_for_pickup' && (
+                          <button onClick={() => handleUpdateFoodDeliveryStatus(order.id, 'delivering')} className="bg-sky-500 hover:bg-sky-600 text-white px-3 py-2 rounded-lg text-sm font-bold">
+                            Mulai Antar
+                          </button>
+                        )}
+                        {['delivering', 'completing'].includes(order.status) && (
+                          <button 
+                            onClick={() => handleUpdateFoodDeliveryStatus(order.id, 'completed')}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-sm font-bold flex items-center gap-2"
+                          >
+                            <CheckSquare size={16} /> {order.status === 'completing' ? 'Lanjutkan Selesai' : 'Selesai'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
 

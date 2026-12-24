@@ -1278,6 +1278,8 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                 buyerName: order.buyerName,
                 buyerLocation: order.deliveryAddress,
                 deliveryFee: order.deliveryFee,
+                note: order.note || '',
+                itemsSummary: (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).map(i => `${i?.quantity || 1}x ${i?.name || 'Item'}`).join(', '),
                 createdAt: new Date().toISOString(),
               };
               await set(ref(db, `food_delivery_pool/${order.id}`), deliveryData);

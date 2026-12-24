@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Package, Clock, CheckCircle, Truck, XCircle, ShoppingBag, Video, ShieldAlert, Trash2, Star, Upload, X, PlayCircle, MessageCircle, Wrench, AlertTriangle, Copy, ChefHat, Bike, Home, MapPin, Utensils } from 'lucide-react';
-import { db, functions } from '../config/firebase';
-import { ref, onValue, query, orderByChild, equalTo, update, get, push, set } from 'firebase/database';
-import { httpsCallable } from 'firebase/functions';
+import { db } from '../config/firebase';
+import { ref, onValue, query, orderByChild, equalTo, update, get, push, set, runTransaction } from 'firebase/database';
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
@@ -233,12 +232,65 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
 
       pendingOrderCompletions.current.add(order.id);
       try {
-          const completeOrder = httpsCallable(functions, 'completeOrderTransaction');
-          const response = await completeOrder({ orderId: order.id });
-          return {
-            success: true,
-            notificationWarnings: response.data?.notificationWarnings || []
-          };
+          const orderRef = ref(db, `orders/${order.id}`);
+          const orderSnap = await get(orderRef);
+          if (!orderSnap.exists()) throw new Error('Pesanan tidak ditemukan.');
+          const currentOrder = orderSnap.val();
+          if (currentOrder.buyerId !== user.uid) throw new Error('Hanya pembeli pesanan ini yang dapat mengonfirmasi penerimaan.');
+          if (currentOrder.status === 'completed' && currentOrder.settlementStatus === 'completed') {
+            return { success: true, notificationWarnings: [] };
+          }
+          const canComplete = ['shipped', 'delivering'].includes(currentOrder.status) ||
+            (currentOrder.status === 'completed' && currentOrder.settlementStatus === 'pending');
+          if (!canComplete) {
+            throw new Error('Status pesanan belum siap dikonfirmasi.');
+          }
+          const itemsList = (Array.isArray(currentOrder.items) ? currentOrder.items : Object.values(currentOrder.items || {})).filter(it => it && typeof it === 'object');
+          if (itemsList.length === 0) throw new Error('Rincian produk pesanan tidak ditemukan.');
+          const sellerTotals = new Map();
+          for (const it of itemsList) {
+            const sid = it.sellerId;
+            const qty = Math.max(1, Number.parseInt(it.quantity ?? 1, 10) || 1);
+            const unitPrice = it.flashSaleId ? Number(it.sellerUnitPrice || it.price || 0) : Number(it.price || 0);
+            if (!sid) continue;
+            const prev = sellerTotals.get(sid) || { amount: 0, quantity: 0 };
+            prev.amount += unitPrice * qty;
+            prev.quantity += qty;
+            sellerTotals.set(sid, prev);
+          }
+          const timestamp = new Date().toISOString();
+          const notificationWarnings = [];
+          for (const [sid, totals] of sellerTotals.entries()) {
+            const settledRef = ref(db, `users/${sid}/sellerInfo/settledOrders/${order.id}`);
+            const settledSnap = await get(settledRef);
+            if (!settledSnap.exists()) {
+              const fee = calculateAdminFee(totals.amount);
+              const netIncome = Math.max(0, totals.amount - fee);
+              await runTransaction(ref(db, `users/${sid}/sellerInfo/balance`), (bal) => (Number.parseInt(bal || 0, 10) || 0) + netIncome);
+              await runTransaction(ref(db, `users/${sid}/sellerInfo/points_loyalty`), (pts) => (Number.parseInt(pts || 0, 10) || 0) + 10);
+              await set(settledRef, { amount: totals.amount, netIncome, createdAt: timestamp });
+              try {
+                await push(ref(db, 'notifications'), {
+                  userId: sid,
+                  title: 'Saldo Masuk',
+                  message: `Saldo Rp ${netIncome.toLocaleString('id-ID')} masuk! (+10 Poin Seller)`,
+                  type: 'success',
+                  targetView: 'dashboard-seller',
+                  createdAt: timestamp,
+                  isRead: false,
+                });
+              } catch (notifErr) {
+                notificationWarnings.push('Gagal kirim notif ke seller');
+              }
+            }
+          }
+          await update(orderRef, {
+            status: 'completed',
+            fundsReleased: true,
+            settlementStatus: 'completed',
+            completedAt: currentOrder.completedAt || timestamp,
+          });
+          return { success: true, notificationWarnings };
       } catch (error) {
           console.error("Error completing order:", error);
           const errorCode = String(error.code || '');
