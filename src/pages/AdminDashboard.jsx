@@ -130,6 +130,89 @@ const ImageUploader = ({ label, currentUrl, onFileSelect, rounded = false, isIco
     );
 };
 
+// Hapus latar warna polos di sisi browser. Proses ini hanya merambat dari tepi
+// gambar agar warna serupa yang berada di dalam objek tidak ikut terhapus.
+const removeFlatBackgroundFromCanvas = (canvas) => {
+  const ctx = canvas?.getContext?.('2d', { willReadFrequently: true });
+  if (!ctx || !canvas.width || !canvas.height) return false;
+  const width = canvas.width;
+  const height = canvas.height;
+  const image = ctx.getImageData(0, 0, width, height);
+  const pixels = image.data;
+  const cornerPoints = [[0, 0], [width - 1, 0], [0, height - 1], [width - 1, height - 1]];
+  const colors = cornerPoints.map(([cx, cy]) => {
+    let r = 0, g = 0, b = 0, a = 0, count = 0;
+    for (let oy = 0; oy < 5; oy += 1) for (let ox = 0; ox < 5; ox += 1) {
+      const x = Math.min(width - 1, Math.max(0, cx + (cx === 0 ? ox : -ox)));
+      const y = Math.min(height - 1, Math.max(0, cy + (cy === 0 ? oy : -oy)));
+      const i = (y * width + x) * 4;
+      r += pixels[i]; g += pixels[i + 1]; b += pixels[i + 2]; a += pixels[i + 3]; count += 1;
+    }
+    return { r: r / count, g: g / count, b: b / count, a: a / count };
+  });
+  if (colors.every((color) => color.a < 20)) return false;
+
+  const total = width * height;
+  const visited = new Uint8Array(total);
+  const stack = new Int32Array(total);
+  let removed = false;
+  const matchesBackground = (pixelIndex) => {
+    const offset = pixelIndex * 4;
+    if (pixels[offset + 3] < 20) return true;
+    return colors.some((color) => {
+      if (color.a < 20) return false;
+      const dr = pixels[offset] - color.r;
+      const dg = pixels[offset + 1] - color.g;
+      const db = pixels[offset + 2] - color.b;
+      return Math.sqrt(dr * dr + dg * dg + db * db) <= 58;
+    });
+  };
+  const flood = (start) => {
+    let top = 0;
+    if (visited[start] || !matchesBackground(start)) return;
+    stack[top++] = start;
+    visited[start] = 1;
+    while (top > 0) {
+      const index = stack[--top];
+      pixels[index * 4 + 3] = 0;
+      removed = true;
+      const x = index % width;
+      const neighbors = [x > 0 ? index - 1 : -1, x < width - 1 ? index + 1 : -1, index >= width ? index - width : -1, index < total - width ? index + width : -1];
+      for (const next of neighbors) {
+        if (next < 0 || visited[next]) continue;
+        visited[next] = 1;
+        if (matchesBackground(next)) stack[top++] = next;
+      }
+    }
+  };
+  for (let x = 0; x < width; x += 1) { flood(x); flood((height - 1) * width + x); }
+  for (let y = 1; y < height - 1; y += 1) { flood(y * width); flood(y * width + width - 1); }
+  if (removed) ctx.putImageData(image, 0, 0);
+  return removed;
+};
+
+const removeFlatBackgroundFromFile = async (file) => {
+  const image = new Image();
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('Gambar tidak dapat dibaca untuk menghapus latar.'));
+      image.src = objectUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    removeFlatBackgroundFromCanvas(canvas);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.92));
+    if (!blob) throw new Error('Gambar hasil hapus latar gagal diproses.');
+    return new File([blob], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+};
+
 // Helper: Hitung Biaya Admin (Sama dengan logic di Seller)
 const calculateAdminFee = (amount) => {
   if (amount < 15000) return 500;
@@ -2427,7 +2510,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         file, 
         key, 
         type, 
-        previewUrl: url 
+        previewUrl: url,
+        removeBackground: key === 'niagago_mascot',
     });
 
     // Rasio default mengikuti jenis slot (tetap bebas diganti user di modal):
@@ -2447,9 +2531,18 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     setCropper(null);
   };
 
-  const handleDirectUpload = () => {
+  const handleDirectUpload = async () => {
     if (!editingImage?.file) return;
-    const { file, key, type } = editingImage;
+    const { key, type } = editingImage;
+    let { file } = editingImage;
+    if (key === 'niagago_mascot' && editingImage.removeBackground) {
+      try {
+        file = await removeFlatBackgroundFromFile(file);
+      } catch (error) {
+        Swal.fire('Hapus latar gagal', error.message || 'Coba gunakan gambar PNG/WebP transparan.', 'warning');
+        return;
+      }
+    }
     closeImageEditor();
     handleFileUpload(file, key, type);
   };
@@ -2462,7 +2555,7 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
         return;
     }
 
-    const isIcon = editingImage.key.includes('icon') || editingImage.key.includes('logo') || editingImage.key.includes('favicon');
+    const isIcon = editingImage.key.includes('icon') || editingImage.key.includes('logo') || editingImage.key.includes('favicon') || editingImage.key === 'niagago_mascot';
     
     const canvas = cropper.getCroppedCanvas({
         maxWidth: outputMaxSize,
@@ -2628,6 +2721,15 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
     if (!allowedTypes.includes(file.type)) {
       Swal.fire('Format tidak didukung', 'Gunakan foto JPG, JPEG, PNG, WebP atau video MP4, WebM.', 'warning');
       return;
+    }
+
+    if (editingImage.key === 'niagago_mascot' && editingImage.removeBackground) {
+      try {
+        removeFlatBackgroundFromCanvas(canvas);
+      } catch (error) {
+        console.error('Gagal menghapus latar maskot:', error);
+        Swal.fire('Hapus latar gagal', 'Gambar tetap bisa diunggah tanpa penghapusan latar.', 'warning');
+      }
     }
     if (isVideo && file.size > 50 * 1024 * 1024) {
       Swal.fire('Ukuran file terlalu besar', 'Ukuran maksimal video 50 MB.', 'warning');
@@ -5121,6 +5223,20 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
 
                 {/* Controls */}
                 <div className="w-full lg:w-64 space-y-6">
+                  {editingImage.key === 'niagago_mascot' && (
+                    <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${isDarkMode ? 'border-slate-600 bg-slate-700/60' : 'border-emerald-200 bg-emerald-50'}`}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editingImage.removeBackground)}
+                        onChange={(event) => setEditingImage((current) => ({ ...current, removeBackground: event.target.checked }))}
+                        className="mt-0.5 h-4 w-4 accent-emerald-600"
+                      />
+                      <span>
+                        <span className={`block text-xs font-bold ${isDarkMode ? 'text-white' : 'text-emerald-900'}`}>Hapus latar polos saat upload</span>
+                        <span className={`mt-1 block text-[10px] leading-relaxed ${isDarkMode ? 'text-slate-300' : 'text-emerald-800'}`}>Gratis di browser. Paling cocok untuk latar putih atau satu warna; latar rumit mungkin perlu gambar transparan dari awal.</span>
+                      </span>
+                    </label>
+                  )}
                   <div>
                     <label className="text-xs font-bold text-gray-500 mb-3 block">Rasio Potongan</label>
                     <div className="grid grid-cols-2 gap-2">
