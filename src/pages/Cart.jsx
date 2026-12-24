@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Trash2, Minus, Plus, ShoppingBag, TicketPercent, Loader2, ChevronLeft, ChevronRight, MapPin, NotebookPen } from 'lucide-react';
-import { db, functions } from '../config/firebase';
-import { httpsCallable } from 'firebase/functions';
+import { db } from '../config/firebase';
 import { useFlashSale } from '../hooks/useFlashSale';
 import { getFlashPrice } from '../utils/flashSalePricing';
 import { ref, onValue, remove, update, push, serverTimestamp, get } from 'firebase/database';
@@ -425,31 +424,53 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
     }
 
     setCheckingOut(true);
-    let newOrderRef, involvedSellerIds;
+    let newOrderRef;
     try {
-      const checkout = httpsCallable(functions, 'createFlashAwareOrder');
-      const response = await checkout({
-        cartIds: selectedItems.map(item => item.id),
-        voucherCode: appliedVoucher && selectedItems.some(item => item.id === appliedVoucher.itemId) ? appliedVoucher.code : '',
-        deliveryAddress, note: orderNote, expectedTotal: totalPrice
-      });
-      newOrderRef = { key: response.data.orderId };
-      involvedSellerIds = response.data.sellerIds;
-    } catch (error) {
-      console.error('Gagal membuat pesanan saat checkout:', error);
-      const errorCode = String(error?.code || '').replace(/^functions\//, '');
-      const checkoutMessages = {
-        unauthenticated: 'Sesi login kamu sudah berakhir. Masuk kembali lalu coba checkout lagi.',
-        unavailable: 'Layanan checkout sedang tidak terhubung. Coba lagi beberapa saat.',
-        'not-found': 'Layanan checkout belum aktif. Admin perlu mengaktifkan fungsi checkout.',
-        internal: 'Server checkout sedang bermasalah. Pesanan belum berhasil dibuat. Coba lagi beberapa saat; jika tetap gagal, admin perlu memeriksa layanan checkout.'
+      const involvedSellerIds = [...new Set(selectedItems.map(item => item.sellerId).filter(Boolean))];
+      const orderItems = selectedItems.map(item => ({
+        id: item.id,
+        productId: item.productId || item.id,
+        sellerId: item.sellerId,
+        name: item.name || '',
+        category: item.category || '',
+        quantity: Number(item.quantity) || 1,
+        price: Number(item.price) || 0,
+        originalPrice: Number(item.originalPrice) || Number(item.price) || 0,
+        sellerUnitPrice: Number(item.flashQuote?.sellerPrice) || Number(item.price) || 0,
+        platformSubsidy: (Number(item.flashQuote?.subsidy) || 0) * (Number(item.quantity) || 1),
+        voucherCode: item.voucherCode || '',
+        voucherAmount: Number(item.voucherAmount) || 0,
+        flashSaleId: item.flashQuote?.sale?.id || null,
+        discountSource: item.flashQuote?.sale?.type || null,
+        inventoryReserved: false,
+      }));
+      const orderData = {
+        buyerId: user.uid,
+        buyerName: user.displayName || 'Pembeli',
+        items: orderItems,
+        deliveryFee,
+        deliveryAddress: deliveryAddress || null,
+        note: orderNote || '',
+        totalPrice,
+        appliedVoucher: appliedVoucher && selectedItems.some(item => item.id === appliedVoucher.itemId)
+          ? { code: appliedVoucher.code, amount: Number(appliedVoucher.amount) || 0, itemId: appliedVoucher.itemId }
+          : null,
+        involvedSellerIds,
+        sellerAccess: Object.fromEntries(involvedSellerIds.map(id => [id, true])),
+        sellerId: involvedSellerIds.length === 1 ? involvedSellerIds[0] : null,
+        platformSubsidy: orderItems.reduce((sum, item) => sum + item.platformSubsidy, 0),
+        status: 'waiting_payment',
+        createdAt: new Date().toISOString(),
       };
-      const message = checkoutMessages[errorCode] || error?.message || 'Periksa harga dan stok terbaru lalu coba lagi.';
-      Swal.fire('Checkout belum berhasil', message, 'warning');
+      newOrderRef = await push(ref(db, 'orders'), orderData);
+    } catch (error) {
+      console.error('Gagal membuat pesanan di Realtime Database:', error);
+      Swal.fire('Checkout belum berhasil', 'Pesanan belum tersimpan. Periksa koneksi internet dan coba lagi.', 'warning');
       setCheckingOut(false);
       return;
     }
 
+    const involvedSellerIds = [...new Set(selectedItems.map(item => item.sellerId).filter(Boolean))];
     const notifications = involvedSellerIds.map(sellerId => push(ref(db, 'notifications'), {
       recipientId: sellerId, title: 'Pesanan Baru Masuk!',
       message: 'Ada pesanan baru #' + newOrderRef.key.slice(-6) + ' dari ' + (user.displayName || 'pembeli') + '.',

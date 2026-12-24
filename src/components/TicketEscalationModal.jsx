@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import { httpsCallable } from 'firebase/functions';
-import { functions } from '../config/firebase';
 import { Loader2, X } from 'lucide-react';
 
 const TicketEscalationModal = ({ user, suggestion, isDarkMode, onClose, onCreated }) => {
@@ -16,21 +14,16 @@ const TicketEscalationModal = ({ user, suggestion, isDarkMode, onClose, onCreate
     setBusy(true);
     setError('');
     try {
-      const createTicket = httpsCallable(functions, 'createAiTicket');
-      const result = await createTicket({ category, summary, description, userName: user.displayName || 'Pengguna', sourceChatId: `ai:${user.uid}` });
-      onCreated(result.data);
+      await onCreated({
+        ticketId: `feedback-${Date.now().toString(36)}`,
+        duplicate: false,
+        category,
+        summary,
+        description,
+      });
     } catch (submitError) {
-      console.error('Gagal mengirim laporan ke admin:', submitError);
-      const code = String(submitError?.code || '').replace(/^functions\//, '');
-      const messages = {
-        unauthenticated: 'Sesi login kamu sudah berakhir. Masuk kembali lalu coba kirim lagi.',
-        'permission-denied': 'Akun ini belum diizinkan mengirim laporan. Hubungi admin melalui Chat Admin.',
-        'invalid-argument': submitError?.message || 'Periksa kembali kategori, ringkasan, dan detail laporan.',
-        unavailable: 'Layanan laporan sedang tidak terhubung. Coba lagi beberapa saat.',
-        'not-found': 'Layanan laporan admin belum aktif. Admin perlu mengaktifkan fungsi pengiriman laporan.',
-        internal: 'Server laporan admin sedang bermasalah. Laporan belum terkirim; coba lagi nanti atau hubungi admin lewat Chat Admin.'
-      };
-      setError(messages[code] || submitError?.message || 'Laporan belum terkirim. Coba lagi.');
+      console.error('Gagal mengirim laporan ke chat admin:', submitError);
+      setError('Pesan belum terkirim. Periksa koneksi lalu coba lagi.');
     } finally {
       setBusy(false);
     }
@@ -41,7 +34,7 @@ const TicketEscalationModal = ({ user, suggestion, isDarkMode, onClose, onCreate
     <div className="fixed inset-0 z-[1400] flex items-end justify-center bg-black/55 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="ticket-title">
       <form onSubmit={submit} className={`w-full max-w-lg rounded-2xl border p-4 shadow-2xl ${isDarkMode ? 'border-slate-700 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-900'}`}>
         <div className="mb-3 flex items-start justify-between">
-          <div><h2 id="ticket-title" className="font-bold">Teruskan ke Admin</h2><p className="mt-1 text-xs opacity-70">Cek ringkasan ini sebelum masuk ke antrean admin.</p></div>
+          <div><h2 id="ticket-title" className="font-bold">Teruskan ke Admin</h2><p className="mt-1 text-xs opacity-70">Cek ringkasan ini sebelum dikirim ke Chat Admin.</p></div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-full p-1 hover:bg-slate-500/10"><X size={18}/></button>
         </div>
         <label className="block text-xs font-bold">Kategori

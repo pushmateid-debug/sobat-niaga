@@ -888,10 +888,10 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
   }, [chatTab, isSellerView, isMobile]);
 
   const handleTicketCreated = async (ticketResult) => {
-    setIsTicketModalOpen(false);
     const ticketId = ticketResult?.ticketId || '';
-    const handoffSummary = ticketSuggestion?.summary || 'Laporan dari Trengdi AI';
-    const handoffText = `[Eskalasi ${ticketId ? `#${ticketId.slice(0, 8)}` : ''}] ${handoffSummary}`;
+    const category = ticketResult?.category || ticketSuggestion?.category || 'other';
+    const handoffSummary = ticketResult?.summary || ticketSuggestion?.summary || 'Masukan dari Trengdi AI';
+    const handoffText = `[Masukan ke Admin${ticketId ? ` #${ticketId.slice(0, 8)}` : ''}] ${handoffSummary}`;
     try {
       const timestamp = serverTimestamp();
       const messageRef = push(ref(db, `chats_admin/${user.uid}/messages`));
@@ -900,12 +900,12 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
           senderId: user.uid,
           senderName: user.displayName || 'Pengguna',
           sender: 'user',
-          text: `${handoffText}\n\nRingkasan percakapan:\n${ticketSuggestion?.description || ''}`.slice(0, 4200),
+          text: `${handoffText}\nKategori: ${category}\n\nDetail:\n${ticketResult?.description || ticketSuggestion?.description || ''}`.slice(0, 4200),
           timestamp,
           status: 'sent',
           messageType: 'ticket_handoff',
           ticketId,
-          ticketCategory: ticketSuggestion?.category || 'other',
+          ticketCategory: category,
         },
         [`chats_admin/${user.uid}/userName`]: user.displayName || 'Pengguna',
         [`chats_admin/${user.uid}/userPhoto`]: user.photoURL || '',
@@ -914,15 +914,14 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
         [`chats_admin/${user.uid}/lastMessageTime`]: timestamp,
         [`chats_admin/${user.uid}/hasUnreadAdmin`]: true,
       });
+      setIsTicketModalOpen(false);
       setTicketSuggestion(null);
       setChatSellerId(null);
       setChatTab('human');
-      setHandoffNotice(ticketResult?.duplicate ? 'Laporan serupa sudah ada. Kamu bisa lanjut ngobrol dengan admin di sini.' : 'Laporan masuk ke antrean admin. Ringkasan percakapan ikut terkirim.');
+      setHandoffNotice('Masukanmu sudah terkirim ke Chat Admin. Admin bisa membalas dari Pesan Pelanggan.');
     } catch (error) {
-      console.error('Tiket tersimpan, tetapi ringkasan chat admin gagal dikirim:', error);
-      setTicketSuggestion(null);
-      setChatTab('human');
-      setHandoffNotice(`Laporan tersimpan dengan ID ${ticketId.slice(0, 8)}. Admin bisa membalas di chat ini.`);
+      console.error('Gagal mengirim masukan ke chat admin:', error);
+      throw error;
     }
   };
 
