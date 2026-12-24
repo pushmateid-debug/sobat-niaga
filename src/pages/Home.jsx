@@ -1965,7 +1965,7 @@ const Home = ({ initialView = 'home' }) => {
                   setIsNotificationOpen(!isNotificationOpen);
                   setIsProfileOpen(false);
                 }}
-                className="hover:text-sky-600 relative flex items-center p-1.5 md:p-2 rounded-full hover:bg-opacity-10 hover:bg-gray-500 transition-all"
+                className={`relative flex items-center p-1.5 md:p-2 rounded-full transition-all active:text-orange-500 active:bg-orange-500/10 ${isNotificationOpen ? 'text-orange-500 bg-orange-500/10' : 'hover:text-orange-500 hover:bg-orange-500/10'}`}
               >
                 <Bell size={20} className="md:w-[22px] md:h-[22px]" />
                 {unreadCount > 0 && (
@@ -2023,7 +2023,7 @@ const Home = ({ initialView = 'home' }) => {
             {/* Cart Icon with Badge */}
             <button 
               onClick={openCart}
-              className="hover:text-sky-600 relative p-1.5 md:p-2 rounded-full hover:bg-opacity-10 hover:bg-gray-500 transition-all"
+              className={`relative p-1.5 md:p-2 rounded-full transition-all active:text-orange-500 active:bg-orange-500/10 ${currentView === 'cart' ? 'text-orange-500 bg-orange-500/10' : 'hover:text-orange-500 hover:bg-orange-500/10'}`}
             >
               <ShoppingCart size={20} className="md:w-[22px] md:h-[22px]" />
               {cartCount > 0 && (
@@ -2037,7 +2037,7 @@ const Home = ({ initialView = 'home' }) => {
             <div className="relative">
               <button
                 onClick={() => setIsProfileOpen(!isProfileOpen)}
-                className="hover:text-sky-600 flex items-center focus:outline-none p-0.5 md:p-1 rounded-full hover:bg-opacity-10 hover:bg-gray-500 transition-all"
+                className={`flex items-center focus:outline-none p-0.5 md:p-1 rounded-full transition-all active:text-orange-500 active:bg-orange-500/10 ${isProfileOpen ? 'text-orange-500 bg-orange-500/10' : 'hover:text-orange-500 hover:bg-orange-500/10'}`}
               >
                 {user?.photoURL ? (
                   <img src={user.photoURL} alt="Profile" className="w-7 h-7 md:w-8 md:h-8 rounded-full border border-gray-200 object-cover" />
@@ -2213,12 +2213,12 @@ const Home = ({ initialView = 'home' }) => {
       {!['cart', 'payment', 'niagago', 'chat', 'admin-dashboard'].includes(currentView) && (
       <div className={`md:hidden fixed bottom-0 left-0 right-0 z-[100] border-t pb-safe transition-colors ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-200'}`}>
         <div className="flex justify-around items-center h-16">
-          <button onClick={() => startTransition(() => setCurrentView('home'))} className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${currentView === 'home' ? 'text-sky-600' : (isDarkMode ? 'text-gray-500' : 'text-gray-400')}`}>
+          <button onClick={() => startTransition(() => setCurrentView('home'))} className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors active:text-orange-500 ${currentView === 'home' ? 'text-orange-500' : (isDarkMode ? 'text-gray-500 hover:text-orange-400' : 'text-gray-400 hover:text-orange-500')}`}>
             <HomeIcon size={24} strokeWidth={currentView === 'home' ? 2.5 : 2} />
             <span className="text-[10px] font-medium">Home</span>
           </button>
 
-          <button onClick={() => startTransition(() => setCurrentView('niaga-video'))} className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${currentView === 'niaga-video' ? 'text-sky-600' : (isDarkMode ? 'text-gray-500' : 'text-gray-400')}`}>
+          <button onClick={() => startTransition(() => setCurrentView('niaga-video'))} className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors active:text-orange-500 ${currentView === 'niaga-video' ? 'text-orange-500' : (isDarkMode ? 'text-gray-500 hover:text-orange-400' : 'text-gray-400 hover:text-orange-500')}`}>
             <PlayCircle size={24} strokeWidth={currentView === 'niaga-video' ? 2.5 : 2} />
             <span className="text-[10px] font-medium">Video</span>
           </button>
@@ -2232,13 +2232,13 @@ const Home = ({ initialView = 'home' }) => {
                 setCurrentView('chat');
               });
             }}
-            className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${currentView === 'chat' ? 'text-sky-600' : (isDarkMode ? 'text-gray-500' : 'text-gray-400')}`}
+            className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors active:text-orange-500 ${currentView === 'chat' ? 'text-orange-500' : (isDarkMode ? 'text-gray-500 hover:text-orange-400' : 'text-gray-400 hover:text-orange-500')}`}
           >
             <MessageCircle size={24} />
             <span className="text-[10px] font-medium">Chat</span>
           </button>
 
-          <button onClick={() => user ? startTransition(() => { setPreviousView(currentView); setCurrentView('account-menu'); }) : openLogin('login')} className={`flex flex-col items-center justify-center w-full h-full space-y-1 ${currentView === 'account-menu' ? 'text-sky-600' : (isDarkMode ? 'text-gray-500' : 'text-gray-400')}`}>
+          <button onClick={() => user ? startTransition(() => { setPreviousView(currentView); setCurrentView('account-menu'); }) : openLogin('login')} className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors active:text-orange-500 ${currentView === 'account-menu' ? 'text-orange-500' : (isDarkMode ? 'text-gray-500 hover:text-orange-400' : 'text-gray-400 hover:text-orange-500')}`}>
             {user?.photoURL ? <img src={user.photoURL} alt="" className="h-6 w-6 rounded-full object-cover" /> : <User size={24} strokeWidth={currentView === 'account-menu' ? 2.5 : 2} />}
             <span className="text-[10px] font-medium">{user ? 'Profil' : 'Login'}</span>
           </button>
