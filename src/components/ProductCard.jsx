@@ -19,7 +19,7 @@ const getSellerLocation = (sellerId) => {
   return sellerLocationRequests.get(sellerId);
 };
 
-const ProductCard = ({ product, onClick, className }) => {
+const ProductCard = ({ product, onClick, onPrefetch, className, home = false }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [imageError, setImageError] = useState(false);
@@ -51,10 +51,12 @@ const ProductCard = ({ product, onClick, className }) => {
   return (
     <div
       onClick={onClick} 
+      onPointerEnter={onPrefetch ? () => onPrefetch(product) : undefined}
+      onTouchStart={onPrefetch ? () => onPrefetch(product) : undefined}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick(event); } } : undefined}
-      className={`trengdi-product-card rounded-xl border overflow-hidden transition-all duration-300 cursor-pointer group ${className || ''} ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white'}`}
+      className={`trengdi-product-card rounded-xl border overflow-hidden transition-[transform,opacity] duration-300 cursor-pointer group ${className || ''} ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white'}`}
     >
       <div className={`relative aspect-square overflow-hidden flex items-center justify-center ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
         {discountPercent > 0 && <span className="trengdi-discount absolute left-2 top-2 z-10 rounded-md px-1.5 py-1 text-[10px] font-bold">-{discountPercent}%</span>}
@@ -69,13 +71,19 @@ const ProductCard = ({ product, onClick, className }) => {
           </div>
         ) : (
           <img 
-            src={product.image} 
+            src={product.image?.includes('res.cloudinary.com') ? product.image.replace('/upload/', `/upload/c_limit,w_480,${home ? 'f_webp' : 'f_auto'},q_auto/`) : product.image}
+            srcSet={product.image?.includes('res.cloudinary.com') && product.image.includes('/upload/')
+              ? (home ? [160, 320, 480] : [320, 480, 640]).map(width => `${product.image.replace('/upload/', `/upload/c_limit,w_${width},${home ? 'f_webp' : 'f_auto'},q_auto/`)} ${width}w`).join(', ')
+              : undefined}
+            sizes={home ? "(max-width: 767px) 46vw, (max-width: 1279px) 22vw, 16vw" : "(max-width: 767px) 46vw, (max-width: 1279px) 22vw, 16vw"}
             alt={product.name || 'Produk'} 
             loading="lazy"
             decoding="async"
+            width="480"
+            height="480"
             onLoad={() => setIsLoaded(true)}
             onError={() => setImageError(true)}
-            className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-300 ${isLoaded ? 'opacity-100' : 'opacity-0'}`} 
+            className={`w-full h-full object-cover group-hover:scale-105 transition-[transform,opacity] duration-300 ${isLoaded ? 'opacity-100' : 'opacity-0'}`} 
           />
         )}
       </div>

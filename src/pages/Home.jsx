@@ -2,15 +2,13 @@ import React, { useState, useEffect, useRef, useMemo, Suspense, useTransition, u
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { Search, Bell, ShoppingCart, User, Utensils, Sparkles, ShoppingBag, ChevronRight, Wrench, Package, CheckCircle, Loader2, ArrowLeft, Info, AlertTriangle, XCircle, Trash2, Gamepad2, Instagram, HelpCircle, MessageCircle, Bike, Smartphone, Star, Home as HomeIcon, Store, MapPin, LogOut, LayoutDashboard, Send, ChevronLeft, MoreVertical, Mail, X, Grid, HeartHandshake, PlayCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Swiper, SwiperSlide } from 'swiper/react';
-import { Autoplay, Pagination, EffectCoverflow, Navigation } from 'swiper/modules';
+import { Autoplay, Pagination, Navigation } from 'swiper/modules';
 import Swal from 'sweetalert2';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
-import 'swiper/css/effect-coverflow';
 import ProductCard from '../components/ProductCard';
 import { BrandWordmark, FoxMark } from '../components/TrengdiBrand';
-import { useFlashSale } from '../hooks/useFlashSale';
 import { getFlashPrice } from '../utils/flashSalePricing';
 import { ChatLayout } from '../components/ChatLayout'; // Import ChatLayout
 import { TopUpModal } from '../components/TopUpModal'; // Import modal baru
@@ -44,16 +42,80 @@ const SearchPage = React.lazy(() => import('./SearchPage'));
 const AllCategories = React.lazy(() => import('./AllCategories'));
 const TrengdiBerbagi = React.lazy(() => import('./TrengdiBerbagi'));
 
-const optimizeCloudinaryImage = (imageData) => {
+const optimizeCloudinaryImage = (imageData, width) => {
   const rawUrl = typeof imageData === 'object' && imageData !== null ? imageData.url : imageData;
   if (typeof rawUrl !== 'string' || !rawUrl) return '';
   if (!rawUrl.includes('res.cloudinary.com') || !rawUrl.includes('/upload/')) return rawUrl;
+  if (width) return cloudinaryImageAtWidth(rawUrl, width);
   return rawUrl.replace('/upload/', '/upload/f_auto,q_auto/');
 };
+
+const cloudinaryImageAtWidth = (imageUrl, width) => {
+  if (typeof imageUrl !== 'string' || !imageUrl.includes('res.cloudinary.com') || !imageUrl.includes('/upload/')) return imageUrl;
+  return imageUrl.replace('/upload/', `/upload/c_limit,w_${width},f_auto,q_auto/`);
+};
+
+const cloudinaryImageSet = (imageUrl, widths) => widths
+  .map(width => `${cloudinaryImageAtWidth(imageUrl, width)} ${width}w`)
+  .join(', ');
+
+// Cloudinary can deliver WebP variants without changing stored URLs.
+const homeImageUrl = (url, width) => typeof url === 'string' && url.includes('res.cloudinary.com') && url.includes('/upload/')
+  ? url.replace('/upload/', `/upload/c_limit,w_${width},f_webp,q_auto/`) : url;
+const homeImageSet = (url) => {
+  if (homeImageUrl(url, 480) === url) return undefined;
+  return [360, 720, 1080].map(width => `${homeImageUrl(url, width)} ${width}w`).join(', ');
+};
+
+const getCachedHomeProduct = (product) => ({
+  id: product.id,
+  name: product.name || '',
+  price: product.price || 0,
+  originalPrice: product.originalPrice || 0,
+  image: product.image || product.mediaUrl || '',
+  mediaUrl: product.mediaUrl || product.image || '',
+  category: product.category || '',
+  sellerId: product.sellerId || '',
+  storeName: product.storeName || '',
+  storeAddress: product.storeAddress || '',
+  location: product.location || '',
+  rating: product.rating || '',
+  sold: product.sold || product.soldCount || 0,
+  stock: product.stock,
+  createdAt: product.createdAt,
+  isActive: product.isActive,
+  moderationStatus: product.moderationStatus,
+  sellerFlashSale: product.sellerFlashSale || null,
+  flashSaleUsage: product.flashSaleUsage || null,
+});
+
+const FlashSaleCountdown = React.memo(({ endTime }) => {
+  const getLeft = () => {
+    const distance = new Date(endTime).getTime() - Date.now();
+    if (!Number.isFinite(distance) || distance <= 0) return '00:00:00';
+    const hours = Math.floor(distance / 3600000);
+    const minutes = Math.floor((distance % 3600000) / 60000);
+    const seconds = Math.floor((distance % 60000) / 1000);
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  };
+  const [left, setLeft] = useState(getLeft);
+  useEffect(() => {
+    const timer = window.setInterval(() => setLeft(getLeft()), 1000);
+    return () => window.clearInterval(timer);
+  }, [endTime]);
+  return <p className="text-xs text-sky-100">Berakhir dalam {left}</p>;
+});
+
+const ProductCardSkeleton = () => (
+  <div className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-hidden="true">
+    <div className="aspect-square animate-pulse bg-slate-100" />
+    <div className="space-y-2 p-3"><div className="h-3 w-4/5 animate-pulse rounded bg-slate-100" /><div className="h-3 w-2/5 animate-pulse rounded bg-slate-100" /></div>
+  </div>
+);
 const NiagaVideo = React.lazy(() => import('./NiagaVideo'));
 const UserPublicProfile = React.lazy(() => import('./UserPublicProfile'));
 const SellerInbox = React.lazy(() => import('./SellerInbox'));
-const PRODUCTS_CACHE_KEY = 'sobat-niaga:home-products:v1';
+const PRODUCTS_CACHE_KEY = 'sobat-niaga:home-products:v2';
 const BANNERS_CACHE_KEY = 'sobat-niaga:home-banners:v1';
 const FLASH_DEAL_CACHE_KEY = 'sobat-niaga:home-flashdeal:v1';
 // Cache auth di memori: bertahan saat Home unmount/remount dalam satu sesi SPA
@@ -90,6 +152,79 @@ const readCachedFlashDeal = () => {
   }
 };
 
+// Swiper owns its slide state so autoplay does not update the catalog.
+const HomeBannerSlider = React.memo(({ banners }) => (
+          <Swiper
+            effect={'slide'}
+            modules={[Autoplay, Pagination]}
+            grabCursor={true}
+            centeredSlides={true}
+            loop={banners.length > 2}
+            slidesPerView={'auto'}
+            speed={800}
+            autoplay={{ delay: 3000, disableOnInteraction: false }}
+            slideToClickedSlide={true}
+            pagination={{ clickable: true, dynamicBullets: true }}
+          className="w-full py-1 md:py-8"
+          >
+            {banners.map((banner, index) => (
+            <SwiperSlide key={banner.id} className="!w-[75%] md:!w-[700px] lg:!w-[900px] aspect-[21/9] transition-[transform,opacity] duration-500 [&:not(.swiper-slide-active)]:scale-90 [&:not(.swiper-slide-active)]:opacity-70">
+                {banner.link ? (
+                  banner.link.startsWith('http') ? (
+                    <a 
+                      href={banner.link} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="block w-full h-full cursor-pointer"
+                    >
+                      <img 
+                        src={homeImageUrl(banner.image, 720)}
+                        srcSet={homeImageSet(banner.image)}
+                        sizes="(max-width: 767px) 75vw, 900px"
+                        width="900" height="386" 
+                        alt={banner.alt} 
+                        className="w-full h-full object-cover rounded-xl shadow-2xl border border-white/20 dark:border-slate-600"
+                        loading={index === 0 ? "eager" : "lazy"}
+                        fetchPriority={index === 0 ? "high" : "auto"}
+                        decoding={index === 0 ? "sync" : "async"}
+                      />
+                    </a>
+                  ) : (
+                    <Link 
+                      to={banner.link}
+                      className="block w-full h-full cursor-pointer"
+                    >
+                      <img 
+                        src={homeImageUrl(banner.image, 720)}
+                        srcSet={homeImageSet(banner.image)}
+                        sizes="(max-width: 767px) 75vw, 900px"
+                        width="900" height="386" 
+                        alt={banner.alt} 
+                        className="w-full h-full object-cover rounded-xl shadow-2xl border border-white/20 dark:border-slate-600"
+                        loading={index === 0 ? "eager" : "lazy"}
+                        fetchPriority={index === 0 ? "high" : "auto"}
+                        decoding={index === 0 ? "sync" : "async"}
+                      />
+                    </Link>
+                  )
+                ) : (
+                  <img 
+                    src={homeImageUrl(banner.image, 720)}
+                        srcSet={homeImageSet(banner.image)}
+                        sizes="(max-width: 767px) 75vw, 900px"
+                        width="900" height="386" 
+                    alt={banner.alt} 
+                    className="w-full h-full object-cover rounded-xl shadow-2xl border border-white/20 dark:border-slate-600"
+                    loading={index === 0 ? "eager" : "lazy"}
+                        fetchPriority={index === 0 ? "high" : "auto"}
+                        decoding={index === 0 ? "sync" : "async"}
+                  />
+                )}
+              </SwiperSlide>
+            ))}
+          </Swiper>
+));
+
 const Home = ({ initialView = 'home' }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -116,6 +251,7 @@ const Home = ({ initialView = 'home' }) => {
   const [previousView, setPreviousView] = useState('home');
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [products, setProducts] = useState(readCachedProducts); // Tampilkan katalog tersimpan sebelum jaringan merespons
+  const [hasLoadedProducts, setHasLoadedProducts] = useState(() => readCachedProducts().length > 0);
   const [cartCount, setCartCount] = useState(0);
   const [currentOrder, setCurrentOrder] = useState(null);
   const [notifications, setNotifications] = useState([]);
@@ -123,8 +259,11 @@ const Home = ({ initialView = 'home' }) => {
   const [historyMainTab, setHistoryMainTab] = useState('products');
   const [highlightOrderId, setHighlightOrderId] = useState(null);
   const [bannerImages, setBannerImages] = useState(readCachedBanners); // State buat nampung URL banner dari database
+  const [hasLoadedBanners, setHasLoadedBanners] = useState(() => Object.keys(readCachedBanners()).length > 0);
   const niagaGoMascotUrl = optimizeCloudinaryImage(bannerImages?.niagago_mascot);
   const [showPromoPopup, setShowPromoPopup] = useState(false);
+  const [promoClosing, setPromoClosing] = useState(false);
+  const promoCloseTimer = useRef(null);
   const [selectedSellerId, setSelectedSellerId] = useState(routeParams.sellerId || null); // ID Toko yang sedang dilihat
   const [searchQuery, setSearchQuery] = useState(''); // State untuk input pencarian
   const [activeSearchQuery, setActiveSearchQuery] = useState(''); // State untuk query yang aktif dicari
@@ -149,12 +288,10 @@ const Home = ({ initialView = 'home' }) => {
   const { theme } = useTheme() || { theme: 'light' }; // 🛡️ Safety check biar gak crash pas toggle theme
   const isDarkMode = theme === 'dark';
   const [flashDeal, setFlashDeal] = useState(readCachedFlashDeal);
-  const { event: liveFlashEvent, now: flashNow } = useFlashSale();
+  const [flashRevision, setFlashRevision] = useState(0);
   const flashProducts = useMemo(() => products.map(product => ({
-    ...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow)
-  })).filter(product => product.flashQuote.sale), [products, liveFlashEvent, flashNow]);
-  const [timeLeft, setTimeLeft] = useState({ h: 0, m: 0, s: 0 });
-  const [isExpired, setIsExpired] = useState(true); // Default true biar gak flicker
+    ...product, flashQuote: getFlashPrice(product, flashDeal)
+  })).filter(product => product.flashQuote.sale), [products, flashDeal, flashRevision]);
   const [pagesContent, setPagesContent] = useState({}); // Konten Halaman Statis
   const [chatTab, setChatTab] = useState('admin'); // 'admin' | 'seller'
   const [isChatMenuOpen, setIsChatMenuOpen] = useState(false); // State menu titik tiga di chat
@@ -347,6 +484,21 @@ const Home = ({ initialView = 'home' }) => {
     }).filter(b => b && b.image);
   }, [bannerImages]);
 
+  useEffect(() => {
+    if (banners.length < 2) return undefined;
+    let idle;
+    const frame = requestAnimationFrame(() => {
+      const preload = () => {
+        const image = new Image();
+        image.srcset = homeImageSet(banners[1].image) || '';
+        image.sizes = '(max-width: 767px) 75vw, 900px';
+        image.src = homeImageUrl(banners[1].image, 720);
+      };
+      idle = window.requestIdleCallback ? window.requestIdleCallback(preload, { timeout: 2000 }) : window.setTimeout(preload, 800);
+    });
+    return () => { cancelAnimationFrame(frame); if (idle !== undefined) { window.cancelIdleCallback?.(idle); clearTimeout(idle); } };
+  }, [banners]);
+
   const footerBg = useMemo(() => {
     const data = bannerImages.footer_bg;
     return (typeof data === 'object' && data !== null) ? data?.url : data;
@@ -382,7 +534,9 @@ const Home = ({ initialView = 'home' }) => {
   // Fetch Real Products from Firebase
   useEffect(() => {
     const productsRef = ref(db, 'products');
-    const unsubscribe = onValue(productsRef, (snapshot) => {
+    let active = true;
+    get(productsRef).then((snapshot) => {
+      if (!active) return;
       const data = snapshot.val();
       const loadedProducts = data ? Object.keys(data).map(key => ({ id: key, ...data[key] })) : [];
       // Hanya tampilkan produk aktif yang sudah approved admin. Produk lama
@@ -391,14 +545,15 @@ const Home = ({ initialView = 'home' }) => {
       // Sort by createdAt descending (Terbaru paling atas/kiri)
       const sortedProducts = activeProducts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setProducts(sortedProducts);
+      setHasLoadedProducts(true);
       try {
-        localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(sortedProducts));
+        localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(sortedProducts.slice(0, 24).map(getCachedHomeProduct)));
       } catch (error) {
         // Cache hanya akselerasi; katalog realtime tetap berfungsi bila penyimpanan penuh/dinonaktifkan.
         console.warn('Katalog home tidak dapat disimpan ke cache lokal:', error);
       }
-    });
-    return () => unsubscribe();
+    }).catch(error => { if (active) { setHasLoadedProducts(true); console.warn('Katalog Home tidak tersedia', error); } });
+    return () => { active = false; };
   }, []);
 
   // Effect untuk Sliding Capsule Animation
@@ -421,26 +576,38 @@ const Home = ({ initialView = 'home' }) => {
   // Fetch Banner Realtime dengan Local Persistence
   useEffect(() => {
     const bannersRef = ref(db, 'admin/banners');
-    const unsubscribe = onValue(bannersRef, (snapshot) => {
+    let active = true;
+    get(bannersRef).then((snapshot) => {
+      if (!active) return;
       const data = snapshot.exists() ? snapshot.val() : {};
       setBannerImages(data);
+      setHasLoadedBanners(true);
       try {
-        localStorage.setItem(BANNERS_CACHE_KEY, JSON.stringify(data));
+        const homeData = Object.fromEntries(Object.entries(data).filter(([key]) => key.startsWith('home_') || ['promoPopup', 'niagago_mascot', 'footer_bg', 'chat_icon'].includes(key)));
+        localStorage.setItem(BANNERS_CACHE_KEY, JSON.stringify(homeData));
       } catch (err) {
         console.warn('Gagal menyimpan cache banner:', err);
       }
-    });
-    return () => unsubscribe();
+    }).catch(error => { if (active) { setHasLoadedBanners(true); console.warn('Banner Home tidak tersedia', error); } });
+    return () => { active = false; };
   }, []);
 
-  // Custom Pop-up Promo: tampil sekali per sesi untuk versi promo terbaru.
+  // Decode the promo image after Home's first paint and only show it when ready.
   const closePromoPopup = () => {
-    setShowPromoPopup(false);
+    if (promoCloseTimer.current !== null) return;
+    setPromoClosing(true);
+    promoCloseTimer.current = window.setTimeout(() => {
+      setShowPromoPopup(false);
+      setPromoClosing(false);
+      promoCloseTimer.current = null;
+    }, 180);
     const promo = bannerImages?.promoPopup;
     if (promo) {
-      try { sessionStorage.setItem(`sobatniaga-promo-dismissed-${promo.updatedAt || promo.imageUrl}`, '1'); } catch {}
+      try { localStorage.setItem(`sobatniaga-promo-dismissed-${promo.updatedAt || promo.imageUrl}`, String(Date.now())); } catch {}
     }
   };
+
+  useEffect(() => () => window.clearTimeout(promoCloseTimer.current), []);
 
   const handlePromoPopupClick = () => {
     const link = String(bannerImages?.promoPopup?.linkUrl || '').trim();
@@ -457,13 +624,43 @@ const Home = ({ initialView = 'home' }) => {
     if (!promoPopupData || currentView !== 'home' || location.pathname !== '/') return undefined;
     const dismissedKey = `sobatniaga-promo-dismissed-${promoPopupData.updatedAt || promoPopupData.imageUrl}`;
     try {
-      if (sessionStorage.getItem(dismissedKey)) return undefined;
+      const shownAt = Number(localStorage.getItem(dismissedKey));
+      if (shownAt && Date.now() - shownAt < 86400000) return undefined;
     } catch {}
-    const timer = window.setTimeout(() => {
-      try { sessionStorage.setItem(dismissedKey, '1'); } catch {}
+    let cancelled = false;
+    let idleId;
+    let timerId;
+    setShowPromoPopup(false);
+
+    const warmAndShow = async () => {
+      const image = new Image();
+      image.src = promoPopupData.imageUrl;
+      try {
+        if (typeof image.decode === 'function') await image.decode();
+        else await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = reject;
+        });
+      } catch { return; }
+      if (cancelled) return;
+
+      try { localStorage.setItem(dismissedKey, String(Date.now())); } catch {}
       setShowPromoPopup(true);
-    }, 700);
-    return () => window.clearTimeout(timer);
+    };
+    const afterPaint = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(warmAndShow, { timeout: 1800 });
+      } else {
+        timerId = window.setTimeout(warmAndShow, 900);
+      }
+    };
+    const frameId = window.requestAnimationFrame(() => window.requestAnimationFrame(afterPaint));
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frameId);
+      if (idleId !== undefined) window.cancelIdleCallback?.(idleId);
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
   }, [promoPopupData, currentView, location.pathname]);
 
   // Fetch Flash Deal Data dengan Local Persistence
@@ -494,36 +691,20 @@ const Home = ({ initialView = 'home' }) => {
     return () => unsubscribe();
   }, []);
 
-  // Countdown Timer Logic
+  // Refresh the catalogue only when a sale starts or ends. Its visible
+  // second-by-second countdown lives in FlashSaleCountdown instead of Home.
   useEffect(() => {
-    if (flashDeal?.isActive && flashDeal?.endTime) {
-        const calculateTime = () => {
-            const now = new Date().getTime();
-            const end = new Date(flashDeal.endTime).getTime();
-            const distance = end - now;
-            
-            if (distance <= 0) {
-                setTimeLeft({ h: 0, m: 0, s: 0 });
-                setIsExpired(true); // Waktu habis -> Sembunyikan
-            } else {
-                setIsExpired(false); // Waktu ada -> Tampilkan
-                setTimeLeft({
-                    // Gunakan total jam (tidak di-modulo 24) agar jika > 1 hari tetap terlihat jamnya (misal 30 jam)
-                    h: Math.floor(distance / (1000 * 60 * 60)), 
-                    m: Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60)),
-                    s: Math.floor((distance % (1000 * 60)) / 1000)
-                });
-            }
-        };
-
-        calculateTime(); // Hitung langsung saat mount biar gak nunggu 1 detik
-        const interval = setInterval(calculateTime, 1000);
-        return () => clearInterval(interval);
-    } else {
-        setTimeLeft({ h: 0, m: 0, s: 0 });
-        setIsExpired(true); // Kalau tidak aktif/tidak ada data -> Sembunyikan
-    }
-  }, [flashDeal]);
+    const now = Date.now();
+    const boundaries = [flashDeal?.startTime, flashDeal?.endTime];
+    products.forEach(product => {
+      boundaries.push(product.sellerFlashSale?.startTime, product.sellerFlashSale?.endTime);
+    });
+    const nextBoundary = boundaries.map(value => new Date(value || 0).getTime())
+      .filter(value => value > now).sort((a, b) => a - b)[0];
+    if (!nextBoundary) return undefined;
+    const timer = window.setTimeout(() => setFlashRevision(Date.now()), Math.max(0, nextBoundary - now + 25));
+    return () => window.clearTimeout(timer);
+  }, [products, flashDeal]);
 
   // Listen to Cart Count
   useEffect(() => {
@@ -719,12 +900,21 @@ const Home = ({ initialView = 'home' }) => {
     setIsProfileOpen(false);
   };
 
+  const warmProductDetail = (product) => {
+    import('./ProductDetail').catch(() => {});
+    const imageUrl = product?.mediaUrl || product?.image;
+    if (imageUrl) {
+      const image = new Image();
+      image.src = optimizeCloudinaryImage(imageUrl, 1280);
+    }
+  };
+
   const handleProductClick = (product) => {
     if (!product?.id) return;
     if (window.matchMedia('(max-width: 767px)').matches) {
       const from = `${location.pathname}${location.search}`;
       sessionStorage.setItem('sobatniaga-product-return-scroll', String(window.scrollY));
-      navigate(`/product/${encodeURIComponent(product.id)}`, { state: { from } });
+      navigate(`/product/${encodeURIComponent(product.id)}`, { state: { from, product } });
       return;
     }
     setSelectedProductId(String(product.id));
@@ -1200,7 +1390,7 @@ const Home = ({ initialView = 'home' }) => {
           <h1 className="text-2xl font-black">Flash Sale</h1>
           {flashProducts.length === 0 && <p>Belum ada Flash Sale aktif.</p>}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
-            {flashProducts.map(product => <ProductCard key={product.id} product={product} onClick={() => handleProductClick(product)} />)}
+            {flashProducts.map(product => <ProductCard home key={product.id} product={product} onClick={() => handleProductClick(product)} onPrefetch={() => warmProductDetail(product)} />)}
           </div>
         </div>
       );
@@ -1380,6 +1570,7 @@ const Home = ({ initialView = 'home' }) => {
       default: return ( 
         <>
       {/* 1. Hero Section (Coverflow Effect) */}
+      {!hasLoadedBanners && banners.length === 0 && <div className="mx-auto w-3/4 aspect-[21/9] rounded-xl bg-slate-200 animate-pulse" role="status" aria-label="Memuat banner" />}
       {banners.length > 0 && <div
         className="trengdi-promos relative w-full overflow-hidden bg-cover bg-center"
         style={{ backgroundImage: homeBgStatic ? `url(${homeBgStatic})` : undefined }}
@@ -1388,73 +1579,7 @@ const Home = ({ initialView = 'home' }) => {
         {homeBgStatic && <div className="absolute inset-0 bg-black/40 pointer-events-none"></div>}
 
         <div className="max-w-6xl mx-auto px-4 relative z-10">
-          <Swiper
-            effect={'coverflow'}
-            modules={[Autoplay, Pagination, EffectCoverflow]}
-            grabCursor={true}
-            centeredSlides={true}
-            loop={banners.length > 2}
-            slidesPerView={'auto'}
-            speed={800}
-            autoplay={{ delay: 3000, disableOnInteraction: false }}
-            slideToClickedSlide={true}
-            coverflowEffect={{
-              rotate: 0,
-              stretch: 0,
-              depth: 250, // Tambah kedalaman biar kartu samping makin mundur
-              modifier: 1, // Pastiin ini 1 biar gak numpuk berlebihan
-              slideShadows: false,
-            }}
-            pagination={{ clickable: true, dynamicBullets: true }}
-          className="w-full py-1 md:py-8"
-          >
-            {banners.map((banner, index) => (
-            <SwiperSlide key={banner.id} className="!w-[75%] md:!w-[700px] lg:!w-[900px] aspect-[21/9] transition-all duration-500 [&:not(.swiper-slide-active)]:scale-90 [&:not(.swiper-slide-active)]:opacity-70">
-                {banner.link ? (
-                  banner.link.startsWith('http') ? (
-                    <a 
-                      href={banner.link} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="block w-full h-full cursor-pointer"
-                    >
-                      <img 
-                        src={banner.image} 
-                        alt={banner.alt} 
-                        className="w-full h-full object-cover rounded-xl shadow-2xl border border-white/20 dark:border-slate-600"
-                        loading={index === 0 ? "eager" : "lazy"}
-                        fetchPriority={index === 0 ? "high" : "auto"}
-                        decoding="async"
-                      />
-                    </a>
-                  ) : (
-                    <Link 
-                      to={banner.link}
-                      className="block w-full h-full cursor-pointer"
-                    >
-                      <img 
-                        src={banner.image} 
-                        alt={banner.alt} 
-                        className="w-full h-full object-cover rounded-xl shadow-2xl border border-white/20 dark:border-slate-600"
-                        loading={index === 0 ? "eager" : "lazy"}
-                        fetchPriority={index === 0 ? "high" : "auto"}
-                        decoding="async"
-                      />
-                    </Link>
-                  )
-                ) : (
-                  <img 
-                    src={banner.image} 
-                    alt={banner.alt} 
-                    className="w-full h-full object-cover rounded-xl shadow-2xl border border-white/20 dark:border-slate-600"
-                    loading={index === 0 ? "eager" : "lazy"}
-                        fetchPriority={index === 0 ? "high" : "auto"}
-                        decoding="async"
-                  />
-                )}
-              </SwiperSlide>
-            ))}
-          </Swiper>
+          <HomeBannerSlider banners={banners} />
         </div>
         
         {/* Wave SVG Separator */}
@@ -1607,14 +1732,14 @@ const Home = ({ initialView = 'home' }) => {
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl font-black italic md:text-3xl">⚡ Flash Sale</h2>
-                {liveFlashEvent?.isActive && !isExpired && <p className="text-xs text-sky-100">Berakhir dalam {String(timeLeft.h).padStart(2, '0')}:{String(timeLeft.m).padStart(2, '0')}:{String(timeLeft.s).padStart(2, '0')}</p>}
+                {flashDeal?.isActive && <FlashSaleCountdown endTime={flashDeal.endTime} />}
               </div>
               <button type="button" onClick={() => setCurrentView('flash-sale')} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-blue-800">Lihat Semua</button>
             </div>
             <div className="flex snap-x gap-3 overflow-x-auto pb-2">
               {flashProducts.map(product => (
                 <div key={product.id} className="w-36 shrink-0 snap-start md:w-44">
-                  <ProductCard product={product} onClick={() => handleProductClick(product)} />
+                  <ProductCard home product={product} onClick={() => handleProductClick(product)} onPrefetch={() => warmProductDetail(product)} />
                 </div>
               ))}
             </div>
@@ -1631,12 +1756,12 @@ const Home = ({ initialView = 'home' }) => {
             <h2 className={`text-sm md:text-xl font-azonix font-bold uppercase tracking-wider ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>Populer & Rekomendasi</h2>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            {products && products.length > 0 ? products.map((product) => (
-              <ProductCard 
+            {!hasLoadedProducts && products.length === 0 ? Array.from({ length: 6 }, (_, i) => <ProductCardSkeleton key={i} />) : products && products.length > 0 ? products.map((product) => (
+              <ProductCard home 
                 key={product.id} 
-                product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl || 'https://via.placeholder.com/150', price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}}
+                product={{...product, flashQuote: getFlashPrice(product, flashDeal), image: product.mediaUrl || 'https://via.placeholder.com/150', price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}}
                 className="product-card-home"
-                onClick={() => handleProductClick(product)}
+                onClick={() => handleProductClick(product)} onPrefetch={() => warmProductDetail(product)}
               />
             )) : (
                <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1657,7 +1782,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Isi Pulsa').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard home key={product.id} product={{...product, flashQuote: getFlashPrice(product, flashDeal), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} onPrefetch={() => warmProductDetail(product)} />
             ))}
             {products.filter(p => p.category === 'Isi Pulsa').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1678,7 +1803,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Niaga Food').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard home key={product.id} product={{...product, flashQuote: getFlashPrice(product, flashDeal), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} onPrefetch={() => warmProductDetail(product)} />
             ))}
             {products.filter(p => p.category === 'Niaga Food').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1699,7 +1824,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Skin Care').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard home key={product.id} product={{...product, flashQuote: getFlashPrice(product, flashDeal), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} onPrefetch={() => warmProductDetail(product)} />
             ))}
             {products.filter(p => p.category === 'Skin Care').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1720,7 +1845,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Fashion').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard home key={product.id} product={{...product, flashQuote: getFlashPrice(product, flashDeal), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} onPrefetch={() => warmProductDetail(product)} />
             ))}
             {products.filter(p => p.category === 'Fashion').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -1741,7 +1866,7 @@ const Home = ({ initialView = 'home' }) => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {products.filter(p => p.category === 'Jasa').slice(0, 6).map((product) => (
-              <ProductCard key={product.id} product={{...product, flashQuote: getFlashPrice(product, liveFlashEvent, flashNow), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} />
+              <ProductCard home key={product.id} product={{...product, flashQuote: getFlashPrice(product, flashDeal), image: product.mediaUrl, price: `Rp ${(parseInt(product.price) || 0).toLocaleString('id-ID')}`}} className="product-card-home" onClick={() => handleProductClick(product)} onPrefetch={() => warmProductDetail(product)} />
             ))}
             {products.filter(p => p.category === 'Jasa').length === 0 && (
                 <p className={`col-span-full text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Produk belum tersedia</p>
@@ -2075,7 +2200,7 @@ const Home = ({ initialView = 'home' }) => {
       </main>
 
       {selectedProductId && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div className="fixed inset-0 z-[2500] bg-white p-4" role="status" aria-label="Memuat detail"><div className="mx-auto max-w-xl"><ProductCardSkeleton /></div></div>}>
           <ProductDetail
             product={products.find((item) => String(item.id) === selectedProductId) || null}
             productId={selectedProductId}
@@ -2186,15 +2311,15 @@ const Home = ({ initialView = 'home' }) => {
 
       {/* Custom Pop-up Promo: gambar transparan melayang, overlay redup, bayangan mengikuti objek */}
       {showPromoPopup && promoPopupData && currentView === 'home' && (
-        <div className="fixed inset-0 z-[2600] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Promo Trengdi">
-          <div className="absolute inset-0 bg-black/60 animate-in fade-in duration-300" onClick={closePromoPopup} />
-          <div className="relative promo-popup-anim">
+        <div className={`fixed inset-0 z-[2600] flex items-center justify-center p-4 home-promo ${promoClosing ? "home-promo-closing" : ""}`} role="dialog" aria-modal="true" aria-label="Promo Trengdi">
+          <div className="absolute inset-0 bg-black/50 home-promo-overlay" onClick={closePromoPopup} />
+          <div className="relative home-promo-panel">
             <img
               src={promoPopupData.imageUrl}
               alt="Promo Trengdi"
               onClick={handlePromoPopupClick}
               draggable={false}
-              className={`max-h-[76dvh] w-auto max-w-[88vw] object-contain bg-transparent drop-shadow-[0px_10px_25px_rgba(0,0,0,0.45)] cursor-pointer select-none ${promoPopupData.type === 'animation' ? '' : 'promo-popup-swing'}`}
+              className={`max-h-[76dvh] w-auto max-w-[88vw] object-contain bg-transparent drop-shadow-[0px_10px_25px_rgba(0,0,0,0.45)] cursor-pointer select-none`}
             />
             <button
               type="button"

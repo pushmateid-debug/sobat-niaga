@@ -1,11 +1,12 @@
 import React from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import ProductDetail from './ProductDetail';
 
 const ProductDetailPage = () => {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
 
   const handleBack = () => {
     const from = location.state?.from;
@@ -25,6 +26,7 @@ const ProductDetailPage = () => {
 
   return (
     <ProductDetail
+      product={navigationType === "PUSH" && location.state?.from && String(location.state?.product?.id) === String(id) ? location.state.product : null}
       productId={id}
       onBack={handleBack}
       onRequireLogin={() => navigate('/login?mode=login', {

@@ -338,3 +338,14 @@ body {
   .trengdi-ai-dots i { opacity: 1; }
   .trengdi-ai-progress span { width: 55%; transform: translateX(40%); }
 }
+
+/* Home promotion uses compositor-friendly transitions. */
+.home-promo-overlay { animation: home-promo-fade-in 180ms ease-out both; }
+.home-promo-panel { animation: home-promo-in 180ms ease-out both; }
+.home-promo-closing .home-promo-overlay { animation: home-promo-fade-out 180ms ease-in both; }
+.home-promo-closing .home-promo-panel { animation: home-promo-out 180ms ease-in both; }
+@keyframes home-promo-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes home-promo-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes home-promo-in { from { opacity: 0; transform: translate3d(0, 8px, 0) scale(.96); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes home-promo-out { from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } to { opacity: 0; transform: translate3d(0, 8px, 0) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .home-promo-overlay, .home-promo-panel, .home-promo-closing .home-promo-overlay, .home-promo-closing .home-promo-panel { animation-duration: 1ms; } }

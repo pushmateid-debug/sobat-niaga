@@ -1,7 +1,7 @@
 import { initializeApp } from "firebase/app";
 
 import { getAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 import { getDatabase } from "firebase/database";
 import { getStorage } from "firebase/storage";
@@ -29,7 +29,14 @@ setPersistence(auth, browserLocalPersistence).catch((error) => {
 
 export const googleProvider = new GoogleAuthProvider();
 export const db = getDatabase(app);
-export const dbFirestore = getFirestore(app);
+// Firestore persistence is shared by all consumers of this instance.
+let firestore;
+try {
+  firestore = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+} catch {
+  firestore = getFirestore(app);
+}
+export const dbFirestore = firestore;
 export const storage = getStorage(app);
 
 const canUseMessaging = typeof window !== "undefined"
