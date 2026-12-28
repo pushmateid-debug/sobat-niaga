@@ -860,38 +860,44 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             </div>
             <section className={`min-w-0 self-start rounded-2xl border p-4 ${isDarkMode ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'}`}>
               <h2 className="text-base font-bold">Informasi Penjual</h2>
-              <div className="mt-3 flex min-w-0 items-center gap-3">
-                {sellerPhoto && (
+              <div className="mt-3 flex min-w-0 items-center gap-2">
+                {sellerPhoto ? (
                   <img
                     src={sellerPhoto}
                     alt={`Foto ${product?.storeName || sellerProfile?.sellerInfo?.storeName || 'penjual'}`}
-                    className="h-14 w-14 shrink-0 rounded-full object-cover"
+                    className="h-11 w-11 shrink-0 rounded-full object-cover"
                   />
+                ) : (
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-700 text-white" aria-hidden="true"><User size={21} /></span>
                 )}
-                <div className="min-w-0">
-                  <h3 className="flex items-center gap-1 truncate font-bold">
-                    {product?.storeName || sellerProfile?.sellerInfo?.storeName || 'Toko Trengdi'}
+                <div className="min-w-0 flex-1">
+                  <h3 className="flex items-center gap-1 text-sm font-bold">
+                    <span className="truncate">{product?.storeName || sellerProfile?.sellerInfo?.storeName || 'Toko Trengdi'}</span>
                     {sellerVerified && <BadgeCheck size={16} className="shrink-0 text-sky-500" aria-label="Penjual terverifikasi" />}
                   </h3>
-                  {sellerRating > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-slate-400"><Star size={13} fill="currentColor" className="text-amber-400" /> {sellerRating.toFixed(1)} Rating Toko</p>}
-                  {sellerVerified && <p className="mt-1 text-xs font-semibold text-emerald-500">Penjual Terverifikasi</p>}
+                  {sellerRating > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-slate-400"><Star size={13} fill="currentColor" className="text-amber-400" /> {sellerRating.toFixed(1)}</p>}
+                  {sellerVerified && <p className="mt-1 text-xs font-semibold text-emerald-500">Terverifikasi</p>}
                 </div>
-              </div>
-              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleInternalChat}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-500 bg-slate-900 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
+                  aria-label="Chat penjual"
+                  title="Chat penjual"
+                  className="flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-sky-500 text-[10px] font-bold text-sky-500 transition hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
-                  <MessageCircle size={15} className="text-sky-400" /> Chat Penjual
+                  <MessageCircle size={17} aria-hidden="true" /> Chat
                 </button>
                 <button
                   type="button"
                   onClick={() => onVisitStore?.(product?.sellerId)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-500 bg-slate-900 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
+                  aria-label="Kunjungi toko"
+                  title="Kunjungi toko"
+                  className="flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-sky-500 text-[10px] font-bold text-sky-500 transition hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
-                  <Store size={15} className="text-sky-400" /> Kunjungi Toko
+                  <Store size={17} aria-hidden="true" /> Toko
                 </button>
+                </div>
               </div>
             </section>
           </div>
@@ -899,12 +905,6 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
       </div>
             {!isModal && <div className={`fixed inset-x-0 bottom-0 z-40 border-t px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:hidden ${isDarkMode ? 'border-slate-800 bg-slate-950/95' : 'border-slate-200 bg-white/95'}`}>
         <div className="flex items-stretch gap-2">
-          <button type="button" onClick={handleInternalChat} aria-label="Chat penjual" className={`flex min-h-12 w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-[10px] font-bold leading-none transition-all active:scale-95 ${isDarkMode ? 'border-slate-700 text-gray-200 hover:bg-slate-800' : 'border-gray-300 text-gray-700 hover:bg-gray-100'}`}>
-            <MessageCircle size={18} />Chat
-          </button>
-          <button type="button" onClick={() => onVisitStore?.(product.sellerId)} aria-label="Kunjungi toko" className={`flex min-h-12 w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-[10px] font-bold leading-none transition-all active:scale-95 ${isDarkMode ? 'border-slate-700 text-gray-200 hover:bg-slate-800' : 'border-gray-300 text-gray-700 hover:bg-gray-100'}`}>
-            <Store size={18} />Toko
-          </button>
           <button type="button" onClick={() => handleAddToCart(false)} disabled={isAdding} className={`flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-cyan-400 px-2 text-center text-xs font-bold leading-tight disabled:opacity-60 ${isDarkMode ? 'text-cyan-300' : 'text-cyan-700'}`}>{isAdding ? 'Memproses…' : <>Tambah<br />Keranjang</>}</button>
           <button type="button" onClick={() => handleAddToCart(true)} disabled={isAdding} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 text-center text-xs font-black leading-tight text-slate-950 transition-all active:scale-95 disabled:opacity-60">{isAdding ? 'Memproses…' : 'Pesan Sekarang'}</button>
         </div>
