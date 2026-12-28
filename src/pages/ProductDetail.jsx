@@ -878,24 +878,24 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                   {sellerRating > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-slate-400"><Star size={13} fill="currentColor" className="text-amber-400" /> {sellerRating.toFixed(1)}</p>}
                   {sellerVerified && <p className="mt-1 text-xs font-semibold text-emerald-500">Terverifikasi</p>}
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleInternalChat}
-                  aria-label="Chat penjual"
-                  title="Chat penjual"
-                  className="flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-sky-500 text-[10px] font-bold text-sky-500 transition hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
-                >
-                  <MessageCircle size={17} aria-hidden="true" /> Chat
-                </button>
+                <div className="flex shrink-0 flex-col items-stretch gap-1.5">
                 <button
                   type="button"
                   onClick={() => onVisitStore?.(product?.sellerId)}
                   aria-label="Kunjungi toko"
                   title="Kunjungi toko"
-                  className="flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-sky-500 text-[10px] font-bold text-sky-500 transition hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+                  className="flex min-h-8 w-[100px] items-center justify-center gap-1.5 rounded-lg border border-sky-500 px-1.5 text-[10px] font-bold leading-tight text-sky-500 transition hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
-                  <Store size={17} aria-hidden="true" /> Toko
+                  <Store size={14} aria-hidden="true" /> Kunjungi Toko
+                </button>
+                <button
+                  type="button"
+                  onClick={handleInternalChat}
+                  aria-label="Chat penjual"
+                  title="Chat penjual"
+                  className="flex min-h-8 w-[100px] items-center justify-center gap-1.5 rounded-lg border border-sky-500 px-1.5 text-[10px] font-bold leading-tight text-sky-500 transition hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+                >
+                  <MessageCircle size={14} aria-hidden="true" /> Chat Penjual
                 </button>
                 </div>
               </div>
