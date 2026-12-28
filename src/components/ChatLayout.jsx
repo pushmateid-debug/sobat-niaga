@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, MessageCircle, X, MoreVertical, ChevronLeft, ChevronRight, User, Settings, Trash2, ShoppingBag, Sparkles, Clock, Save, Headset } from 'lucide-react';
+import { MessageCircle, X, MoreVertical, ChevronLeft, ChevronRight, User, Settings, Trash2, ShoppingBag, Sparkles, Clock, Save, Headset } from 'lucide-react';
 import Loader2 from './LoadingIndicator';
 import { db, auth, dbFirestore } from '../config/firebase';
 import { ref, push, onValue, serverTimestamp, update, query, limitToLast, orderByChild, equalTo, get, remove } from 'firebase/database';
@@ -11,6 +11,7 @@ import { detectMaliciousChatPattern } from '../utils/chatGuard';
 import TicketEscalationModal from './TicketEscalationModal';
 import TrengdiIcon from './TrengdiIcons';
 import ChatAttachmentMenu from './ChatAttachmentMenu';
+import { ChatImagePreview, ChatSendIcon, useChatImageDraft } from './ChatImageDraft';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload';
 
 const numberWords = {
@@ -91,6 +92,8 @@ export const ChatLayout = ({
   const [handoffNotice, setHandoffNotice] = useState('');
   const [inputText, setInputText] = useState('');
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const imageDraft = useChatImageDraft();
+  useEffect(() => { imageDraft.clear(); }, [chatTab, chatSellerId, chatBuyerId, imageDraft.clear]);
   const [loading, setLoading] = useState(true);
   const [sellerChatPartners, setSellerChatPartners] = useState([]);
   const [aiThinking, setAiThinking] = useState(false);
@@ -930,9 +933,17 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
     }
   };
 
+  const selectChatAttachment = (file) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      Swal.fire('Gambar tidak valid', 'Pilih JPG, PNG, atau WebP maksimal 5 MB.', 'warning');
+      return;
+    }
+    imageDraft.select(file);
+  };
+
   const sendChatAttachment = async (file) => {
     const config = getChatConfig();
-    if (!config.messagesPath || uploadingAttachment || !user?.uid) return;
+    if (!config.messagesPath || uploadingAttachment || !user?.uid) return false;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
       Swal.fire('Gambar tidak valid', 'Pilih JPG, PNG, atau WebP maksimal 5 MB.', 'warning');
       return;
@@ -943,19 +954,30 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
       await push(ref(db, config.messagesPath), {
         senderId: user.uid, senderName: user.displayName || 'Pengguna Trengdi',
         sender: chatTab === 'human' ? 'user' : (isSellerView ? 'seller' : 'buyer'),
-        text: '[Gambar]', imageUrl, timestamp: serverTimestamp(), status: 'sent'
+        text: inputText.trim(), imageUrl, timestamp: serverTimestamp(), status: 'sent'
       });
       await update(ref(db, config.metaPath), {
-        lastMessageText: '[Gambar]', lastMessageTime: serverTimestamp(),
+        lastMessageText: inputText.trim() || '[Gambar]', lastMessageTime: serverTimestamp(),
         ...(chatTab === 'human' ? { hasUnreadAdmin: true } : {
           sellerId: config.sellerId, buyerId: config.buyerId,
           [isSellerView ? 'hasUnreadUser' : 'hasUnreadSeller']: true
         })
       });
+      return true;
     } catch (error) {
       Swal.fire('Gagal mengirim gambar', error.message || 'Coba lagi.', 'error');
+      return false;
     } finally {
       setUploadingAttachment(false);
+    }
+  };
+
+  const submitChat = async event => {
+    if (!imageDraft.file) return handleSendMessage(event);
+    event.preventDefault();
+    if (await sendChatAttachment(imageDraft.file)) {
+      imageDraft.clear();
+      setInputText('');
     }
   };
 
@@ -1262,9 +1284,10 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                         <ChevronRight size={15} className="self-center text-gray-400" />
                       </button>
                     )}
-                    {msg.imageUrl && <img src={msg.imageUrl} alt="Lampiran chat" loading="lazy" className="mb-2 max-h-64 max-w-full rounded-lg object-contain" />}
+                    {msg.imageUrl && <img src={msg.imageUrl} alt="Lampiran chat" loading="lazy" className="max-h-64 max-w-full rounded-lg object-contain" />}
+                    {msg.imageUrl && msg.text && msg.text !== '[Gambar]' && <div className="mt-2 border-t border-current/25 pt-2 text-sm whitespace-pre-wrap">{msg.text}</div>}
                     <div className="text-[13px] leading-6 break-words">
-                      {cleanAIText(msg.text).split(/\n\n+/).filter(Boolean).map((paragraph, index) => (
+                      {cleanAIText(msg.imageUrl ? '' : msg.text).split(/\n\n+/).filter(Boolean).map((paragraph, index) => (
                         <p key={`${msg.id}-paragraph-${index}`} className="mb-2 last:mb-0">
                           {paragraph.split('\n').map((line, lineIndex) => (
                             <React.Fragment key={`${msg.id}-${index}-${lineIndex}`}>
@@ -1400,7 +1423,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
 
       {/* Form Input */}
       {(chatTab === 'admin' || chatTab === 'human' || (chatTab === 'seller' && (chatSellerId || (isSellerView && chatBuyerId)))) && (
-        <form onSubmit={handleSendMessage} className={`p-3 border-t flex flex-col gap-2 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+        <form onSubmit={submitChat} className={`p-3 border-t flex flex-col gap-2 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
           
           {/* RENDER LAMPIRAN PRODUK OTOMATIS (Dani Style) */}
           {(pendingProduct || location.state?.attachedProduct) && (
@@ -1443,15 +1466,16 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
           {chatTab === 'admin' && aiQuota.resetAt && aiQuota.resetAt <= quotaNow && aiQuota.used >= aiQuota.limit && (
             <div className="hidden" />
           )}
+          <ChatImagePreview draft={imageDraft} disabled={uploadingAttachment} />
           <div className="flex gap-2 w-full">
-          {chatTab !== 'admin' && <ChatAttachmentMenu onFile={sendChatAttachment} disabled={uploadingAttachment} dark={isDarkMode} />}
+          {chatTab !== 'admin' && <ChatAttachmentMenu onFile={selectChatAttachment} disabled={uploadingAttachment} dark={isDarkMode} />}
           <input 
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             placeholder={chatTab === 'admin' ? (aiQuota.used >= aiQuota.limit && aiQuota.resetAt > quotaNow ? "Limit Trengdi AI sedang habis..." : "Tanyakan apa saja kepada Trengdi AI...") : chatTab === 'human' ? 'Tulis pesan ke tim Admin Trengdi...' : (isSellerView ? "Ketik balasan untuk pelanggan..." : "Ketik pesan untuk Penjual...")}
             className={`flex-1 px-4 py-2 rounded-full text-sm outline-none ${isDarkMode ? 'bg-slate-700 text-white' : 'bg-gray-100 text-gray-800'}`}
           />
-          <button type="submit" disabled={!inputText.trim() || aiThinking || (chatTab === 'admin' && aiQuota.used >= aiQuota.limit && aiQuota.resetAt > quotaNow)} className="p-2 bg-sky-500 text-white rounded-full hover:bg-sky-600 transition-colors shadow-md shadow-sky-200 disabled:opacity-50"><Send size={20} /></button>
+          <button type="submit" aria-label="Kirim pesan" disabled={(!inputText.trim() && !imageDraft.file) || uploadingAttachment || aiThinking || (chatTab === 'admin' && aiQuota.used >= aiQuota.limit && aiQuota.resetAt > quotaNow)} className="p-2 bg-sky-500 text-white rounded-full hover:bg-sky-600 transition-colors shadow-md shadow-sky-200 disabled:opacity-50"><ChatSendIcon /></button>
           </div>
         </form>
       )}

@@ -2369,7 +2369,7 @@ const Home = ({ initialView = 'home' }) => {
       )}
 
       {/* Mobile navigation */} 
-      {!['cart', 'payment', 'niagago', 'admin-dashboard'].includes(currentView) && (
+      {!['cart', 'payment', 'niagago', 'admin-dashboard', 'chat', 'seller-inbox'].includes(currentView) && (
         <BottomNavigation
           dark={isDarkMode}
           activeTab={{ home: 'home', 'niaga-video': 'video', chat: 'chat', profile: 'profile', 'account-menu': 'profile' }[currentView]}

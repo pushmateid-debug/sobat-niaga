@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, CheckCheck, ExternalLink, MapPin, MessageCircle, Send, X } from 'lucide-react';
 import Loader2 from './LoadingIndicator';
 import ChatAttachmentMenu from './ChatAttachmentMenu';
+import { ChatImagePreview, ChatSendIcon, useChatImageDraft } from './ChatImageDraft';
 import TrengdiIcon from './TrengdiIcons';
 import { onValue, push, ref, serverTimestamp, set, update } from 'firebase/database';
 import { httpsCallable } from 'firebase/functions';
@@ -14,6 +15,7 @@ const CHAT_IMAGE_MAX_SIZE = 5 * 1024 * 1024;
 const CHAT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
+  const imageDraft = useChatImageDraft();
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [messages, setMessages] = useState([]);
@@ -143,7 +145,14 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
   const handleSendText = async (event) => {
     event.preventDefault();
     const text = messageText.trim();
-    if (!text || isSending) return;
+    if (isSending || (!text && !imageDraft.file)) return;
+    if (imageDraft.file) {
+      if (await handleUploadImage(imageDraft.file, text)) {
+        imageDraft.clear();
+        setMessageText('');
+      }
+      return;
+    }
 
     setIsSending(true);
     setError('');
@@ -158,7 +167,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
     }
   };
 
-  const handleUploadImage = async (file) => {
+  const selectImage = (file) => {
     if (!file) return;
     if (!CHAT_IMAGE_TYPES.has(file.type)) {
       setError('Gunakan gambar JPG, PNG, atau WebP.');
@@ -168,7 +177,11 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
       setError('Ukuran gambar maksimal 5 MB.');
       return;
     }
+    setError('');
+    imageDraft.select(file);
+  };
 
+  const handleUploadImage = async (file, caption) => {
     setIsSending(true);
     setError('');
     try {
@@ -184,6 +197,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
         senderName: currentUser.displayName || currentUser.username || 'Pengguna TrengdiGo',
         type: 'image',
         imageUrl: uploadedUrl,
+        ...(caption ? { text: caption } : {}),
         createdAt: serverTimestamp(),
         status: 'sent',
         ...(currentUser.photoURL ? { senderPhoto: currentUser.photoURL } : {})
@@ -197,12 +211,14 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
       update(ref(db, roomPath), {
         [`members/${currentUser.uid}`]: true,
         ...(partner?.uid ? { [`members/${partner.uid}`]: true } : {}),
-        lastMessageText: '[Gambar]',
+        lastMessageText: caption || '[Gambar]',
         lastMessageTime: serverTimestamp()
       }).catch(() => {});
+      return true;
     } catch (uploadError) {
       console.error('Gagal mengirim gambar chat TrengdiGo:', uploadError);
       setError(uploadError.message || 'Gambar tidak dapat dikirim.');
+      return false;
     } finally {
       setIsSending(false);
     }
@@ -294,9 +310,12 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
                 }`}>
                   {message.type === 'image' && (
                     imageUrls[message.id] ? (
-                      <a href={imageUrls[message.id]} target="_blank" rel="noreferrer">
-                        <img src={imageUrls[message.id]} alt="Gambar dari chat" loading="lazy" className="max-h-64 rounded-xl object-contain" />
-                      </a>
+                      <>
+                        <a href={imageUrls[message.id]} target="_blank" rel="noreferrer">
+                          <img src={imageUrls[message.id]} alt="Gambar dari chat" loading="lazy" className="max-h-64 rounded-xl object-contain" />
+                        </a>
+                        {message.text && message.text !== '[Gambar]' && <p className="mt-2 border-t border-current/25 pt-2 text-sm whitespace-pre-wrap">{message.text}</p>}
+                      </>
                     ) : Object.prototype.hasOwnProperty.call(imageUrls, message.id) ? (
                       <p className="p-3 text-xs">Gambar tidak dapat dimuat.</p>
                     ) : (
@@ -328,8 +347,10 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
         {error && <p role="alert" className="px-4 py-2 text-xs text-red-500 bg-red-50 dark:bg-red-950/30">{error}</p>}
         {isOptimizingImage && <p role="status" className="px-4 py-2 text-xs text-sky-600">Mengoptimasi gambar…</p>}
         {roomCanSend && canSend ? (
-          <form onSubmit={handleSendText} className={`p-3 border-t flex items-center gap-2 ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-200'}`}>
-            <ChatAttachmentMenu onFile={handleUploadImage} disabled={isSending} dark={isDarkMode} />
+          <form onSubmit={handleSendText} className={`p-3 border-t ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-200'}`}>
+            <ChatImagePreview draft={imageDraft} disabled={isSending} />
+            <div className="flex items-center gap-2">
+            <ChatAttachmentMenu onFile={selectImage} disabled={isSending} dark={isDarkMode} />
             <button type="button" disabled={isSending} onClick={handleShareLocation} className="p-2 rounded-full text-sky-600 hover:bg-sky-50 dark:hover:bg-slate-800 disabled:opacity-50" aria-label="Bagikan lokasi">
               <MapPin size={20} />
             </button>
@@ -341,9 +362,10 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
               placeholder="Tulis pesan..."
               className={`flex-1 min-w-0 rounded-full px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500 ${isDarkMode ? 'bg-slate-800 text-white' : 'bg-gray-100 text-gray-900'}`}
             />
-            <button type="submit" disabled={!messageText.trim() || isSending} className="p-2.5 rounded-full bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50" aria-label="Kirim pesan">
-              {isSending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+            <button type="submit" disabled={(!messageText.trim() && !imageDraft.file) || isSending} className="p-2.5 rounded-full bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50" aria-label="Kirim pesan">
+              {isSending ? <Loader2 size={18} className="animate-spin" /> : <ChatSendIcon size={18} />}
             </button>
+            </div>
           </form>
         ) : (
           <div className={`p-4 text-center text-sm ${isDarkMode ? 'bg-slate-900 text-gray-400' : 'bg-white text-gray-500'}`}>

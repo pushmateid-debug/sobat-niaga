@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageCircle, X, Send, User, HelpCircle, ChevronRight, Check, CheckCheck, Trash2, CheckCircle } from 'lucide-react';
+import { MessageCircle, X, User, HelpCircle, ChevronRight, Check, CheckCheck, Trash2, CheckCircle } from 'lucide-react';
+import ChatAttachmentMenu from './ChatAttachmentMenu';
+import { ChatImagePreview, ChatSendIcon, useChatImageDraft } from './ChatImageDraft';
+import { uploadToCloudinary } from '../utils/cloudinaryUpload';
 import Loader2 from './LoadingIndicator';
 import { db } from '../config/firebase';
 import { ref, push, onValue, serverTimestamp, update, remove } from 'firebase/database';
@@ -11,6 +14,8 @@ export const ChatWidget = ({ user, customIcon }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('faq'); // 'faq' | 'chat'
   const [message, setMessage] = useState('');
+  const imageDraft = useChatImageDraft();
+  const [sendingImage, setSendingImage] = useState(false);
   const [feedbackCategory, setFeedbackCategory] = useState('Saran');
   const [feedbackText, setFeedbackText] = useState('');
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
@@ -102,11 +107,14 @@ export const ChatWidget = ({ user, customIcon }) => {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!message.trim() || !user) return;
+    if ((!message.trim() && !imageDraft.file) || !user || sendingImage) return;
+    if (imageDraft.file) setSendingImage(true);
 
     try {
+      const imageUrl = imageDraft.file ? await uploadToCloudinary(imageDraft.file, 'sobatniaga/reviews', 'image') : null;
       await push(ref(db, `chats/${user.uid}/messages`), {
-        text: message,
+        text: message.trim(),
+        ...(imageUrl ? { imageUrl } : {}),
         sender: 'user', // 'user' | 'admin'
         timestamp: serverTimestamp(),
         userName: user.displayName || 'User',
@@ -121,8 +129,11 @@ export const ChatWidget = ({ user, customIcon }) => {
         userPhoto: user.photoURL || ''
       });
       setMessage('');
+      imageDraft.clear();
     } catch (error) {
       console.error("Gagal kirim pesan:", error);
+    } finally {
+      setSendingImage(false);
     }
   };
 
@@ -320,7 +331,8 @@ export const ChatWidget = ({ user, customIcon }) => {
                             ? 'bg-sky-600 text-white rounded-tr-none' 
                             : (isDarkMode ? 'bg-slate-800 text-sky-100 border-slate-700' : 'bg-sky-50 text-slate-800 border-sky-100') + ' border rounded-tl-none'
                         }`}>
-                          {msg.text}
+                          {msg.imageUrl && <img src={msg.imageUrl} alt="Lampiran chat" className="max-h-64 rounded-lg object-contain" />}
+                          {msg.text && <div className={msg.imageUrl ? 'mt-2 border-t border-current/25 pt-2' : ''}>{msg.text}</div>}
                           <div className={`text-[9px] mt-1 text-right flex items-center justify-end gap-1 ${msg.sender === 'user' ? 'text-sky-200' : 'text-gray-400'}`}>
                             <span>{new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
                             {msg.sender === 'user' && (
@@ -365,7 +377,7 @@ export const ChatWidget = ({ user, customIcon }) => {
                   </label>
                   {feedbackNotice && <p role="status" className={`text-xs ${feedbackNotice.startsWith('Makasih') ? 'text-emerald-600' : 'text-rose-500'}`}>{feedbackNotice}</p>}
                   <button type="submit" disabled={!feedbackText.trim() || isSubmittingFeedback} className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
-                    {isSubmittingFeedback ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                    {isSubmittingFeedback ? <Loader2 size={14} className="animate-spin" /> : <ChatSendIcon size={14} />}
                     {isSubmittingFeedback ? 'Mengirim...' : 'Kirim Masukan'}
                   </button>
                 </form>
@@ -375,7 +387,12 @@ export const ChatWidget = ({ user, customIcon }) => {
 
           {/* Input Area (Only for Chat Tab) */}
           {activeTab === 'chat' && user && (
-            <form onSubmit={handleSendMessage} className={`p-3 border-t flex gap-2 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+            <form onSubmit={handleSendMessage} className={`p-3 border-t ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+              <ChatImagePreview draft={imageDraft} disabled={sendingImage} />
+              <div className="flex gap-2">
+              <ChatAttachmentMenu dark={isDarkMode} disabled={sendingImage} onFile={file => {
+                if (['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024) imageDraft.select(file);
+              }} />
               <input 
                 type="text" 
                 value={message}
@@ -383,9 +400,10 @@ export const ChatWidget = ({ user, customIcon }) => {
                 placeholder="Tulis pesan..." 
                 className={`flex-1 border-none rounded-full px-4 py-2 text-xs focus:ring-2 focus:ring-sky-500 outline-none ${isDarkMode ? 'bg-slate-900 text-white' : 'bg-gray-100 text-gray-800'}`}
               />
-              <button type="submit" disabled={!message.trim()} className="bg-sky-600 text-white p-2 rounded-full hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                <Send size={16} />
+              <button type="submit" aria-label="Kirim pesan" disabled={(!message.trim() && !imageDraft.file) || sendingImage} className="bg-sky-600 text-white p-2 rounded-full hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                <ChatSendIcon size={16} />
               </button>
+              </div>
             </form>
           )}
         </div>
