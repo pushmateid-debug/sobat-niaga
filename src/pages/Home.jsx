@@ -8,6 +8,7 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 import ProductCard from '../components/ProductCard';
+import BottomNavigation from '../components/BottomNavigation';
 import { BrandWordmark, FoxMark } from '../components/TrengdiBrand';
 import { getFlashPrice } from '../utils/flashSalePricing';
 import { ChatLayout } from '../components/ChatLayout'; // Import ChatLayout
@@ -1418,7 +1419,7 @@ const Home = ({ initialView = 'home' }) => {
       // --- HALAMAN LIVE CHAT INTERNAL ---
       case 'chat':
         return (
-          <div className="fixed inset-0 z-[200] flex flex-col h-[100dvh] bg-white dark:bg-slate-900 overflow-hidden">
+          <div className="trengdi-chat-with-dock fixed inset-0 z-[200] flex flex-col h-[100dvh] bg-white dark:bg-slate-900 overflow-hidden">
               <ChatLayout
                   isMobile={true}
                   onClose={() => setCurrentView('home')}
@@ -2333,41 +2334,27 @@ const Home = ({ initialView = 'home' }) => {
         </div>
       )}
 
-      {/* --- BOTTOM NAVIGATION BAR (MOBILE ONLY) --- */}
-      {!['cart', 'payment', 'niagago', 'chat', 'admin-dashboard'].includes(currentView) && (
-      <div className={`md:hidden fixed bottom-0 left-0 right-0 z-[100] border-t pb-safe transition-colors ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-200'}`}>
-        <div className="flex justify-around items-center h-16">
-          <button onClick={() => startTransition(() => setCurrentView('home'))} className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors active:text-orange-500 ${currentView === 'home' ? 'text-orange-500' : (isDarkMode ? 'text-gray-500 hover:text-orange-400' : 'text-gray-400 hover:text-orange-500')}`}>
-            <HomeIcon size={24} strokeWidth={currentView === 'home' ? 2.5 : 2} />
-            <span className="text-[10px] font-medium">Home</span>
-          </button>
-
-          <button onClick={() => startTransition(() => setCurrentView('niaga-video'))} className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors active:text-orange-500 ${currentView === 'niaga-video' ? 'text-orange-500' : (isDarkMode ? 'text-gray-500 hover:text-orange-400' : 'text-gray-400 hover:text-orange-500')}`}>
-            <PlayCircle size={24} strokeWidth={currentView === 'niaga-video' ? 2.5 : 2} />
-            <span className="text-[10px] font-medium">Video</span>
-          </button>
-          
-          <button
-            onClick={() => {
+      {/* Mobile navigation */} 
+      {!['cart', 'payment', 'niagago', 'admin-dashboard'].includes(currentView) && (
+        <BottomNavigation
+          dark={isDarkMode}
+          activeTab={{ home: 'home', 'niaga-video': 'video', chat: 'chat', profile: 'profile', 'account-menu': 'profile' }[currentView]}
+          onChange={tab => {
+            if (tab === 'chat') {
               if (!requireLogin()) return;
               startTransition(() => {
-                setChatSellerId(null); // Reset room aktif pas klik dari bawah
+                setChatSellerId(null);
                 setChatTab('admin');
                 setCurrentView('chat');
               });
-            }}
-            className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors active:text-orange-500 ${currentView === 'chat' ? 'text-orange-500' : (isDarkMode ? 'text-gray-500 hover:text-orange-400' : 'text-gray-400 hover:text-orange-500')}`}
-          >
-            <MessageCircle size={24} />
-            <span className="text-[10px] font-medium">Chat</span>
-          </button>
-
-          <button onClick={() => user ? startTransition(() => { setPreviousView(currentView); setCurrentView('account-menu'); }) : openLogin('login')} className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors active:text-orange-500 ${currentView === 'account-menu' ? 'text-orange-500' : (isDarkMode ? 'text-gray-500 hover:text-orange-400' : 'text-gray-400 hover:text-orange-500')}`}>
-            {user?.photoURL ? <img src={user.photoURL} alt="" className="h-6 w-6 rounded-full object-cover" /> : <User size={24} strokeWidth={currentView === 'account-menu' ? 2.5 : 2} />}
-            <span className="text-[10px] font-medium">{user ? 'Profil' : 'Login'}</span>
-          </button>
-        </div>
-      </div>
+            } else if (tab === 'profile') {
+              if (!user) { openLogin('login'); return; }
+              startTransition(() => { setPreviousView(currentView); setCurrentView('account-menu'); });
+            } else {
+              startTransition(() => setCurrentView(tab === 'video' ? 'niaga-video' : 'home'));
+            }
+          }}
+        />
       )}
     </div>
   );
