@@ -2,7 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { ReactComponent as Home } from '../assets/navigation/home.svg';
 import { ReactComponent as PlayCircle } from '../assets/navigation/video.svg';
 import { ReactComponent as MessageCircle } from '../assets/navigation/chat.svg';
-import { ReactComponent as User } from '../assets/navigation/profile.svg';
+import { UserRound as User } from 'lucide-react';
 import './BottomNavigation.css';
 
 const tabs = [
@@ -155,7 +155,7 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
       <div ref={ball} className="trengdi-dock-ball" aria-hidden="true">
         {tabs.map(({ id, Icon }, i) => (
           <span key={id} className="trengdi-dock-white-icon" ref={el => { whiteIcons.current[i] = el; }}>
-            <Icon aria-hidden="true" focusable="false" />
+            <Icon size={23} aria-hidden="true" focusable="false" />
           </span>
         ))}
       </div>
@@ -164,7 +164,7 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
           <button key={id} type="button" ref={el => { buttons.current[i] = el; }}
             className="trengdi-dock-button" aria-current={index === i ? 'page' : undefined}
             onClick={() => onChange(id)} onKeyDown={event => handleKeyDown(event, i)}>
-            <span className="trengdi-dock-icon"><Icon aria-hidden="true" focusable="false" /></span>
+            <span className="trengdi-dock-icon"><Icon size={23} aria-hidden="true" focusable="false" /></span>
             <span className="trengdi-dock-label">{label}</span>
           </button>
         ))}
