@@ -9,6 +9,8 @@ import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 import ProductCard from '../components/ProductCard';
 import BottomNavigation from '../components/BottomNavigation';
+import TrengdiIcon from '../components/TrengdiIcons';
+import { BellRing, Contact } from 'lucide-react';
 import { BrandWordmark, FoxMark } from '../components/TrengdiBrand';
 import { getFlashPrice } from '../utils/flashSalePricing';
 import { ChatLayout } from '../components/ChatLayout'; // Import ChatLayout
@@ -1565,13 +1567,13 @@ const Home = ({ initialView = 'home' }) => {
           {/* Menu List */}
           <div className={`mx-4 rounded-2xl overflow-hidden shadow-sm border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
             {[
-              { label: 'Profil Saya', icon: <User size={20} />, action: () => startTransition(() => setCurrentView('profile')) },
-              { label: user?.sellerInfo?.isVerifiedSeller ? 'Toko Saya (Dashboard)' : 'Mulai Jualan', icon: <Store size={20} />, action: () => startTransition(() => setCurrentView('dashboard-seller')) },
-              { label: 'Chat Pelanggan', icon: <MessageCircle size={20} />, action: () => startTransition(() => setCurrentView('seller-inbox')), hidden: !user?.sellerInfo?.isVerifiedSeller },
-              { label: 'Pesanan Saya', icon: <ShoppingBag size={20} />, action: () => openOrderHistory(previousView) },
-              { label: 'Alamat & Lokasi', icon: <MapPin size={20} />, action: () => { setPreviousView('account-menu'); startTransition(() => setCurrentView('address')); } },
+              { label: 'Profil Saya', icon: <Contact size={20} />, action: () => startTransition(() => setCurrentView('profile')) },
+              { label: user?.sellerInfo?.isVerifiedSeller ? 'Toko Saya (Dashboard)' : 'Mulai Jualan', icon: <TrengdiIcon name="store" />, action: () => startTransition(() => setCurrentView('dashboard-seller')) },
+              { label: 'Chat Pelanggan', icon: <TrengdiIcon name="chat" />, action: () => startTransition(() => setCurrentView('seller-inbox')), hidden: !user?.sellerInfo?.isVerifiedSeller },
+              { label: 'Pesanan Saya', icon: <TrengdiIcon name="orders" />, action: () => openOrderHistory(previousView) },
+              { label: 'Alamat & Lokasi', icon: <TrengdiIcon name="location" />, action: () => { setPreviousView('account-menu'); startTransition(() => setCurrentView('address')); } },
               { label: 'Admin Panel', icon: <LayoutDashboard size={20} />, action: () => startTransition(() => setCurrentView('admin-dashboard')), hidden: user?.email !== 'pushmate.id@gmail.com' },
-              { label: 'Pusat Bantuan', icon: <HelpCircle size={20} />, action: () => startTransition(() => setCurrentView('help')) },
+              { label: 'Pusat Bantuan', icon: <TrengdiIcon name="support" />, action: () => startTransition(() => setCurrentView('help')) },
             ].map((item, idx) => (
               !item.hidden && (
                 <button 
@@ -2122,7 +2124,7 @@ const Home = ({ initialView = 'home' }) => {
                 }}
                 className={`relative flex items-center p-1.5 md:p-2 rounded-full transition-all active:text-orange-500 active:bg-orange-500/10 ${isNotificationOpen ? 'text-orange-500 bg-orange-500/10' : 'hover:text-orange-500 hover:bg-orange-500/10'}`}
               >
-                <Bell size={20} className="md:w-[22px] md:h-[22px]" />
+                <BellRing size={22} aria-hidden="true" />
                 {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full ring-2 ring-white animate-in zoom-in">
                     {unreadCount}
@@ -2180,7 +2182,7 @@ const Home = ({ initialView = 'home' }) => {
               onClick={openCart}
               className={`relative p-1.5 md:p-2 rounded-full transition-all active:text-orange-500 active:bg-orange-500/10 ${currentView === 'cart' ? 'text-orange-500 bg-orange-500/10' : 'hover:text-orange-500 hover:bg-orange-500/10'}`}
             >
-              <ShoppingCart size={20} className="md:w-[22px] md:h-[22px]" />
+              <TrengdiIcon name="basket" size={22} />
               {cartCount > 0 && (
                 <span className="absolute top-0 right-0 bg-red-500 text-white text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full ring-2 ring-white">
                   {cartCount}
