@@ -8,6 +8,9 @@ const tabs = [
   { id: 'chat', label: 'Chat', Icon: MessageCircle },
   { id: 'profile', label: 'Profil', Icon: User }
 ];
+const REST_Y = 27;
+const BALL_RADIUS = 20;
+const NOTCH = 5;
 const clamp = value => Math.max(0, Math.min(1, value));
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
@@ -19,10 +22,11 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
   const svg = useRef(null);
   const ball = useRef(null);
   const buttons = useRef([]);
+  const whiteIcons = useRef([]);
   const width = useRef(320);
   const frame = useRef(0);
   const motion = useRef({
-    slot: Math.max(0, index) + .5, y: -2, depth: index < 0 ? 0 : 22,
+    slot: Math.max(0, index) + .5, y: REST_Y, depth: index < 0 ? 0 : NOTCH,
     sx: 1, sy: 1, alpha: index < 0 ? 0 : 1
   });
 
@@ -46,11 +50,13 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
       const icon = button?.firstElementChild;
       if (!icon) return;
       const near = clamp(1 - Math.abs(s.slot - (i + .5)) / .48);
-      const landed = clamp(1 - Math.abs(s.y + 2) / 16);
-      icon.style.opacity = String(1 - near * landed * s.alpha);
+      const landed = clamp(1 - Math.abs(s.y - REST_Y) / 12);
+      const blend = near * landed * s.alpha;
+      icon.style.opacity = String(1 - blend);
+      if (whiteIcons.current[i]) whiteIcons.current[i].style.opacity = String(blend);
     });
     if (ball.current) {
-      ball.current.style.transform = 'translate3d(' + (x - 22) + 'px,' + (s.y - 22) + 'px,0) scale(' + s.sx + ',' + s.sy + ')';
+      ball.current.style.transform = 'translate3d(' + (x - BALL_RADIUS) + 'px,' + (s.y - BALL_RADIUS) + 'px,0) scale(' + s.sx + ',' + s.sy + ')';
       ball.current.style.opacity = String(s.alpha);
     }
   }, []);
@@ -74,7 +80,7 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
     const visible = index >= 0 ? 1 : 0;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced || (Math.abs(from.slot - target) < .001 && from.alpha === visible)) {
-      motion.current = { slot: target, y: -2, depth: visible * 22, sx: 1, sy: 1, alpha: visible };
+      motion.current = { slot: target, y: REST_Y, depth: visible * NOTCH, sx: 1, sy: 1, alpha: visible };
       paint();
       return;
     }
@@ -84,7 +90,7 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
       const elapsed = time - start;
       if (!visible || from.alpha < .01) {
         const t = ease(clamp(elapsed / 180));
-        motion.current = { slot: target, y: -2, depth: visible * 22 * t, sx: 1, sy: 1, alpha: mix(from.alpha, visible, t) };
+        motion.current = { slot: target, y: REST_Y, depth: visible * NOTCH * t, sx: 1, sy: 1, alpha: mix(from.alpha, visible, t) };
         paint();
         if (t < 1) frame.current = requestAnimationFrame(animate);
         return;
@@ -96,16 +102,16 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
         const distance = Math.abs(target - from.slot);
         motion.current = {
           slot: mix(from.slot, target, t),
-          y: mix(from.y, -2, t) - arc * Math.min(78, 48 + distance * 8),
-          depth: 22 * (1 - arc),
+          y: mix(from.y, REST_Y, t) - arc * Math.min(78, 48 + distance * 8),
+          depth: NOTCH * (1 - arc),
           sx: mix(from.sx, 1, t), sy: mix(from.sy, 1, t), alpha: 1
         };
       } else {
         const t = clamp((elapsed - 480) / 260);
         const impact = Math.sin(t * Math.PI * 2.2) * Math.exp(-t * 4);
-        motion.current = { slot: target, y: -2 + 4 * impact, depth: 22 - 4 * impact,
+        motion.current = { slot: target, y: REST_Y + 2 * impact, depth: NOTCH - 2 * impact,
           sx: 1 + .34 * impact, sy: 1 - .34 * impact, alpha: 1 };
-        if (t === 1) motion.current = { slot: target, y: -2, depth: 22, sx: 1, sy: 1, alpha: 1 };
+        if (t === 1) motion.current = { slot: target, y: REST_Y, depth: NOTCH, sx: 1, sy: 1, alpha: 1 };
         paint();
         if (t === 1) return;
       }
@@ -127,14 +133,17 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
     buttons.current[next]?.focus();
     onChange(tabs[next].id);
   };
-  const ActiveIcon = index >= 0 ? tabs[index].Icon : null;
   return (
     <nav ref={nav} className={'trengdi-bottom-nav' + (dark ? ' trengdi-bottom-nav--dark' : '')} aria-label="Navigasi utama">
       <svg ref={svg} className="trengdi-dock-shape" aria-hidden="true" preserveAspectRatio="none">
         <path ref={shape} />
       </svg>
       <div ref={ball} className="trengdi-dock-ball" aria-hidden="true">
-        {ActiveIcon && <ActiveIcon size={23} strokeWidth={2.5} />}
+        {tabs.map(({ id, Icon }, i) => (
+          <span key={id} className="trengdi-dock-white-icon" ref={el => { whiteIcons.current[i] = el; }}>
+            <Icon size={23} strokeWidth={2.5} />
+          </span>
+        ))}
       </div>
       <div className="trengdi-dock-grid">
         {tabs.map(({ id, label, Icon }, i) => (
