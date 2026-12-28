@@ -8,7 +8,8 @@ describe('getNiagaGoOrderFare', () => {
 
   test('rejects invalid boosts and missing or manual distances', () => {
     expect(getNiagaGoOrderFare({ distance: 6, fareBoost: -3000 })).toBeNull();
-    expect(getNiagaGoOrderFare({ distance: 6, fareBoost: 1000 })).toBeNull();
+    expect(getNiagaGoOrderFare({ distance: 6, fareBoost: 1000 })).toBe(13000);
+    expect(getNiagaGoOrderFare({ distance: 6, fareBoost: 1.5 })).toBeNull();
     expect(getNiagaGoOrderFare({ distance: null })).toBeNull();
     expect(getNiagaGoOrderFare({ distance: 31 })).toBeNull();
   });

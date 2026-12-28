@@ -41,7 +41,7 @@ export const getNiagaGoOrderFare = (order) => {
   if (distance == null || distance === '') return null;
   const base = getNiagaGoFare(Number(distance));
   const boost = Number(order.fareBoost ?? 0);
-  if (base == null || !Number.isSafeInteger(boost) || boost < 0 || boost % NIAGA_GO_BOOST_STEP !== 0) return null;
+  if (base == null || !Number.isSafeInteger(boost) || boost < 0) return null;
   const total = base + boost;
   return Number.isSafeInteger(total) ? total : null;
 };

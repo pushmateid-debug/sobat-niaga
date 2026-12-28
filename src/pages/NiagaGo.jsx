@@ -18,8 +18,9 @@ import SmoothDriverMarker from '../components/SmoothDriverMarker';
 import { useSmoothDriverPosition, normalizeLatLng } from '../utils/driverMovement';
 import { useDriverRoutePath } from '../utils/driverRoute';
 import { MapModeToggle, SmartMapSearchBar, SmartOrderLocationInput } from '../components/NiagaGoMapControls';
-import { getNiagaGoFare, getNiagaGoOrderFare, NIAGA_GO_BOOST_STEP, getOsrmRoute } from '../utils/niagaGoPricing';
-import NiagaGoTripRoute from '../components/NiagaGoTripRoute';
+import { getNiagaGoFare, getNiagaGoOrderFare, getOsrmRoute } from '../utils/niagaGoPricing';
+import NiagaGoTripRoute, { formatTripDistance } from '../components/NiagaGoTripRoute';
+import NiagaGoFareSheet from '../components/NiagaGoFareSheet';
 import { formatRupiah } from '../utils/formatIdNumber';
 import { MAP_PROVIDERS, calculateDistanceMeters, getSavedMapProvider, saveMapProvider } from '../utils/googleMaps';
 import { RED_PIN_ICON_URL, RED_PIN_WIDTH, RED_PIN_HEIGHT } from '../utils/mapPin';
@@ -36,7 +37,7 @@ import L from 'leaflet';
 // hingga ke dalam gang, bukan meleset ke jalan raya utama.
 const HIGH_ACCURACY_GPS_OPTIONS = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
 
-const OFFER_DURATION_MS = 60 * 1000;
+const OFFER_DURATION_MS = 10 * 60 * 1000;
 const INITIAL_SEARCH_DURATION_MS = 2 * 60 * 1000;
 const SEARCH_EXPANSION_STEP_MS = 60 * 1000;
 const DEFAULT_SEARCH_EXPIRY_MS = 10 * 60 * 1000;
@@ -52,6 +53,13 @@ const getTimestampMillis = (value) => {
   if (typeof value?.seconds === 'number') return value.seconds * 1000;
   const parsed = new Date(value).getTime();
   return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const formatOrderAge = (createdAt, now) => {
+  const timestamp = getTimestampMillis(createdAt);
+  if (!timestamp) return 'Baru saja';
+  const minutes = Math.floor(Math.max(0, now - timestamp) / 60000);
+  return minutes < 1 ? 'Baru saja' : `${minutes} menit lalu`;
 };
 
 const getOfferExpiry = (offer, order) => {
@@ -604,7 +612,7 @@ const OfferCard = ({ offer, expiresAt: offerExpiresAt, onAccept, onReject, onTim
         </div>
         <div className="text-right">
            <p className="font-bold text-sky-600">Rp {(offer.price || 0).toLocaleString('id-ID')}</p>
-           <p className="text-[11px] text-gray-500">Berlaku {Math.max(0, Math.ceil((expiresAt - now) / 1000))} dtk</p>
+           <p className="text-[11px] text-gray-500">Berlaku {Math.max(0, Math.ceil((expiresAt - now) / 60000))} menit</p>
         </div>
       </div>
       
@@ -664,6 +672,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   const [isLoading, setIsLoading] = useState(false);
   const createOrderInProgressRef = useRef(false);
   const [searchClock, setSearchClock] = useState(Date.now());
+  const [fareSheetOrder, setFareSheetOrder] = useState(null);
   const [isLocating, setIsLocating] = useState(false); // State loading GPS
   const [vehicleType, setVehicleType] = useState('motor'); // 'motor' | 'mobil'
   const [estDistance, setEstDistance] = useState(null);
@@ -2080,22 +2089,10 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   };
 
   // 2. Driver Mengirim Penawaran (Offer)
-  const handleBoostFare = async (order) => {
+  const handleBoostFare = async (order, amount) => {
     const currentFare = getNiagaGoOrderFare(order);
-    if (currentFare == null || Number(order.price) !== currentFare) {
-      await Swal.fire('Tarif belum tersedia', 'Tarif manual tidak dapat ditambah dengan tombol ini.', 'info');
-      return;
-    }
-    const nextFare = currentFare + NIAGA_GO_BOOST_STEP;
-    const confirmation = await Swal.fire({
-      title: 'Tambahkan argo?',
-      text: `${formatRupiah(currentFare)} menjadi ${formatRupiah(nextFare)}. Penawaran driver sebelumnya akan diperbarui.`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Tambahkan Rp 3.000',
-      cancelButtonText: 'Batal'
-    });
-    if (!confirmation.isConfirmed) return;
+    if (currentFare == null || Number(order.price) !== currentFare || !Number.isSafeInteger(amount) || amount <= 0) return;
+    const nextFare = currentFare + amount;
     try {
       await runFirestoreTransaction(dbFirestore, async (transaction) => {
         const orderRef = doc(dbFirestore, 'ojek_orders', order.id);
@@ -2105,19 +2102,18 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         if (current.userId !== userProfile?.uid || current.status !== 'pending' || current.type === 'food') {
           throw new Error('Pesanan sudah tidak dapat diubah.');
         }
-        if (current.searchExpiresAt && current.searchExpiresAt <= Date.now()) {
-          throw new Error('Waktu pencarian sudah habis.');
-        }
+        if (current.searchExpiresAt && current.searchExpiresAt <= Date.now()) throw new Error('Waktu pencarian sudah habis.');
         if (getNiagaGoOrderFare(current) !== currentFare || Number(current.price) !== currentFare) {
           throw new Error('Tarif sudah berubah. Silakan coba lagi.');
         }
-        const boost = Number(current.fareBoost ?? 0) + NIAGA_GO_BOOST_STEP;
+        const boost = Number(current.fareBoost ?? 0) + amount;
         if (!Number.isSafeInteger(nextFare) || !Number.isSafeInteger(boost)) throw new Error('Tarif tidak valid.');
         transaction.update(orderRef, { price: nextFare, fareAmount: nextFare, fareBoost: boost, offers: [] });
       });
-      await Swal.fire('Argo ditambahkan', `Harga yang ditawarkan sekarang ${formatRupiah(nextFare)}.`, 'success');
+      setFareSheetOrder(null);
+      await Swal.fire('Argo ditambahkan', 'Harga yang ditawarkan sekarang ' + formatRupiah(nextFare) + '.', 'success');
     } catch (error) {
-      await Swal.fire('Gagal menambah argo', error.message, 'warning');
+      throw error;
     }
   };
 
@@ -2187,7 +2183,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         price: priceValue,
         status: 'pending',
         createdAt: now,
-        expiresAt: now + OFFER_DURATION_MS
+        expiresAt: Math.min(now + OFFER_DURATION_MS, Number(order.searchExpiresAt) || Infinity)
       };
 
       const orderRef = doc(dbFirestore, 'ojek_orders', order.id);
@@ -2216,7 +2212,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         transaction.update(orderRef, { offers: arrayUnion(offerData) });
       });
 
-      await Swal.fire('Terkirim!', 'Penawaran berlaku selama 60 detik dan menunggu persetujuan penumpang.', 'success');
+      await Swal.fire('Terkirim!', 'Penawaran berlaku selama 10 menit dan menunggu persetujuan penumpang.', 'success');
     } catch (error) {
       console.error('Gagal mengirim penawaran TrengdiGo:', error);
       Swal.fire('Gagal', error.message || 'Terjadi kesalahan saat mengirim penawaran.', 'error');
@@ -4667,7 +4663,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   order.status === 'ongoing' ? 'bg-orange-500/20 text-orange-600' :
                   'bg-green-500/20 text-green-600'
                 }`}>
-                  {order.status === 'pending' ? 'Mencari Driver...' : 
+                  {order.status === 'pending' ? <span className="inline-flex items-center">Mencari Driver<span className="ng-search-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></span> :
                    order.status === 'accepted' ? 'Menunggu Pembayaran' :
                    order.status === 'accepting' ? 'Mengunci Penawaran...' :
                    order.status === 'paid' ? 'Verifikasi Admin' :
@@ -4686,11 +4682,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   <div>
                     <h4 className="font-bold">{order.type === 'food' ? (order.buyerName || order.userName) : order.userName}</h4>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12}/> Baru saja</p>
-                      {/* Kode Referensi Pesanan untuk Pelacakan Transaksi */}
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-gray-400 font-semibold" title="Kode Referensi Pesanan">
-                        Ref: #{String(order.id || '').slice(-6).toUpperCase()}
-                      </span>
+                      <p className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12}/> {formatOrderAge(order.createdAt, searchClock)}</p>
                       {!isDriverMode && order.driverId && (
                         <p className="mt-1 text-[11px] text-gray-500 flex items-center gap-1.5">
                           <Star size={11} className="text-yellow-500" fill="currentColor" />
@@ -4725,10 +4717,10 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     <Navigation size={16} className="text-blue-500" />
                     <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>{order.type === 'food' ? (order.deliveryAddress || 'Lokasi Pembeli') : order.destination}</span>
                   </div>
-                  {isDriverMode && order.status === 'pending' && order.type !== 'food' && (
+                  {order.status === 'pending' && order.type !== 'food' && (
                     <div className="text-xs text-gray-500 pl-6 flex flex-wrap gap-3">
-                      {order.distance != null && <span>Jarak rute: {order.distance} km</span>}
-                      {order.duration != null && <span>Estimasi tiba: {formatDuration(order.duration)}</span>}
+                      {(order.routeDistanceKm ?? order.distance) != null && <span>Jarak rute: {formatTripDistance(order.routeDistanceKm ?? order.distance)}</span>}
+                      {order.duration != null && <span>Estimasi waktu: {formatDuration(order.duration)}</span>}
                     </div>
                   )}
                 </div>
@@ -4816,7 +4808,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                           <p className="text-xs text-center text-gray-500 animate-pulse">
                             {order.searchExpiresAt && order.searchExpiresAt <= searchClock
                               ? 'Waktu pencarian habis. Batalkan pesanan lalu coba cari kembali.'
-                              : 'Mencari driver di semua jarak. Penawaran berlaku 60 detik.'}
+                              : 'Mencari driver di semua jarak. Penawaran berlaku 10 menit.'}
                           </p>
                         ) : (
                           <p className="text-xs text-center text-sky-600">Menyelesaikan persetujuan harga dan pembayaran dengan aman...</p>
@@ -4870,10 +4862,10 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     getNiagaGoOrderFare(order) != null && Number(order.price) === getNiagaGoOrderFare(order) && (
                     <button
                       type="button"
-                      onClick={() => handleBoostFare(order)}
+                      onClick={() => setFareSheetOrder(order)}
                       className="w-fit rounded-lg border border-sky-500 px-3 py-2 text-sm font-bold text-sky-600 dark:text-sky-400"
                     >
-                      + Tambahkan Argo Rp 3.000
+                      + Tambahkan Argo
                     </button>
                   )}
                   
@@ -5314,6 +5306,8 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         </div>
         );
       })()}
+
+      {fareSheetOrder && <NiagaGoFareSheet order={fareSheetOrder} onClose={() => setFareSheetOrder(null)} onConfirm={handleBoostFare} />}
 
       {/* --- MODAL CHAT NIAGAGO --- */}
       {activeChat && (userProfile?.uid || auth.currentUser?.uid) && (

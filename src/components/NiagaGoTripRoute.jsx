@@ -1,14 +1,18 @@
-import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Polyline, Popup, useMap } from 'react-leaflet';
+import React, { useEffect, useMemo, useState } from 'react';
+import NiagaGoGoogleMap from './NiagaGoGoogleMap';
 import { getOsrmRoute } from '../utils/niagaGoPricing';
 import { ChevronDown } from 'lucide-react';
 
-function RouteBounds({ points }) {
-  const map = useMap();
-  useEffect(() => {
-    if (points.length > 1) map.fitBounds(points, { padding: [24, 24], maxZoom: 16 });
-  }, [map, points]);
-  return null;
+export function formatTripDistance(km) {
+  if (km == null || km === '' || !Number.isFinite(Number(km)) || Number(km) < 0) return '—';
+  const value = Number(km);
+  return value < 1
+    ? `${Math.round(value * 1000).toLocaleString('id-ID')} m`
+    : `${value.toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`;
+}
+
+function formatTripTime(minutes) {
+  return minutes != null && Number.isFinite(Number(minutes)) && Number(minutes) > 0 ? `${Math.ceil(Number(minutes))} menit` : '—';
 }
 
 export function NiagaGoTripRouteMap({ order }) {
@@ -30,22 +34,27 @@ export function NiagaGoTripRouteMap({ order }) {
     getOsrmRoute({ lat: startLat, lng: startLng }, { lat: endLat, lng: endLng }, { geometry: true })
       .then(result => {
         if (!active) return;
-        if (result.coordinates?.length > 1) setRoute(result.coordinates);
+        if (result.coordinates?.length > 1) setRoute(result);
         else setFailed(true);
       }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [startLat, startLng, endLat, endLng, attempt]);
 
+  const endpoints = useMemo(() => [
+    { lat: Number(startLat), lng: Number(startLng) },
+    { lat: Number(endLat), lng: Number(endLng) }
+  ], [startLat, startLng, endLat, endLng]);
+  const markers = useMemo(() => endpoints.map((position, i) => ({
+    position, type: 'red-pin', popup: i ? order.destination : order.pickup
+  })), [endpoints, order.destination, order.pickup]);
   const valid = [startLat, startLng, endLat, endLng].every(v => v != null && v !== '' && Number.isFinite(Number(v)));
   if (!valid) return <p className="p-3 text-sm">Koordinat rute belum tersedia.</p>;
-  const endpoints = [[Number(startLat), Number(startLng)], [Number(endLat), Number(endLng)]];
   return <div className="relative isolate">
-    <MapContainer bounds={endpoints} style={{ height: 260, width: '100%' }} scrollWheelZoom={false}>
-      <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-      <CircleMarker center={endpoints[0]} radius={7} color="#16a34a" fillOpacity={1}><Popup>Penjemputan: {order.pickup}</Popup></CircleMarker>
-      <CircleMarker center={endpoints[1]} radius={7} color="#e11d48" fillOpacity={1}><Popup>Tujuan: {order.destination}</Popup></CircleMarker>
-      {route && <><Polyline positions={route} color="#0ea5e9" weight={5} /><RouteBounds points={route} /></>}
-    </MapContainer>
+    <NiagaGoGoogleMap bounds={endpoints} markers={markers} polyline={route?.coordinates || null} style={{ height: 260, width: '100%' }} scrollWheelZoom={false} />
+    <div className="flex flex-wrap gap-3 p-3 text-xs">
+      <span>Jarak rute: <strong>{formatTripDistance(route?.distanceKm ?? order.routeDistanceKm ?? order.distance)}</strong></span>
+      <span>Estimasi waktu: <strong>{formatTripTime(route?.durationMinutes ?? order.duration)}</strong></span>
+    </div>
     {!route && <div className="bg-slate-100 text-slate-700 p-2 text-xs">
       {failed ? <>Rute jalan belum tersedia. <button type="button" className="underline font-bold" onClick={() => setAttempt(n => n + 1)}>Coba lagi</button></> : 'Memuat rute jalan…'}
     </div>}
@@ -56,7 +65,7 @@ export default function NiagaGoTripRoute({ order }) {
   const [open, setOpen] = useState(false);
   return <details className="rounded-xl border border-slate-500/30 overflow-hidden" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary className="cursor-pointer list-none flex items-center justify-between px-3 py-2 text-sm font-semibold">
-      <span>Lihat peta rute</span><ChevronDown size={17} className={open ? 'rotate-180' : ''} />
+      <span>Lihat peta Google Maps</span><ChevronDown size={17} className={open ? 'rotate-180' : ''} />
     </summary>
     {open && <NiagaGoTripRouteMap order={order} />}
   </details>;
