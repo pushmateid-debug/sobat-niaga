@@ -1,5 +1,5 @@
 const FIREBASE_DATABASE_URL = 'https://sobatniaga-default-rtdb.asia-southeast1.firebasedatabase.app';
-const SITE_ORIGIN = 'https://sobat-niaga.vercel.app';
+const SITE_ORIGIN = 'https://trengdi.vercel.app';
 
 const escapeHtml = (value) => String(value || '')
   .replace(/&/g, '&amp;')

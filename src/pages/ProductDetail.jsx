@@ -11,7 +11,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useFlashSale } from '../hooks/useFlashSale';
 import { getFlashPrice } from '../utils/flashSalePricing';
 
-const PRODUCT_SHARE_ORIGIN = 'https://sobat-niaga.vercel.app';
+const PRODUCT_SHARE_ORIGIN = 'https://trengdi.vercel.app';
 
 const formatReviewCount = (value) => new Intl.NumberFormat('en-US', {
   notation: 'compact',
