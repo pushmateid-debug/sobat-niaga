@@ -1,6 +1,8 @@
+import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Star, MapPin, Search, ShoppingBag, CheckCircle, Copy, Ticket, Award, MessageCircle, Loader2, Share2, Clock, Menu, Flag, HelpCircle, Grid, UserPlus, Check, User, Edit, Store } from 'lucide-react';
+import { ChevronLeft, Star, MapPin, Search, ShoppingBag, CheckCircle, Copy, Ticket, Award, MessageCircle, Share2, Clock, Menu, Flag, HelpCircle, Grid, UserPlus, Check, User, Edit, Store } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { useTheme } from '../context/ThemeContext';
 import { db, dbFirestore } from '../config/firebase'; // Import dbFirestore
 import { ref, onValue, query, orderByChild, equalTo, get } from 'firebase/database';
@@ -233,7 +235,7 @@ const StoreProfile = ({ sellerId, onBack, onProductClick, currentUserId, onChatC
       <div className={`min-h-screen flex items-center justify-center ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-white text-slate-900'}`}>
           <div className="flex flex-col items-center gap-4">
             <div className="relative">
-              <div className="w-16 h-16 border-4 border-sky-100 border-t-sky-500 rounded-full animate-spin"></div>
+              <LoadingIndicator size={64} />
               <div className="absolute inset-0 flex items-center justify-center">
                  <Store size={24} className="text-sky-500" />
               </div>

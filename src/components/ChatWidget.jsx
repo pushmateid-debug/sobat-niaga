@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageCircle, X, Send, User, HelpCircle, ChevronRight, Loader2, Check, CheckCheck, Trash2, CheckCircle } from 'lucide-react';
+import { MessageCircle, X, Send, User, HelpCircle, ChevronRight, Check, CheckCheck, Trash2, CheckCircle } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { db } from '../config/firebase';
 import { ref, push, onValue, serverTimestamp, update, remove } from 'firebase/database';
 import { useTheme } from '../context/ThemeContext';

@@ -1,7 +1,9 @@
+import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { X, Star, ShoppingCart, MessageCircle, Loader2, Store, User, ShoppingBag, Check, Heart, Bookmark, Copy, Flag, ZoomIn, Send, ChevronRight, BadgeCheck, ArrowLeft, Share2 } from 'lucide-react';
+import { X, Star, ShoppingCart, MessageCircle, Store, User, ShoppingBag, Check, Heart, Bookmark, Copy, Flag, ZoomIn, Send, ChevronRight, BadgeCheck, ArrowLeft, Share2 } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import TrengdiIcon from '../components/TrengdiIcons';
 import { Share } from 'lucide-react';
 import { db, dbFirestore, auth } from '../config/firebase';
@@ -550,7 +552,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
         {isProductLoading ? (
           <div className="flex flex-col items-center gap-4">
             <div className="relative">
-              <div className="w-16 h-16 border-4 border-sky-100 border-t-sky-500 rounded-full animate-spin"></div>
+              <LoadingIndicator size={64} />
               <div className="absolute inset-0 flex items-center justify-center">
                  <ShoppingBag size={24} className="text-sky-500" />
               </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, CreditCard, Upload, CheckCircle, Loader2, Copy, Clock, ShieldCheck, ZoomIn, X, Banknote, Timer, ShieldAlert, Download, Sparkles, Wallet, AlertCircle, Truck, Instagram, MessageCircle } from 'lucide-react';
+import { ArrowLeft, CreditCard, Upload, CheckCircle, Copy, Clock, ShieldCheck, ZoomIn, X, Banknote, Timer, ShieldAlert, Download, Sparkles, Wallet, AlertCircle, Truck, Instagram, MessageCircle } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { db, auth } from '../config/firebase';
 import { marketplaceApi } from '../utils/marketplaceApi';
 import { ref, get, update, onValue, push, serverTimestamp, runTransaction } from 'firebase/database';

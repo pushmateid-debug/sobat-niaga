@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Check, CheckCheck, ExternalLink, ImagePlus, Loader2, MapPin, MessageCircle, Send, X
-} from 'lucide-react';
+import { Check, CheckCheck, ExternalLink, ImagePlus, MapPin, MessageCircle, Send, X } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { onValue, push, ref, serverTimestamp, set, update } from 'firebase/database';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions, storage } from '../config/firebase';

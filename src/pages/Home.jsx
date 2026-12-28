@@ -1,6 +1,8 @@
+import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useState, useEffect, useRef, useMemo, Suspense, useTransition, useCallback } from 'react';
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
-import { Search, Bell, ShoppingCart, User, Utensils, Sparkles, ShoppingBag, ChevronRight, Wrench, Package, CheckCircle, Loader2, ArrowLeft, Info, AlertTriangle, XCircle, Trash2, Gamepad2, Instagram, HelpCircle, MessageCircle, Bike, Smartphone, Star, Home as HomeIcon, Store, MapPin, LogOut, LayoutDashboard, Send, ChevronLeft, MoreVertical, Mail, X, Grid, HeartHandshake, PlayCircle, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Search, Bell, ShoppingCart, User, Utensils, Sparkles, ShoppingBag, ChevronRight, Wrench, Package, CheckCircle, ArrowLeft, Info, AlertTriangle, XCircle, Trash2, Gamepad2, Instagram, HelpCircle, MessageCircle, Bike, Smartphone, Star, Home as HomeIcon, Store, MapPin, LogOut, LayoutDashboard, Send, ChevronLeft, MoreVertical, Mail, X, Grid, HeartHandshake, PlayCircle, ShieldCheck, ArrowRight } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, Navigation } from 'swiper/modules';
 import Swal from 'sweetalert2';
@@ -1316,7 +1318,7 @@ const Home = ({ initialView = 'home' }) => {
       <div className={`min-h-screen flex flex-col items-center justify-center transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-white text-slate-900'}`}>
         <div className="flex flex-col items-center gap-4">
           <div className="relative">
-            <div className="w-16 h-16 border-4 border-sky-100 border-t-sky-500 rounded-full animate-spin"></div>
+            <LoadingIndicator size={64} />
             <div className="absolute inset-0 flex items-center justify-center">
                <ShoppingBag size={24} className="text-sky-500" />
             </div>

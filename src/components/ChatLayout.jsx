@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, MessageCircle, X, MoreVertical, ChevronLeft, ChevronRight, User, Loader2, Settings, Trash2, ShoppingBag, Sparkles, Clock, Save, Headset } from 'lucide-react';
+import { Send, MessageCircle, X, MoreVertical, ChevronLeft, ChevronRight, User, Settings, Trash2, ShoppingBag, Sparkles, Clock, Save, Headset } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { db, auth, dbFirestore } from '../config/firebase';
 import { ref, push, onValue, serverTimestamp, update, query, limitToLast, orderByChild, equalTo, get, remove } from 'firebase/database';
 import { collection, getDocs, limit as limitFirestore, query as queryFirestore, where } from 'firebase/firestore';

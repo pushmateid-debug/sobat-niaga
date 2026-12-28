@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { dbFirestore } from '../config/firebase';
 
 const TicketEscalationModal = ({ user, suggestion, isDarkMode, onClose, onCreated }) => {

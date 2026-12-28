@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, LocateFixed, MapPin, Navigation, Sparkles, X } from 'lucide-react';
+import { LocateFixed, MapPin, Navigation, Sparkles, X } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { MAP_PROVIDERS } from '../utils/googleMaps';
 import {
   buildAreaKeywordChips,

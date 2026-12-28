@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, MapPin, Save, Loader2, Home, Briefcase, Building2, User, Phone } from 'lucide-react';
+import { ArrowLeft, MapPin, Save, Home, Briefcase, Building2, User, Phone } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { db } from '../config/firebase';
 import { ref, push, set, get, update } from 'firebase/database';
 import Swal from 'sweetalert2';

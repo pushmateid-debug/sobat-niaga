@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+
+import Loader2 from './LoadingIndicator';
 import { loadGoogleMapsApi, onGoogleMapsAuthFailure } from '../utils/googleMaps';
 import { getRedPinGoogleIcon } from '../utils/mapPin';
 

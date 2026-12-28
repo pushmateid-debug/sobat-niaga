@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, CameraOff, Loader2, Radio, Users, X } from 'lucide-react';
+import { Camera, CameraOff, Radio, Users, X } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { auth, dbFirestore } from '../config/firebase';
 import {
   addDoc, collection, doc, onSnapshot, serverTimestamp, updateDoc

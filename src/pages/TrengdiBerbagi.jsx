@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, HeartHandshake, QrCode, Loader2, Info, AlertCircle } from 'lucide-react';
+import { ArrowLeft, HeartHandshake, QrCode, Info, AlertCircle } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { db, dbFirestore } from '../config/firebase';
 import { doc, getDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, onValue, update } from 'firebase/database';

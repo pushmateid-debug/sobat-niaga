@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Loader2, Wallet } from 'lucide-react';
+import { X, Wallet } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { useTheme } from '../context/ThemeContext';
 import Swal from 'sweetalert2';
 import { db, dbFirestore } from '../config/firebase';

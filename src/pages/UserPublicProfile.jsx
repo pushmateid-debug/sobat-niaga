@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, memo } from 'react';
-import { ArrowLeft, CheckCircle, MessageCircle, UserPlus, UserMinus, Grid, PlayCircle, Loader2, Users, Video, AlertCircle, Edit, Trash2, Save, X, MoreVertical, Flag, Share2, Volume2, VolumeX, Check, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, CheckCircle, MessageCircle, UserPlus, UserMinus, Grid, PlayCircle, Users, Video, AlertCircle, Edit, Trash2, Save, X, MoreVertical, Flag, Share2, Volume2, VolumeX, Check, ShoppingBag } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { db, dbFirestore } from '../config/firebase';
 import { ref, onValue, update, get, query as realQuery, orderByChild, equalTo } from 'firebase/database';
 import { collection, query, where, onSnapshot, orderBy, deleteDoc, doc, updateDoc, setDoc, serverTimestamp, increment, writeBatch, arrayUnion, arrayRemove } from 'firebase/firestore';

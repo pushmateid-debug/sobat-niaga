@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  LayoutDashboard, FileCheck, Users, Wallet, LogOut, 
+import { LayoutDashboard, FileCheck, Users, Wallet, LogOut, 
   Search, Filter, CheckCircle, XCircle, Eye, ArrowLeft, Star,
-  MoreHorizontal, AlertCircle, Loader2, TrendingUp, Download, Ban, ShieldCheck, Settings, CreditCard, Upload, Image as ImageIcon, Trophy, Calendar as CalendarIcon, Power, RefreshCw, Save, Crop, Wallet as WalletIcon, Coins
-} from 'lucide-react';
+  MoreHorizontal, AlertCircle, TrendingUp, Download, Ban, ShieldCheck, Settings, CreditCard, Upload, Image as ImageIcon, Trophy, Calendar as CalendarIcon, Power, RefreshCw, Save, Crop, Wallet as WalletIcon, Coins } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { Sun, Moon } from 'lucide-react';
 import Cropper from 'react-easy-crop'; // Pastikan install: npm install react-easy-crop
 import { db, auth } from '../config/firebase';

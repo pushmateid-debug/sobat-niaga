@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, MessageCircle, User, Search, Frown, Loader2 } from 'lucide-react';
+import { ArrowLeft, MessageCircle, User, Search, Frown } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { db } from '../config/firebase';
 import { ref, onValue, query, orderByChild, equalTo } from 'firebase/database';
 import { useTheme } from '../context/ThemeContext';

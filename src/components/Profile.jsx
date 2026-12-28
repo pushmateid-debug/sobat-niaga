@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Camera, Save, User, Mail, Phone, AtSign, Loader2, ShoppingBag, Moon, Sun, Wallet, PlusCircle, Info } from 'lucide-react';
+import { ArrowLeft, Camera, Save, User, Mail, Phone, AtSign, ShoppingBag, Moon, Sun, Wallet, PlusCircle, Info } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { auth, db, storage } from '../config/firebase';
 import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 import { updateProfile } from 'firebase/auth';

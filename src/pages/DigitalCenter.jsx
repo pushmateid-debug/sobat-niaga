@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Search, Gamepad2, Loader2 } from 'lucide-react';
+import { ArrowLeft, Search, Gamepad2 } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { useTheme } from '../context/ThemeContext';
 import { db } from '../config/firebase';
 import { ref, onValue } from 'firebase/database';

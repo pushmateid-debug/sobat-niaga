@@ -9,7 +9,8 @@ import {
   onAuthStateChanged
 } from 'firebase/auth';
 import { ref, set, get, onValue, serverTimestamp } from 'firebase/database';
-import { Mail, Lock, User, Loader2 } from 'lucide-react';
+import { Mail, Lock, User } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import Swal from 'sweetalert2';
 
 const resolveSafeRedirect = (from) => {

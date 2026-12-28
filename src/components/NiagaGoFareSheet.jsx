@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronUp, X, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import Loader2 from './LoadingIndicator';
 import { formatRupiah } from '../utils/formatIdNumber';
 import './NiagaGoFareSheet.css';
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Swal from 'sweetalert2';
-import { Loader2 } from 'lucide-react';
+
+import Loader2 from '../components/LoadingIndicator';
 import { db } from '../config/firebase';
 import { ref, update } from 'firebase/database';
 import { useTheme } from '../context/ThemeContext';

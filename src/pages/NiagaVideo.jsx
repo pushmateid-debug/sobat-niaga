@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, memo, useMemo, useCallback } from 'react';
-import { Heart, MessageCircle, Share2, Store, Search, X, Radio, Volume2, VolumeX, Play, UserPlus, Send, Loader2, ArrowLeft, Users, Sparkles, ShoppingBag, ChevronRight, Check } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Store, Search, X, Radio, Volume2, VolumeX, Play, UserPlus, Send, ArrowLeft, Users, Sparkles, ShoppingBag, ChevronRight, Check } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { useTheme } from '../context/ThemeContext';
 import { dbFirestore, db, auth } from '../config/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, increment, addDoc, serverTimestamp, setDoc, where, getDoc, writeBatch, arrayUnion, arrayRemove } from 'firebase/firestore';

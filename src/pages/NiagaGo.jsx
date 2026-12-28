@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { 
-  Bike, MapPin, Navigation, Phone, User, Clock, Wallet, AlertCircle, Upload, Shield, CheckSquare, DollarSign, Star, FileText, X, MessageCircle,
-  Image as ImageIcon, LocateFixed, Globe, Layers, Loader2, Car, Download, Camera, Trash2, ArrowLeft, Eye, Utensils,
-  Share2, ChevronRight, ChevronDown, Award, TrendingUp, Calendar
-} from 'lucide-react';
+import { Bike, MapPin, Navigation, Phone, User, Clock, Wallet, AlertCircle, Upload, Shield, CheckSquare, DollarSign, Star, FileText, X, MessageCircle,
+  Image as ImageIcon, LocateFixed, Globe, Layers, Car, Download, Camera, Trash2, ArrowLeft, Eye, Utensils,
+  Share2, ChevronRight, ChevronDown, Award, TrendingUp, Calendar } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { useTheme } from '../context/ThemeContext';
 import Swal from 'sweetalert2';
 import { toPng } from 'html-to-image';

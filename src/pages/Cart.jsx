@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Trash2, Minus, Plus, ShoppingBag, TicketPercent, Loader2, ChevronLeft, ChevronRight, MapPin, NotebookPen } from 'lucide-react';
+import { Trash2, Minus, Plus, ShoppingBag, TicketPercent, ChevronLeft, ChevronRight, MapPin, NotebookPen } from 'lucide-react';
+import Loader2 from '../components/LoadingIndicator';
 import { db } from '../config/firebase';
 import { marketplaceApi } from '../utils/marketplaceApi';
 import { useFlashSale } from '../hooks/useFlashSale';
