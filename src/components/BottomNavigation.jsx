@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { Home, PlayCircle, MessageCircle, User } from 'lucide-react';
 import './BottomNavigation.css';
 
@@ -8,16 +8,118 @@ const tabs = [
   { id: 'chat', label: 'Chat', Icon: MessageCircle },
   { id: 'profile', label: 'Profil', Icon: User }
 ];
+const clamp = value => Math.max(0, Math.min(1, value));
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = t => t * t * (3 - 2 * t);
 
-/** Controlled mobile navigation. onChange receives home, video, chat or profile. */
 export default function BottomNavigation({ activeTab, onChange, dark = false }) {
+  const index = tabs.findIndex(tab => tab.id === activeTab);
+  const nav = useRef(null);
+  const shape = useRef(null);
+  const svg = useRef(null);
+  const ball = useRef(null);
   const buttons = useRef([]);
-  const activeIndex = tabs.findIndex(tab => tab.id === activeTab);
+  const width = useRef(320);
+  const frame = useRef(0);
+  const motion = useRef({
+    slot: Math.max(0, index) + .5, y: -2, depth: index < 0 ? 0 : 22,
+    sx: 1, sy: 1, alpha: index < 0 ? 0 : 1
+  });
 
-  const handleKeyDown = (event, index) => {
+  const paint = useCallback(() => {
+    const s = motion.current;
+    const w = width.current;
+    const x = Math.max(0, Math.min(w, w * s.slot / 4));
+    const r = Math.min(22, w / 12);
+    const left = Math.max(r, x - 38);
+    const right = Math.min(w - r, x + 38);
+    const d = Math.max(0, s.depth);
+    const path = 'M ' + r + ' 0 H ' + left
+      + ' C ' + mix(left, x, .48) + ' 0 ' + mix(left, x, .54) + ' ' + d + ' ' + x + ' ' + d
+      + ' C ' + mix(x, right, .46) + ' ' + d + ' ' + mix(x, right, .52) + ' 0 ' + right + ' 0'
+      + ' H ' + (w - r) + ' Q ' + w + ' 0 ' + w + ' ' + r
+      + ' V ' + (74 - r) + ' Q ' + w + ' 74 ' + (w - r) + ' 74'
+      + ' H ' + r + ' Q 0 74 0 ' + (74 - r) + ' V ' + r + ' Q 0 0 ' + r + ' 0 Z';
+    svg.current?.setAttribute('viewBox', '0 0 ' + w + ' 74');
+    shape.current?.setAttribute('d', path);
+    buttons.current.forEach((button, i) => {
+      const icon = button?.firstElementChild;
+      if (!icon) return;
+      const near = clamp(1 - Math.abs(s.slot - (i + .5)) / .48);
+      const landed = clamp(1 - Math.abs(s.y + 2) / 16);
+      icon.style.opacity = String(1 - near * landed * s.alpha);
+    });
+    if (ball.current) {
+      ball.current.style.transform = 'translate3d(' + (x - 22) + 'px,' + (s.y - 22) + 'px,0) scale(' + s.sx + ',' + s.sy + ')';
+      ball.current.style.opacity = String(s.alpha);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    const resize = () => {
+      const measured = nav.current?.getBoundingClientRect().width;
+      if (measured > 0) { width.current = measured; paint(); }
+    };
+    resize();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    if (nav.current) observer?.observe(nav.current);
+    window.addEventListener('resize', resize);
+    return () => { observer?.disconnect(); window.removeEventListener('resize', resize); cancelAnimationFrame(frame.current); };
+  }, [paint]);
+
+  useLayoutEffect(() => {
+    cancelAnimationFrame(frame.current);
+    const from = { ...motion.current };
+    const target = Math.max(0, index) + .5;
+    const visible = index >= 0 ? 1 : 0;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || (Math.abs(from.slot - target) < .001 && from.alpha === visible)) {
+      motion.current = { slot: target, y: -2, depth: visible * 22, sx: 1, sy: 1, alpha: visible };
+      paint();
+      return;
+    }
+    let start;
+    const animate = time => {
+      if (start === undefined) start = time;
+      const elapsed = time - start;
+      if (!visible || from.alpha < .01) {
+        const t = ease(clamp(elapsed / 180));
+        motion.current = { slot: target, y: -2, depth: visible * 22 * t, sx: 1, sy: 1, alpha: mix(from.alpha, visible, t) };
+        paint();
+        if (t < 1) frame.current = requestAnimationFrame(animate);
+        return;
+      }
+      const flight = clamp(elapsed / 480);
+      if (flight < 1) {
+        const t = ease(flight);
+        const arc = Math.sin(Math.PI * flight);
+        const distance = Math.abs(target - from.slot);
+        motion.current = {
+          slot: mix(from.slot, target, t),
+          y: mix(from.y, -2, t) - arc * Math.min(78, 48 + distance * 8),
+          depth: 22 * (1 - arc),
+          sx: mix(from.sx, 1, t), sy: mix(from.sy, 1, t), alpha: 1
+        };
+      } else {
+        const t = clamp((elapsed - 480) / 260);
+        const impact = Math.sin(t * Math.PI * 2.2) * Math.exp(-t * 4);
+        motion.current = { slot: target, y: -2 + 4 * impact, depth: 22 - 4 * impact,
+          sx: 1 + .34 * impact, sy: 1 - .34 * impact, alpha: 1 };
+        if (t === 1) motion.current = { slot: target, y: -2, depth: 22, sx: 1, sy: 1, alpha: 1 };
+        paint();
+        if (t === 1) return;
+      }
+      paint();
+      frame.current = requestAnimationFrame(animate);
+    };
+    frame.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame.current);
+  }, [index, paint]);
+
+  const handleKeyDown = (event, i) => {
     let next;
-    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-    else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+    if (event.key === 'ArrowRight') next = (i + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (i + tabs.length - 1) % tabs.length;
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = tabs.length - 1;
     else return;
@@ -25,29 +127,22 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
     buttons.current[next]?.focus();
     onChange(tabs[next].id);
   };
-
+  const ActiveIcon = index >= 0 ? tabs[index].Icon : null;
   return (
-    <nav className={`trengdi-bottom-nav ${dark ? 'trengdi-bottom-nav--dark' : ''}`} aria-label="Navigasi utama">
-      <div className="trengdi-bottom-nav__grid">
-        <span
-          aria-hidden="true"
-          className="trengdi-bottom-nav__indicator"
-          style={{ transform: `translate3d(${Math.max(0, activeIndex) * 100}%, 0, 0)`, opacity: activeIndex < 0 ? 0 : 1 }}
-        />
-        {tabs.map(({ id, label, Icon }, index) => (
-          <button
-            key={id}
-            ref={element => { buttons.current[index] = element; }}
-            type="button"
-            className="trengdi-bottom-nav__button"
-            aria-current={activeTab === id ? 'page' : undefined}
-            onClick={() => onChange(id)}
-            onKeyDown={event => handleKeyDown(event, index)}
-          >
-            <span className="trengdi-bottom-nav__content">
-              <Icon size={23} strokeWidth={activeTab === id ? 2.5 : 2} aria-hidden="true" />
-              <span>{label}</span>
-            </span>
+    <nav ref={nav} className={'trengdi-bottom-nav' + (dark ? ' trengdi-bottom-nav--dark' : '')} aria-label="Navigasi utama">
+      <svg ref={svg} className="trengdi-dock-shape" aria-hidden="true" preserveAspectRatio="none">
+        <path ref={shape} />
+      </svg>
+      <div ref={ball} className="trengdi-dock-ball" aria-hidden="true">
+        {ActiveIcon && <ActiveIcon size={23} strokeWidth={2.5} />}
+      </div>
+      <div className="trengdi-dock-grid">
+        {tabs.map(({ id, label, Icon }, i) => (
+          <button key={id} type="button" ref={el => { buttons.current[i] = el; }}
+            className="trengdi-dock-button" aria-current={index === i ? 'page' : undefined}
+            onClick={() => onChange(id)} onKeyDown={event => handleKeyDown(event, i)}>
+            <span className="trengdi-dock-icon"><Icon size={23} strokeWidth={2} aria-hidden="true" /></span>
+            <span className="trengdi-dock-label">{label}</span>
           </button>
         ))}
       </div>
