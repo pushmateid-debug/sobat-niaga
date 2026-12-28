@@ -1,6 +1,7 @@
 const { getDatabase } = require('firebase-admin/database');
 const { AppError: HttpsError } = require('./firebase');
-const { getFlashPrice, reservedFlashStock } = require('./flashSalePricing');
+const { getFlashPrice } = require('./flashSalePricing');
+const { reserveProduct } = require('./checkoutInventory');
 const { isAvailableProduct } = require('./productAvailability');
 async function releaseFlashReservations(database, orderId, items) {
   const productIds = [...new Set(items.filter(i => i.inventoryReserved).map(i => i.productId))];
@@ -56,31 +57,9 @@ const createFlashAwareOrder = async request => {
         throw new HttpsError('failed-precondition', 'Produk tidak tersedia untuk checkout.');
       }
       const quote = getFlashPrice({ ...product, id }, event);
-      const result = await productRef.transaction(current => {
-          if (!isAvailableProduct(current)) return;
-          const currentQuote = getFlashPrice({ ...current, id }, event);
-          const stock = Number(current.stock);
-          if (!Number.isSafeInteger(stock) || stock < quantity ||
-              currentQuote.sale?.id !== quote.sale?.id || currentQuote.price !== quote.price ||
-              stock < reservedFlashStock({ ...current, id }, event) ||
-              (quote.sale ? currentQuote.remaining < quantity : stock - reservedFlashStock({ ...current, id }, event) < quantity)) return;
-          return {
-            ...current,
-            stock: stock - quantity,
-            flashSaleUsage: {
-              ...(current.flashSaleUsage || {}),
-              ...(currentQuote.sale ? { [currentQuote.sale.id]: Number(current.flashSaleUsage?.[currentQuote.sale.id] || 0) + quantity } : {})
-            },
-            flashSaleReservations: {
-              ...(current.flashSaleReservations || {}),
-              [orderRef.key]: {
-                saleId: currentQuote.sale?.id || null,
-                quantity: Number(current.flashSaleReservations?.[orderRef.key]?.quantity || 0) + quantity
-              }
-            }
-          };
-      });
-      if (!result.committed) throw new HttpsError('failed-precondition', 'Stok atau kuota Flash Sale berubah. Periksa keranjang kembali.');
+      const result = await productRef.transaction(current =>
+        reserveProduct(current, { id, quantity, quote, event, orderId: orderRef.key }));
+      if (!result.committed || !result.snapshot.exists()) throw new HttpsError('failed-precondition', 'Stok atau kuota Flash Sale berubah. Periksa keranjang kembali.');
       reserved.push({ productId: id, inventoryReserved: true });
       items.push({
         ...row, id: cartId, productId: id, sellerId: product.sellerId,
@@ -115,7 +94,8 @@ const createFlashAwareOrder = async request => {
     });
     return { orderId: orderRef.key, sellerIds };
   } catch (error) {
-    await releaseFlashReservations(database, orderRef.key, reserved);
+    await releaseFlashReservations(database, orderRef.key, reserved)
+      .catch(releaseError => console.error('Gagal melepas reservasi stok:', releaseError.message));
     throw error;
   }
 };
