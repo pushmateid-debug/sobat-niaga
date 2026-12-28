@@ -34,7 +34,19 @@ export const getNiagaGoFare = (distanceKm) => {
   return null;
 };
 
-export const getOsrmRoute = async (start, end) => {
+export const NIAGA_GO_BOOST_STEP = 3000;
+
+export const getNiagaGoOrderFare = (order) => {
+  const distance = order.routeDistanceKm ?? order.distance;
+  if (distance == null || distance === '') return null;
+  const base = getNiagaGoFare(Number(distance));
+  const boost = Number(order.fareBoost ?? 0);
+  if (base == null || !Number.isSafeInteger(boost) || boost < 0 || boost % NIAGA_GO_BOOST_STEP !== 0) return null;
+  const total = base + boost;
+  return Number.isSafeInteger(total) ? total : null;
+};
+
+export const getOsrmRoute = async (start, end, { geometry = false } = {}) => {
   if (!start || !end ||
       start.lat == null || start.lng == null || end.lat == null || end.lng == null ||
       start.lat === '' || start.lng === '' || end.lat === '' || end.lng === '') {
@@ -54,7 +66,7 @@ export const getOsrmRoute = async (start, end) => {
   const timeout = setTimeout(() => controller.abort(), 8000);
 
   try {
-    const url = `${OSRM_ROUTE_URL}/${startLng},${startLat};${endLng},${endLat}?overview=false&steps=false`;
+    const url = `${OSRM_ROUTE_URL}/${startLng},${startLat};${endLng},${endLat}?overview=${geometry ? 'full' : 'false'}&geometries=geojson&alternatives=false&steps=false`;
     const response = await fetch(url, {
       headers: { Accept: 'application/json' },
       signal: controller.signal
@@ -70,7 +82,10 @@ export const getOsrmRoute = async (start, end) => {
 
     return {
       distanceKm: route.distance / 1000,
-      durationMinutes: Math.ceil(route.duration / 60)
+      durationMinutes: Math.ceil(route.duration / 60),
+      ...(geometry && Array.isArray(route.geometry?.coordinates) ? {
+        coordinates: route.geometry.coordinates.filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([lng, lat]) => [lat, lng])
+      } : {})
     };
   } catch (error) {
     // Fallback: Gunakan Haversine + multiplier 1.3 untuk estimasi jalan darat

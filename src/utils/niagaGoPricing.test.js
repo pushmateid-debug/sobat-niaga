@@ -1,4 +1,18 @@
-import { getNiagaGoFare, getOsrmRoute } from './niagaGoPricing';
+import { getNiagaGoFare, getNiagaGoOrderFare, getOsrmRoute } from './niagaGoPricing';
+
+describe('getNiagaGoOrderFare', () => {
+  test('includes passenger boosts in the offered fare', () => {
+    expect(getNiagaGoOrderFare({ routeDistanceKm: 6, fareBoost: 3000 })).toBe(15000);
+    expect(getNiagaGoOrderFare({ distance: 6 })).toBe(12000);
+  });
+
+  test('rejects invalid boosts and missing or manual distances', () => {
+    expect(getNiagaGoOrderFare({ distance: 6, fareBoost: -3000 })).toBeNull();
+    expect(getNiagaGoOrderFare({ distance: 6, fareBoost: 1000 })).toBeNull();
+    expect(getNiagaGoOrderFare({ distance: null })).toBeNull();
+    expect(getNiagaGoOrderFare({ distance: 31 })).toBeNull();
+  });
+});
 
 describe('getNiagaGoFare', () => {
   test.each([
@@ -65,6 +79,19 @@ describe('getOsrmRoute', () => {
   test('rejects invalid coordinates before requesting a route', async () => {
     await expect(getOsrmRoute(null, { lat: 1, lng: 2 })).rejects.toThrow('Koordinat');
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('returns road coordinates in map order when requested', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        code: 'Ok',
+        routes: [{ distance: 1000, duration: 120, geometry: { coordinates: [[2, 1], [3, 2]] } }]
+      })
+    });
+    const result = await getOsrmRoute({ lat: 1, lng: 2 }, { lat: 2, lng: 3 }, { geometry: true });
+    expect(result.coordinates).toEqual([[1, 2], [2, 3]]);
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('overview=full'), expect.anything());
   });
 
   test('falls back to Haversine estimate when OSRM route lookup fails', async () => {

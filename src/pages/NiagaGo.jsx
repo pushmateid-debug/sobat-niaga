@@ -18,7 +18,8 @@ import SmoothDriverMarker from '../components/SmoothDriverMarker';
 import { useSmoothDriverPosition, normalizeLatLng } from '../utils/driverMovement';
 import { useDriverRoutePath } from '../utils/driverRoute';
 import { MapModeToggle, SmartMapSearchBar, SmartOrderLocationInput } from '../components/NiagaGoMapControls';
-import { getNiagaGoFare, getOsrmRoute } from '../utils/niagaGoPricing';
+import { getNiagaGoFare, getNiagaGoOrderFare, NIAGA_GO_BOOST_STEP, getOsrmRoute } from '../utils/niagaGoPricing';
+import NiagaGoTripRoute from '../components/NiagaGoTripRoute';
 import { formatRupiah } from '../utils/formatIdNumber';
 import { MAP_PROVIDERS, calculateDistanceMeters, getSavedMapProvider, saveMapProvider } from '../utils/googleMaps';
 import { RED_PIN_ICON_URL, RED_PIN_WIDTH, RED_PIN_HEIGHT } from '../utils/mapPin';
@@ -780,7 +781,6 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   const [ktmFile, setKtmFile] = useState(null);
   const [isRegistering, setIsRegistering] = useState(false);
   const [latestReg, setLatestReg] = useState(null);
-  const [viewingRouteOrder, setViewingRouteOrder] = useState(null); // State untuk Driver lihat rute
   const [adminPaymentInfo, setAdminPaymentInfo] = useState(null); // Info Rekber Admin
   
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -2036,6 +2036,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         duration: estDuration,
         price: numericPrice,
         fareAmount: numericPrice,
+        fareBoost: 0,
         notes: notes.trim(),
         status: 'pending',
         createdAt: serverTimestamp(),
@@ -2079,6 +2080,47 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
   };
 
   // 2. Driver Mengirim Penawaran (Offer)
+  const handleBoostFare = async (order) => {
+    const currentFare = getNiagaGoOrderFare(order);
+    if (currentFare == null || Number(order.price) !== currentFare) {
+      await Swal.fire('Tarif belum tersedia', 'Tarif manual tidak dapat ditambah dengan tombol ini.', 'info');
+      return;
+    }
+    const nextFare = currentFare + NIAGA_GO_BOOST_STEP;
+    const confirmation = await Swal.fire({
+      title: 'Tambahkan argo?',
+      text: `${formatRupiah(currentFare)} menjadi ${formatRupiah(nextFare)}. Penawaran driver sebelumnya akan diperbarui.`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Tambahkan Rp 3.000',
+      cancelButtonText: 'Batal'
+    });
+    if (!confirmation.isConfirmed) return;
+    try {
+      await runFirestoreTransaction(dbFirestore, async (transaction) => {
+        const orderRef = doc(dbFirestore, 'ojek_orders', order.id);
+        const snapshot = await transaction.get(orderRef);
+        if (!snapshot.exists()) throw new Error('Pesanan tidak ditemukan.');
+        const current = snapshot.data();
+        if (current.userId !== userProfile?.uid || current.status !== 'pending' || current.type === 'food') {
+          throw new Error('Pesanan sudah tidak dapat diubah.');
+        }
+        if (current.searchExpiresAt && current.searchExpiresAt <= Date.now()) {
+          throw new Error('Waktu pencarian sudah habis.');
+        }
+        if (getNiagaGoOrderFare(current) !== currentFare || Number(current.price) !== currentFare) {
+          throw new Error('Tarif sudah berubah. Silakan coba lagi.');
+        }
+        const boost = Number(current.fareBoost ?? 0) + NIAGA_GO_BOOST_STEP;
+        if (!Number.isSafeInteger(nextFare) || !Number.isSafeInteger(boost)) throw new Error('Tarif tidak valid.');
+        transaction.update(orderRef, { price: nextFare, fareAmount: nextFare, fareBoost: boost, offers: [] });
+      });
+      await Swal.fire('Argo ditambahkan', `Harga yang ditawarkan sekarang ${formatRupiah(nextFare)}.`, 'success');
+    } catch (error) {
+      await Swal.fire('Gagal menambah argo', error.message, 'warning');
+    }
+  };
+
   const handleTakeOrder = async (order) => {
     if (takingOrderId) return;
     setTakingOrderId(order.id);
@@ -2100,7 +2142,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
 
       const routeDistanceKm = Number(order.routeDistanceKm ?? order.distance);
       const requiresManualQuote = !Number.isFinite(routeDistanceKm) || routeDistanceKm > 30;
-      let priceValue = getNiagaGoFare(routeDistanceKm);
+      let priceValue = getNiagaGoOrderFare(order);
       if (requiresManualQuote) {
         const { value: offeredPrice } = await Swal.fire({
           title: 'Konfirmasi Tarif Manual',
@@ -2158,7 +2200,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
           throw new Error('Waktu pencarian pesanan sudah habis.');
         }
         const currentDistanceKm = Number(currentOrder.routeDistanceKm ?? currentOrder.distance);
-        const expectedFare = getNiagaGoFare(currentDistanceKm);
+        const expectedFare = getNiagaGoOrderFare(currentOrder);
         const currentNeedsManualQuote = !Number.isFinite(currentDistanceKm) || currentDistanceKm > 30;
         if (!currentNeedsManualQuote && (expectedFare !== priceValue || currentOrder.price !== expectedFare)) {
           throw new Error('Tarif tetap pesanan berubah. Muat ulang sebelum mengirim penawaran.');
@@ -2466,7 +2508,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         }
         const routeDistanceKm = Number(currentOrder.routeDistanceKm ?? currentOrder.distance);
         const requiresManualQuote = !Number.isFinite(routeDistanceKm) || routeDistanceKm > 30;
-        const fixedFare = getNiagaGoFare(routeDistanceKm);
+        const fixedFare = getNiagaGoOrderFare(currentOrder);
         if (!requiresManualQuote && agreedPrice !== fixedFare) {
           throw new Error('Tarif tidak sesuai dengan jarak rute pesanan.');
         }
@@ -2591,7 +2633,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
             if (currentOrder.status === 'accepting' && currentOrder.selectedOfferId === selectedOfferId) {
               const routeDistanceKm = Number(currentOrder.routeDistanceKm ?? currentOrder.distance);
               const requiresManualQuote = !Number.isFinite(routeDistanceKm) || routeDistanceKm > 30;
-              const fixedFare = getNiagaGoFare(routeDistanceKm);
+              const fixedFare = getNiagaGoOrderFare(currentOrder);
               transaction.update(orderRef, {
                 status: 'pending',
                 selectedOfferId: null,
@@ -4509,8 +4551,6 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                       Tarif TrengdiGo: Rp {Number(price || 0).toLocaleString('id-ID')}
                     </p>
                   )}
-                  <p className="text-[10px] text-gray-500">Tarif memakai pembulatan jarak ke kilometer penuh berikutnya.</p>
-                  <p className="mt-2 text-[10px] text-gray-500">Jarak jalan dihitung oleh OSRM publik; koordinat rute dikirim ke layanan routing.</p>
                 </div>
               )}
 
@@ -4639,7 +4679,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                    'Selesai'}
                 </div>
 
-                <div className="flex items-start gap-3 mb-3">
+                {!(isDriverMode && order.status === 'pending' && order.type !== 'food') && <div className="flex items-start gap-3 mb-3">
                   <div className={`p-2 rounded-full ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
                     <User size={20} className="text-sky-500" />
                   </div>
@@ -4674,7 +4714,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   <div className={`ml-auto p-1.5 rounded-lg ${isDarkMode ? 'bg-slate-700 text-gray-300' : 'bg-gray-100 text-gray-600'}`}>
                     {order.vehicleType === 'mobil' ? <Car size={16} /> : <Bike size={16} />}
                   </div>
-                </div>
+                </div>}
 
                 <div className="space-y-2 mb-4">
                   <div className="flex items-center gap-2 text-sm">
@@ -4686,19 +4726,10 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>{order.type === 'food' ? (order.deliveryAddress || 'Lokasi Pembeli') : order.destination}</span>
                   </div>
                   {isDriverMode && order.status === 'pending' && order.type !== 'food' && (
-                    (() => {
-                      const location = driversLocations[userProfile?.uid];
-                      const pickupDistance = order.pickupCoords && location
-                        ? L.latLng(location.lat, location.lng).distanceTo(L.latLng(order.pickupCoords.lat, order.pickupCoords.lng)) / 1000
-                        : null;
-                      const pickupMinutes = pickupDistance == null ? null : Math.max(1, Math.ceil((pickupDistance / 20) * 60));
-                      return (
-                        <div className="text-xs text-gray-500 pl-6">
-                          Jemput: {pickupDistance == null ? 'jarak tidak tersedia' : `${pickupDistance.toFixed(1)} km · sekitar ${pickupMinutes} menit`}
-                          {order.distance != null && <span> · Rute penumpang: {order.distance} km</span>}
-                        </div>
-                      );
-                    })()
+                    <div className="text-xs text-gray-500 pl-6 flex flex-wrap gap-3">
+                      {order.distance != null && <span>Jarak rute: {order.distance} km</span>}
+                      {order.duration != null && <span>Estimasi tiba: {formatDuration(order.duration)}</span>}
+                    </div>
                   )}
                 </div>
 
@@ -4750,10 +4781,10 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     </div>
                   )}
                 
-                <div className="flex items-center gap-2 mb-3 text-xs font-medium text-gray-500 bg-gray-100 dark:bg-slate-700 w-fit px-2 py-1 rounded-lg">
+                {!(isDriverMode && order.status === 'pending' && order.type !== 'food') && <div className="flex items-center gap-2 mb-3 text-xs font-medium text-gray-500 bg-gray-100 dark:bg-slate-700 w-fit px-2 py-1 rounded-lg">
                   <Shield size={12} className="text-green-500" /> Rekber Aman (Admin)
                   {order.paymentMethod === 'saldo' && <span className="text-sky-600 font-bold">• Lunas via Saldo</span>}
-                </div>
+                </div>}
 
                 {order.type !== 'food' &&
                   order.driverId &&
@@ -4780,16 +4811,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                 {/* 0. STATUS PENDING: User Cari Driver */}
                 {!isDriverMode && ['pending', 'accepting'].includes(order.status) && order.type !== 'food' && (
                     <div className="flex flex-col gap-3 w-full mb-3">
-                        <TrackingMap
-                          driverId={null}
-                          pickupCoords={order.pickupCoords}
-                          status="pending"
-                          driversLocations={driversLocations}
-                          passengerVehicleType={order.vehicleType}
-                          mapProvider={mapProvider}
-                          onChangeMapProvider={handleChangeMapProvider}
-                          onGoogleMapError={handleGoogleMapError}
-                        />
+                        {order.pickupCoords && order.destCoords && <NiagaGoTripRoute order={order} />}
                         {order.status === 'pending' ? (
                           <p className="text-xs text-center text-gray-500 animate-pulse">
                             {order.searchExpiresAt && order.searchExpiresAt <= searchClock
@@ -4844,6 +4866,16 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                       ? `Rp ${Number(order.price ?? order.totalPrice).toLocaleString('id-ID')}`
                       : 'Menunggu konfirmasi tarif'}
                   </div>
+                  {!isDriverMode && order.type !== 'food' && order.status === 'pending' &&
+                    getNiagaGoOrderFare(order) != null && Number(order.price) === getNiagaGoOrderFare(order) && (
+                    <button
+                      type="button"
+                      onClick={() => handleBoostFare(order)}
+                      className="w-fit rounded-lg border border-sky-500 px-3 py-2 text-sm font-bold text-sky-600 dark:text-sky-400"
+                    >
+                      + Tambahkan Argo Rp 3.000
+                    </button>
+                  )}
                   
                   {/* --- LOGIKA TOMBOL BERDASARKAN STATUS --- */}
                   
@@ -4858,14 +4890,8 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                     </button>
                   )}
                   
-                  {/* Driver: Lihat Rute (Jika ada koordinat) */}
-                  {isDriverMode && order.status === 'pending' && order.pickupCoords && order.destCoords && (
-                    <button 
-                      onClick={() => setViewingRouteOrder(order)}
-                      className="text-sky-500 hover:text-sky-600 text-xs font-bold underline ml-2"
-                    >
-                      Lihat Rute
-                    </button>
+                  {isDriverMode && order.status === 'pending' && order.type !== 'food' && order.pickupCoords && order.destCoords && (
+                    <NiagaGoTripRoute order={order} />
                   )}
 
                   {/* 2. STATUS ACCEPTED: User Upload Bukti */}
@@ -5288,81 +5314,6 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
         </div>
         );
       })()}
-
-      {/* --- MODAL LIHAT RUTE (DRIVER) --- */}
-      {viewingRouteOrder && (
-        <div className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg h-[60vh] rounded-2xl overflow-hidden flex flex-col relative">
-            <div className="absolute top-4 left-4 z-[1000]">
-              <MapModeToggle mapProvider={mapProvider} onChangeProvider={handleChangeMapProvider} />
-            </div>
-            <button onClick={() => setViewingRouteOrder(null)} className="absolute top-4 right-4 z-[1000] bg-white text-gray-800 p-2 rounded-full shadow-lg hover:bg-gray-100"><X size={20}/></button>
-            
-            {mapProvider === MAP_PROVIDERS.GOOGLE ? (
-              <>
-                <NiagaGoGoogleMap
-                  bounds={[viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords]}
-                  isSatellite={isSatelliteMap}
-                  markers={[
-                    { position: viewingRouteOrder.pickupCoords, type: 'red-pin', popup: `Titik Jemput: ${viewingRouteOrder.pickup}` },
-                    { position: viewingRouteOrder.destCoords, type: 'red-pin', popup: `Tujuan: ${viewingRouteOrder.destination}` }
-                  ]}
-                  polyline={[viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords]}
-                  onError={handleGoogleMapError}
-                />
-                <button
-                  type="button"
-                  onClick={() => setIsSatelliteMap((prev) => !prev)}
-                  className="absolute top-16 right-4 z-[1000] bg-white p-2.5 rounded-full shadow-lg text-gray-600 hover:text-sky-600 hover:bg-gray-50 transition-all border border-gray-100"
-                  title={isSatelliteMap ? 'Mode Jalan' : 'Mode Satelit'}
-                >
-                  {isSatelliteMap ? <Layers size={20} /> : <Globe size={20} />}
-                </button>
-              </>
-            ) : (
-              <MapContainer 
-                bounds={L.latLngBounds([viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords])} 
-                style={{ height: '100%', width: '100%' }}
-              >
-                <MapLayerControl isSatellite={isSatelliteMap} onToggleSatellite={() => setIsSatelliteMap((prev) => !prev)} />
-                
-                {/* Marker Jemput — pin merah, ujung bawah tepat pada koordinat */}
-                <Marker position={viewingRouteOrder.pickupCoords} icon={redPinIcon}>
-                  <Popup>Titik Jemput: {viewingRouteOrder.pickup}</Popup>
-                </Marker>
-
-                {/* Marker Tujuan — pin merah, ujung bawah tepat pada koordinat */}
-                <Marker position={viewingRouteOrder.destCoords} icon={redPinIcon}>
-                  <Popup>Tujuan: {viewingRouteOrder.destination}</Popup>
-                </Marker>
-
-                {/* Garis Rute (Lurus) */}
-                <Polyline positions={[viewingRouteOrder.pickupCoords, viewingRouteOrder.destCoords]} color="blue" dashArray="10, 10" />
-              </MapContainer>
-            )}
-            
-            {/* Route Summary Card (Floating Bottom) */}
-            <div className="absolute bottom-6 left-4 right-4 z-[900] bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-gray-100 flex justify-between items-center">
-              <div>
-                <p className="text-[10px] text-gray-500 font-bold uppercase mb-1 flex items-center gap-1"><Navigation size={10}/> Estimasi Rute</p>
-                <div className="flex items-center gap-4">
-                    <div><p className="text-xs text-gray-400">Jarak</p><p className="text-sm font-bold text-gray-800">{viewingRouteOrder.distance || '-'} km</p></div>
-                    <div className="w-px h-6 bg-gray-200"></div>
-                    <div><p className="text-xs text-gray-400">Waktu</p><p className="text-sm font-bold text-sky-600">{formatDuration(viewingRouteOrder.duration)}</p></div>
-                </div>
-              </div>
-              <div className="text-right">
-                 <p className="text-xs text-gray-400">Tarif {viewingRouteOrder.vehicleType === 'mobil' ? 'Mobil' : 'Motor'}</p>
-                 <p className="text-lg font-bold text-green-600">
-                   {viewingRouteOrder.price != null && Number.isFinite(Number(viewingRouteOrder.price))
-                     ? `Rp ${Number(viewingRouteOrder.price).toLocaleString('id-ID')}`
-                     : 'Perlu konfirmasi'}
-                 </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* --- MODAL CHAT NIAGAGO --- */}
       {activeChat && (userProfile?.uid || auth.currentUser?.uid) && (
