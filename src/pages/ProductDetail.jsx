@@ -2,10 +2,9 @@ import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { X, Star, ShoppingCart, MessageCircle, Store, User, ShoppingBag, Check, Heart, Bookmark, Copy, Flag, ZoomIn, Send, ChevronRight, BadgeCheck, ArrowLeft, Share2 } from 'lucide-react';
+import { X, Star, ShoppingCart, MessageCircle, Store, User, ShoppingBag, Check, Heart, Bookmark, Copy, ZoomIn, Send, ChevronRight, BadgeCheck, ArrowLeft } from 'lucide-react';
 import Loader2 from '../components/LoadingIndicator';
 import TrengdiIcon from '../components/TrengdiIcons';
-import { Share } from 'lucide-react';
 import { db, dbFirestore, auth } from '../config/firebase';
 import { marketplaceApi } from '../utils/marketplaceApi';
 import ProductReviewEditor from '../components/ProductReviewEditor';
@@ -576,7 +575,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
         <button type="button" onClick={onBack} aria-label="Kembali" className="flex h-10 w-10 items-center justify-center rounded-full"><ArrowLeft size={21} /></button>
         <span className="text-base font-black tracking-tight text-white">Trengdi</span>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={handleShareOptions} aria-label="Bagikan produk" className="flex h-10 w-10 items-center justify-center rounded-full"><Share size={20} aria-hidden="true" /></button>
+          <button type="button" onClick={handleShareOptions} aria-label="Bagikan produk" className="flex h-10 w-10 items-center justify-center rounded-full"><TrengdiIcon name="share" size={20} /></button>
           <button type="button" onClick={() => onGoToCart?.()} aria-label={`Keranjang, ${cartCount} produk`} className="relative flex h-10 w-10 items-center justify-center rounded-full"><TrengdiIcon name="basket" size={22} />{cartCount > 0 && <span className="absolute right-0 top-0 min-w-4 rounded-full bg-cyan-400 px-1 text-[10px] font-bold leading-4 text-slate-950">{cartCount > 99 ? '99+' : cartCount}</span>}</button>
         </div>
       </header>}
@@ -908,7 +907,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                   title="Chat penjual"
                   className="flex min-h-8 w-[100px] items-center justify-center gap-1.5 rounded-lg border border-sky-500 px-1.5 text-[10px] font-bold leading-tight text-sky-500 transition hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
-                  <TrengdiIcon name="chat" size={14} /> Chat Penjual
+                  <TrengdiIcon name="sellerChat" size={14} /> Chat Penjual
                 </button>
                 </div>
               </div>
@@ -989,7 +988,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
 
         <div className="mt-6 border-t border-slate-200 pt-4 text-center">
           <button type="button" onClick={handleReportProduct} className="inline-flex items-center gap-2 font-semibold text-red-600 transition hover:text-red-700">
-            <Flag size={17} /> Laporkan Produk
+            <TrengdiIcon name="report" size={17} /> Laporkan Produk
           </button>
         </div>
       </section>

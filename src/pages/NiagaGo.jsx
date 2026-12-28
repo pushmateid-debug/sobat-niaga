@@ -3,6 +3,7 @@ import { Bike, MapPin, Navigation, Phone, User, Clock, Wallet, AlertCircle, Uplo
   Image as ImageIcon, LocateFixed, Globe, Layers, Car, Download, Camera, Trash2, ArrowLeft, Eye, Utensils,
   Share2, ChevronRight, ChevronDown, Award, TrendingUp, Calendar } from 'lucide-react';
 import Loader2 from '../components/LoadingIndicator';
+import TrengdiIcon from '../components/TrengdiIcons';
 import { useTheme } from '../context/ThemeContext';
 import Swal from 'sweetalert2';
 import { toPng } from 'html-to-image';
@@ -2781,11 +2782,13 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
       ? {
           uid: order.userId,
           name: order.userName || 'Penumpang',
+          phone: order.userPhone || '',
           photoURL: order.userPhotoURL || ''
         }
       : {
           uid: order.driverId,
           name: order.driverName || offer?.driverName || 'Driver TrengdiGo',
+          phone: order.driverPhone || '',
           photoURL: order.driverPhoto || offer?.driverPhoto || ''
         };
 
@@ -4356,7 +4359,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   driverService === 'ojek' ? (isDarkMode ? 'bg-sky-900/50 text-sky-300' : 'bg-sky-100 text-sky-600') : (isDarkMode ? 'text-gray-400 hover:bg-slate-700' : 'text-gray-500 hover:bg-gray-50')
                 }`}
               >
-                {activeVehicle === 'mobil' ? <Car size={14} /> : <Bike size={14} />}
+                <TrengdiIcon name={activeVehicle === 'mobil' ? 'car' : 'motor'} size={16} />
                 Ojek <span className="text-[10px] font-medium opacity-75">({activeVehicle === 'mobil' ? 'Mobil' : 'Motor'})</span>
               </button>
               <button
@@ -4507,7 +4510,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   onClick={() => setVehicleType('motor')}
                   className={`p-2 rounded-xl border flex flex-row justify-center items-center gap-2 transition-all ${vehicleType === 'motor' ? 'bg-sky-50 border-sky-500 text-sky-600 ring-1 ring-sky-500' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'}`}
                 >
-                  <Bike size={20} />
+                  <TrengdiIcon name="motor" size={20} />
                   <span className="text-xs font-bold">Motor</span>
                 </button>
                 <button
@@ -4515,7 +4518,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   onClick={() => setVehicleType('mobil')}
                   className={`p-2 rounded-xl border flex flex-row justify-center items-center gap-2 transition-all ${vehicleType === 'mobil' ? 'bg-sky-50 border-sky-500 text-sky-600 ring-1 ring-sky-500' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'}`}
                 >
-                  <Car size={20} />
+                  <TrengdiIcon name="car" size={20} />
                   <span className="text-xs font-bold">Mobil</span>
                 </button>
               </div>
@@ -4703,7 +4706,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                   </div>
                   {/* Vehicle Icon Badge */}
                   <div className={`ml-auto p-1.5 rounded-lg ${isDarkMode ? 'bg-slate-700 text-gray-300' : 'bg-gray-100 text-gray-600'}`}>
-                    {order.vehicleType === 'mobil' ? <Car size={16} /> : <Bike size={16} />}
+                    <TrengdiIcon name={order.vehicleType === 'mobil' ? 'car' : 'motor'} size={16} />
                   </div>
                 </div>}
 
@@ -5103,7 +5106,7 @@ const NiagaGo = ({ onOpenProfile, playCustomNotificationSound }) => {
                       onClick={() => handleEmergencyContact(order, 'driver')}
                       className="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2"
                     >
-                      <Phone size={16} /> Kontak Driver
+                      <TrengdiIcon name="call" size={16} /> Kontak Driver
                     </button>
                   )}
                 </div>

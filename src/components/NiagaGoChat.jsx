@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, ExternalLink, ImagePlus, MapPin, MessageCircle, Send, X } from 'lucide-react';
+import { Check, CheckCheck, ExternalLink, MapPin, MessageCircle, Send, X } from 'lucide-react';
 import Loader2 from './LoadingIndicator';
+import ChatAttachmentMenu from './ChatAttachmentMenu';
+import TrengdiIcon from './TrengdiIcons';
 import { onValue, push, ref, serverTimestamp, set, update } from 'firebase/database';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions, storage } from '../config/firebase';
@@ -23,7 +25,6 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
   const [isOptimizingImage, setIsOptimizingImage] = useState(false);
   const [error, setError] = useState('');
   const messagesEndRef = useRef(null);
-  const galleryInputRef = useRef(null);
   const roomPath = `niagago_chats/${orderId}`;
 
   useEffect(() => {
@@ -157,9 +158,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
     }
   };
 
-  const handleUploadImage = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  const handleUploadImage = async (file) => {
     if (!file) return;
     if (!CHAT_IMAGE_TYPES.has(file.type)) {
       setError('Gunakan gambar JPG, PNG, atau WebP.');
@@ -265,6 +264,11 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
             <h2 className="font-bold truncate">{partner?.name || 'Lawan bicara'}</h2>
             <p className="text-xs text-sky-100">TrengdiGo · Pesanan #{orderId.slice(-6)}</p>
           </div>
+          {partner?.phone && /^[+\d][\d\s()-]{5,24}$/.test(partner.phone) && (
+            <a href={`tel:${partner.phone.replace(/[^+\d]/g, '')}`} className="p-2 rounded-full hover:bg-white/20" aria-label="Telepon lawan chat">
+              <TrengdiIcon name="call" size={20} />
+            </a>
+          )}
           <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-white/20" aria-label="Tutup chat">
             <X size={20} />
           </button>
@@ -325,10 +329,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
         {isOptimizingImage && <p role="status" className="px-4 py-2 text-xs text-sky-600">Mengoptimasi gambar…</p>}
         {roomCanSend && canSend ? (
           <form onSubmit={handleSendText} className={`p-3 border-t flex items-center gap-2 ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-200'}`}>
-            <input ref={galleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleUploadImage} className="hidden" />
-            <button type="button" disabled={isSending} onClick={() => galleryInputRef.current?.click()} className="p-2 rounded-full text-sky-600 hover:bg-sky-50 dark:hover:bg-slate-800 disabled:opacity-50" aria-label="Kirim gambar / foto">
-              <ImagePlus size={20} />
-            </button>
+            <ChatAttachmentMenu onFile={handleUploadImage} disabled={isSending} dark={isDarkMode} />
             <button type="button" disabled={isSending} onClick={handleShareLocation} className="p-2 rounded-full text-sky-600 hover:bg-sky-50 dark:hover:bg-slate-800 disabled:opacity-50" aria-label="Bagikan lokasi">
               <MapPin size={20} />
             </button>

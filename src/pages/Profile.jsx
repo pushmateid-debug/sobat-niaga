@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import TrengdiIcon from '../components/TrengdiIcons';
 import { ArrowLeft, Camera, Save, User, Mail, Phone, AtSign, ShoppingBag, Moon, Sun, Wallet, PlusCircle, Info, ChevronRight, Store, AlertCircle, Star, Bike, MapPin, Smartphone, Download } from 'lucide-react';
 import Loader2 from '../components/LoadingIndicator';
 import { auth, db } from '../config/firebase';
@@ -20,6 +21,7 @@ const normalizePhoneNumber = (value) => {
 };
 
 const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashboard, onOpenAddress }) => {
+  const [showSettings, setShowSettings] = useState(false);
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
@@ -461,16 +463,22 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
             {/* Dashboard Seller / Mulai Jualan (Baris Menu) */}
             <button onClick={onViewSellerDashboard} className={`w-full py-3 border rounded-xl flex items-center justify-between px-4 transition-all ${isDarkMode ? 'bg-slate-700 border-slate-600 hover:bg-slate-600' : 'bg-white border-gray-200 hover:bg-gray-50'}`}>
                 <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>
-                  <Store size={18} className={isDarkMode ? 'text-sky-400' : 'text-sky-600'}/> 
+                  <TrengdiIcon name="store" size={18} className={isDarkMode ? 'text-sky-400' : 'text-sky-600'}/>
                   {user?.sellerInfo?.isVerifiedSeller ? 'Dashboard Seller' : 'Mulai Jualan (Toko Saya)'}
                 </span>
                 <ChevronRight size={16} className="text-gray-400" />
             </button>
 
+            <button type="button" onClick={() => setShowSettings(value => !value)} aria-expanded={showSettings}
+              className={`w-full py-3 mb-3 border rounded-xl flex items-center justify-between px-4 ${isDarkMode ? 'bg-slate-700 border-slate-600 text-gray-200' : 'bg-white border-gray-200 text-gray-700'}`}>
+              <span className="flex items-center gap-2 text-sm font-bold"><TrengdiIcon name="settings" size={18} className="text-sky-500" /> Pengaturan</span>
+              <ChevronRight size={16} className={showSettings ? 'rotate-90' : ''} />
+            </button>
+            {showSettings && <>
             {/* Tombol Dark Mode */}
             <button onClick={toggleTheme} className={`w-full py-3 mb-3 border rounded-xl flex items-center justify-between px-4 transition-all ${isDarkMode ? 'bg-slate-700 border-slate-600 hover:bg-slate-600' : 'bg-white border-gray-200 hover:bg-gray-50'}`}>
                 <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>
-                  {theme === 'dark' ? <Moon size={18} className="text-yellow-400"/> : <Sun size={18} className="text-orange-500"/>} 
+                  {theme === 'dark' ? <Moon size={18} className="text-yellow-400"/> : <Sun size={18} className="text-orange-500"/>}
                   Mode Tampilan
                 </span>
                 <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${isDarkMode ? 'bg-slate-600 text-slate-200' : 'bg-gray-200 text-gray-700'}`}>
@@ -478,6 +486,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
                 </span>
             </button>
 
+            </>}
             <button onClick={onViewHistory} className={`w-full py-3 border rounded-xl flex items-center justify-between px-4 transition-all ${isDarkMode ? 'bg-slate-700 border-slate-600 hover:bg-slate-600' : 'bg-white border-gray-200 hover:bg-gray-50'}`}>
                 <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}><ShoppingBag size={18} className={isDarkMode ? 'text-sky-400' : 'text-sky-600'}/> Riwayat Transaksi</span>
             </button>
@@ -485,7 +494,7 @@ const Profile = ({ user, onBack, onUpdateUser, onViewHistory, onViewSellerDashbo
             {/* Alamat Pengiriman Utama (tersimpan di profil) */}
             <div className={`w-full py-3 border rounded-xl px-4 ${isDarkMode ? 'bg-slate-700 border-slate-600' : 'bg-white border-gray-200'}`}>
               <div className="flex items-start justify-between gap-3">
-                <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}><MapPin size={18} className={isDarkMode ? 'text-sky-400 shrink-0' : 'text-sky-600 shrink-0'} /> Alamat Pengiriman</span>
+                <span className={`text-sm font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}><TrengdiIcon name="location" size={18} className={isDarkMode ? 'text-sky-400 shrink-0' : 'text-sky-600 shrink-0'} /> Alamat Pengiriman</span>
                 <button type="button" onClick={onOpenAddress} className="text-xs font-bold text-sky-500 shrink-0">{savedAddress ? 'Ubah Alamat' : 'Tambah Alamat'}</button>
               </div>
               {savedAddress ? (

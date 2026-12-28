@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import TrengdiIcon from '../components/TrengdiIcons';
 import { ArrowLeft, CreditCard, Upload, CheckCircle, Copy, Clock, ShieldCheck, ZoomIn, X, Banknote, Timer, ShieldAlert, Download, Sparkles, Wallet, AlertCircle, Truck, Instagram, MessageCircle } from 'lucide-react';
 import Loader2 from '../components/LoadingIndicator';
 import { db, auth } from '../config/firebase';
@@ -591,7 +592,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
               onClick={downloadReceiptImage}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-sky-600/25 active:scale-95 transition-all"
             >
-              <Download size={17} /> Simpan Gambar
+              <TrengdiIcon name="download" size={17} /> Simpan Gambar
             </button>
             <button
               onClick={() => {
@@ -651,9 +652,9 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
               { id: 'saldo', label: 'Saldo Profil', Icon: Wallet, hint: 'Bayar instan dari saldo' },
               { id: 'transfer', label: 'Transfer Bank', Icon: Banknote, hint: 'Ke rekening pusat Trengdi' },
               { id: 'qris', label: 'Scan QRIS', Icon: CreditCard, hint: 'Semua e-wallet & m-banking' }
-            ].map(({ id, label, Icon, hint }) => (
+            ].map(({ id, label, hint }) => (
               <button key={id} type="button" role="radio" aria-checked={paymentMethod === id} onClick={() => setPaymentMethod(id)} className={`w-full flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${paymentMethod === id ? (isDarkMode ? 'border-sky-500 bg-sky-900/30 text-sky-400' : 'border-sky-600 bg-sky-50 text-sky-700') : (isDarkMode ? 'border-slate-700 bg-slate-900/60 text-gray-400 hover:border-slate-600' : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300')}`}>
-                <Icon size={18} className="shrink-0" />
+                <TrengdiIcon name="payment" size={18} className="shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-bold leading-tight">{label}</span>
                   <span className="block text-[10px] opacity-70 leading-tight">{hint}</span>

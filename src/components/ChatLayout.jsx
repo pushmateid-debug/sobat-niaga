@@ -9,6 +9,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { reportClientSecurityEvent } from '../utils/securityTelemetry';
 import { detectMaliciousChatPattern } from '../utils/chatGuard';
 import TicketEscalationModal from './TicketEscalationModal';
+import TrengdiIcon from './TrengdiIcons';
+import ChatAttachmentMenu from './ChatAttachmentMenu';
+import { uploadToCloudinary } from '../utils/cloudinaryUpload';
 
 const numberWords = {
   satu: 1,
@@ -87,6 +90,7 @@ export const ChatLayout = ({
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [handoffNotice, setHandoffNotice] = useState('');
   const [inputText, setInputText] = useState('');
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sellerChatPartners, setSellerChatPartners] = useState([]);
   const [aiThinking, setAiThinking] = useState(false);
@@ -926,6 +930,35 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
     }
   };
 
+  const sendChatAttachment = async (file) => {
+    const config = getChatConfig();
+    if (!config.messagesPath || uploadingAttachment || !user?.uid) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      Swal.fire('Gambar tidak valid', 'Pilih JPG, PNG, atau WebP maksimal 5 MB.', 'warning');
+      return;
+    }
+    setUploadingAttachment(true);
+    try {
+      const imageUrl = await uploadToCloudinary(file, 'sobatniaga/reviews', 'image');
+      await push(ref(db, config.messagesPath), {
+        senderId: user.uid, senderName: user.displayName || 'Pengguna Trengdi',
+        sender: chatTab === 'human' ? 'user' : (isSellerView ? 'seller' : 'buyer'),
+        text: '[Gambar]', imageUrl, timestamp: serverTimestamp(), status: 'sent'
+      });
+      await update(ref(db, config.metaPath), {
+        lastMessageText: '[Gambar]', lastMessageTime: serverTimestamp(),
+        ...(chatTab === 'human' ? { hasUnreadAdmin: true } : {
+          sellerId: config.sellerId, buyerId: config.buyerId,
+          [isSellerView ? 'hasUnreadUser' : 'hasUnreadSeller']: true
+        })
+      });
+    } catch (error) {
+      Swal.fire('Gagal mengirim gambar', error.message || 'Coba lagi.', 'error');
+    } finally {
+      setUploadingAttachment(false);
+    }
+  };
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!inputText.trim()) return;
@@ -1093,7 +1126,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
         <button 
           onClick={() => { setChatTab('admin'); setChatSellerId(null); }}
           className={`flex items-center justify-center gap-1 py-3 border-b-2 transition-all ${chatTab === 'admin' ? 'border-sky-500 text-sky-600' : 'border-transparent text-gray-400'}`}
-                ><Sparkles size={14}/>Trengdi AI</button>
+                ><TrengdiIcon name="ai" size={16}/>Trengdi AI</button>
         <button 
           onClick={() => setChatTab('seller')}
           className={`flex items-center justify-center gap-1 py-3 border-b-2 transition-all ${chatTab === 'seller' ? 'border-sky-500 text-sky-600' : 'border-transparent text-gray-400'}`}
@@ -1101,7 +1134,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
         <button
           onClick={() => { setChatTab('human'); setChatSellerId(null); setIsTicketModalOpen(false); }}
           className={`flex items-center justify-center gap-1 py-3 border-b-2 transition-all ${chatTab === 'human' ? 'border-sky-500 text-sky-600' : 'border-transparent text-gray-400'}`}
-        ><Headset size={14}/>Chat Admin</button>
+        ><TrengdiIcon name="admin" size={16}/>Chat Admin</button>
       </div>
 
       {chatTab === 'admin' && (
@@ -1177,7 +1210,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
               chatTab === 'admin' ? (
                 <div className="flex flex-col items-center justify-center py-8 text-center px-2">
                   <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-sky-200/50 mb-4">
-                    <Sparkles size={26} />
+                    <TrengdiIcon name="ai" size={26} />
                   </div>
                   <p className={`font-bold text-sm mb-1 ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>Hai, saya Trengdi AI</p>
                   <p className="text-xs text-gray-400 max-w-[240px] mb-4">Pilih topik atau ketik pertanyaanmu tentang belanja dan penjualan.</p>
@@ -1195,7 +1228,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                 </div>
               ) : chatTab === 'human' ? (
                 <div className={`mx-auto max-w-xs py-14 text-center ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                  <Headset size={34} className="mx-auto mb-3 text-sky-500" />
+                  <TrengdiIcon name="admin" size={34} className="mx-auto mb-3 text-sky-500" />
                   <p className="text-sm font-bold">Chat langsung dengan tim admin</p>
                   <p className="mt-1 text-xs">Tulis pesan atau tanyakan perkembangan laporanmu.</p>
                 </div>
@@ -1211,7 +1244,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                 return (
                 <div key={msg.id} className={`flex gap-2 items-end ${isUserMessage ? 'justify-end' : 'justify-start'}`}>
                   {isAIMessage && (
-                    <div className="w-7 h-7 mb-1 rounded-full bg-gradient-to-br from-sky-400 to-indigo-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm"><Sparkles size={13} /></div>
+                    <div className="w-7 h-7 mb-1 rounded-full bg-gradient-to-br from-sky-400 to-indigo-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm"><TrengdiIcon name="ai" size={18} /></div>
                   )}
                   <div className={`${Array.isArray(msg.recommendedProducts) && msg.recommendedProducts.length > 0 ? 'w-full min-w-0 max-w-full' : 'max-w-[80%]'} p-3 rounded-2xl text-sm shadow-sm whitespace-pre-wrap ${
                     isUserMessage 
@@ -1229,6 +1262,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                         <ChevronRight size={15} className="self-center text-gray-400" />
                       </button>
                     )}
+                    {msg.imageUrl && <img src={msg.imageUrl} alt="Lampiran chat" loading="lazy" className="mb-2 max-h-64 max-w-full rounded-lg object-contain" />}
                     <div className="text-[13px] leading-6 break-words">
                       {cleanAIText(msg.text).split(/\n\n+/).filter(Boolean).map((paragraph, index) => (
                         <p key={`${msg.id}-paragraph-${index}`} className="mb-2 last:mb-0">
@@ -1339,7 +1373,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                 <p className={`text-xs font-bold ${isDarkMode ? 'text-sky-200' : 'text-sky-900'}`}>Mau teruskan ini ke tim admin?</p>
                 <p className={`mt-1 line-clamp-2 text-[11px] ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>{ticketSuggestion.summary}</p>
                 <button type="button" onClick={() => setIsTicketModalOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-sky-700">
-                  <Headset size={14}/> Hubungkan ke Admin
+                  <TrengdiIcon name="admin" size={16}/> Hubungkan ke Admin
                 </button>
               </div>
             )}
@@ -1347,7 +1381,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
             {aiThinking && chatTab === 'admin' && (
               <div role="status" aria-live="polite" aria-label="Trengdi AI sedang menyiapkan jawaban" className="flex animate-in fade-in slide-in-from-bottom-1 items-end gap-2 duration-300">
                 <div className="trengdi-ai-orb mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 text-white shadow-md shadow-sky-500/20">
-                  <Sparkles size={15} className="trengdi-ai-sparkle" />
+                  <TrengdiIcon name="ai" size={18} />
                 </div>
                 <div className={`trengdi-ai-bubble relative max-w-[82%] overflow-hidden rounded-2xl rounded-bl-md border px-3.5 py-2.5 shadow-sm ${isDarkMode ? 'border-slate-700 bg-slate-800/95 text-slate-200' : 'border-slate-100 bg-white text-slate-700'}`}>
                   <div className="flex items-center gap-2">
@@ -1410,6 +1444,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
             <div className="hidden" />
           )}
           <div className="flex gap-2 w-full">
+          {chatTab !== 'admin' && <ChatAttachmentMenu onFile={sendChatAttachment} disabled={uploadingAttachment} dark={isDarkMode} />}
           <input 
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
