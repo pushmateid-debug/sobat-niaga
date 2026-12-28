@@ -45,6 +45,8 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  box-sizing: border-box;
+  padding: 0 var(--dock-inset, 28px);
   height: 100%;
 }
 .trengdi-dock-button {

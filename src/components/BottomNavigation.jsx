@@ -12,6 +12,11 @@ const REST_Y = 14;
 const BALL_RADIUS = 20;
 const NOTCH = 38;
 const DOCK_HEIGHT = 64;
+const NOTCH_HALF_WIDTH = 44;
+const getDockInset = w => {
+  const corner = Math.min(20, w / 14);
+  return Math.min(w / 6, Math.max(0, (corner + NOTCH_HALF_WIDTH - w / 8) / .75) + 4);
+};
 const clamp = value => Math.max(0, Math.min(1, value));
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
@@ -34,10 +39,11 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
   const paint = useCallback(() => {
     const s = motion.current;
     const w = width.current;
-    const x = Math.max(0, Math.min(w, w * s.slot / 4));
+    const inset = getDockInset(w);
+    const x = Math.max(0, Math.min(w, inset + (w - 2 * inset) * s.slot / 4));
     const r = Math.min(20, w / 14);
-    const left = Math.max(r, x - 44);
-    const right = Math.min(w - r, x + 44);
+    const left = Math.max(r, x - NOTCH_HALF_WIDTH);
+    const right = Math.min(w - r, x + NOTCH_HALF_WIDTH);
     const d = Math.max(0, s.depth);
     const path = 'M ' + r + ' 0 H ' + left
       + ' C ' + mix(left, x, .48) + ' 0 ' + mix(left, x, .54) + ' ' + d + ' ' + x + ' ' + d
@@ -65,7 +71,11 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
   useLayoutEffect(() => {
     const resize = () => {
       const measured = nav.current?.getBoundingClientRect().width;
-      if (measured > 0) { width.current = measured; paint(); }
+      if (measured > 0) {
+        width.current = measured;
+        nav.current.style.setProperty("--dock-inset", getDockInset(measured) + "px");
+        paint();
+      }
     };
     resize();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
