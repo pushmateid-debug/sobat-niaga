@@ -60,6 +60,7 @@
 }
 .trengdi-dock-icon { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; height: 24px; }
 .trengdi-dock-white-icon { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
+.trengdi-dock-icon svg, .trengdi-dock-white-icon svg { width: 27px; height: 27px; display: block; }
 .trengdi-dock-label { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
 .trengdi-dock-button[aria-current="page"] .trengdi-dock-label { color: #c2410c; }
 .trengdi-bottom-nav--dark .trengdi-dock-button[aria-current="page"] .trengdi-dock-label { color: #fdba74; }
