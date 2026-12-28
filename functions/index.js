@@ -912,7 +912,6 @@ const updateSellerOrderStatus = onCall({ region: 'asia-southeast1' }, async (req
 });
 
 module.exports = {
-  ...require('./flashCheckout'),
   createAiTicket,
   updateAiTicket,
   saveAiKnowledgeDraft,

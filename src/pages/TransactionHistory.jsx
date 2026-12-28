@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Package, Clock, CheckCircle, Truck, XCircle, ShoppingBag, Video, ShieldAlert, Trash2, Star, Upload, X, PlayCircle, MessageCircle, Wrench, AlertTriangle, Copy, ChefHat, Bike, Home, MapPin, Utensils } from 'lucide-react';
+import { ArrowLeft, Package, Clock, CheckCircle, Truck, XCircle, ShoppingBag, ShieldAlert, Trash2, Star, Upload, X, MessageCircle, Wrench, AlertTriangle, Copy, ChefHat, Bike, Home, MapPin, Utensils } from 'lucide-react';
 import { db } from '../config/firebase';
+import { marketplaceApi } from '../utils/marketplaceApi';
+import ProductReviewEditor from '../components/ProductReviewEditor';
 import { ref, onValue, query, orderByChild, equalTo, update, get, push, set, runTransaction } from 'firebase/database';
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
-import { uploadToCloudinary as uploadCloudinaryFile } from '../utils/cloudinaryUpload';
 
 // Helper: Hitung Biaya Admin (Logic Math.min)
 const calculateAdminFee = (amount) => {
@@ -15,6 +16,13 @@ const calculateAdminFee = (amount) => {
 const isNiagaFoodItem = (item) => ['niaga food', 'trengdi food'].includes(String(item?.category || '').trim().toLowerCase());
 const isNiagaFood = (order) => order?.orderType === 'food' || order?.type === 'food' ||
   (Array.isArray(order.items) ? order.items : Object.values(order.items || {})).some(isNiagaFoodItem);
+
+const isReviewWindowOpen = (order, now = Date.now()) => {
+  if (order?.status !== 'completed' || order.settlementStatus !== 'completed') return false;
+  const value = order.completedAt;
+  const completedAt = typeof value === 'number' ? value : new Date(value || '').getTime();
+  return Number.isFinite(completedAt) && completedAt > 0 && now >= completedAt && now - completedAt <= 14 * 24 * 60 * 60 * 1000;
+};
 
 const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 'products', highlightOrderId }) => {
   const { theme } = useTheme();
@@ -43,8 +51,6 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
   // State Review Modal
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [selectedOrderForReview, setSelectedOrderForReview] = useState(null);
-  const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '', videoFile: null, videoPreview: null });
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const pendingOrderCompletions = useRef(new Set());
   const attemptedAutoCompletions = useRef(new Set());
   // Efek Pindah Tab Otomatis
@@ -108,13 +114,6 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
     }
   }, [user]);
 
-  // Fungsi Upload ke Cloudinary (Reused)
-  const uploadToCloudinary = async (file) => {
-    const type = file.type.startsWith('video/') ? 'video' : 'image';
-    const secureUrl = await uploadCloudinaryFile(file, 'sobatniaga/reviews', type);
-    return secureUrl;
-  };
-
   const handleCopyResi = (resi) => {
     navigator.clipboard.writeText(resi);
     Swal.fire({
@@ -130,94 +129,19 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
   };
 
   const handleOpenReviewModal = (order) => {
+    if (!isReviewWindowOpen(order)) {
+      Swal.fire('Ulasan Tidak Tersedia', 'Ulasan hanya tersedia selama 14 hari setelah pesanan selesai.', 'info');
+      return;
+    }
     setSelectedOrderForReview(order);
-    setReviewForm({ rating: 5, comment: '', videoFile: null, videoPreview: null });
     setIsReviewModalOpen(true);
   };
 
-  const handleSubmitReview = async () => {
-    if (!reviewForm.comment) {
-        Swal.fire('Isi Komentar', 'Ceritakan pengalamanmu sedikit ya.', 'warning');
-        return;
-    }
-
-    setIsSubmittingReview(true);
-    try {
-        let videoUrl = '';
-        if (reviewForm.videoFile) {
-            videoUrl = await uploadToCloudinary(reviewForm.videoFile);
-        }
-
-        const items = Array.isArray(selectedOrderForReview.items) ? selectedOrderForReview.items : Object.values(selectedOrderForReview.items || {});
-        
-        // Loop setiap item dalam order untuk memberikan ulasan (Simplifikasi: 1 Review per Order untuk semua item, atau ambil item pertama)
-        // Idealnya review per produk, tapi untuk MVP kita ambil produk pertama atau loop.
-        // Disini kita akan update rating produk untuk setiap item yang ada di order.
-        
-        for (const item of items) {
-            // 1. Simpan Review ke Database
-            // FIX: Pastikan productId ada. Jika tidak, coba gunakan item.id (tapi ini berisiko jika item.id adalah cart ID)
-            const targetProductId = item.productId || item.id;
-            
-            if (!targetProductId) {
-                console.error("Product ID not found for item:", item);
-                continue; 
-            }
-
-            const reviewData = {
-                orderId: selectedOrderForReview.id,
-                productId: targetProductId,
-                productName: item.name,
-                buyerId: user.uid,
-                buyerName: user.displayName || 'Pembeli',
-                buyerPhoto: user.photoURL || '',
-                rating: reviewForm.rating,
-                comment: reviewForm.comment,
-                videoUrl: videoUrl,
-                createdAt: new Date().toISOString()
-            };
-            await push(ref(db, 'reviews'), reviewData);
-
-            // 2. Update Rating Produk (Real-time Average)
-            const productRef = ref(db, `products/${targetProductId}`);
-            const productSnap = await get(productRef);
-            if (productSnap.exists()) {
-                const pData = productSnap.val();
-                // Jika belum ada reviewCount, anggap rating awal (4.8) sebagai placeholder dan jangan dihitung
-                const currentRating = pData.reviewCount ? (pData.rating || 0) : 0;
-                const currentCount = pData.reviewCount || 0;
-                
-                // Rumus Average Baru
-                const newCount = currentCount + 1;
-                const newRating = ((currentRating * currentCount) + reviewForm.rating) / newCount;
-                
-                await update(productRef, {
-                    rating: parseFloat(newRating.toFixed(1)),
-                    reviewCount: newCount
-                });
-            }
-        }
-
-        // 3. Tandai Order Sudah Direview
-        await update(ref(db, `orders/${selectedOrderForReview.id}`), { isReviewed: true });
-
-        // 4. Bonus Poin jika ada Video
-        if (videoUrl) {
-            const userRef = ref(db, `users/${user.uid}`);
-            const userSnap = await get(userRef);
-            const currentPoints = userSnap.val()?.points || 0;
-            await update(userRef, { points: currentPoints + 5 });
-            Swal.fire('Review Terkirim!', 'Terima kasih! Kamu dapat +5 Poin karena upload video.', 'success');
-        } else {
-            Swal.fire('Review Terkirim!', 'Terima kasih atas ulasanmu.', 'success');
-        }
-
-        setIsReviewModalOpen(false);
-    } catch (error) {
-        Swal.fire('Error', error.message, 'error');
-    } finally {
-        setIsSubmittingReview(false);
-    }
+  const handleSubmitReview = async (reviews, courierRating) => {
+    if (!isReviewWindowOpen(selectedOrderForReview)) throw new Error('Batas ulasan sudah berakhir.');
+    await marketplaceApi('submitProductReviews', { orderId: selectedOrderForReview.id, reviews, courierRating });
+    setIsReviewModalOpen(false);
+    Swal.fire('Ulasan terkirim', 'Terima kasih atas ulasanmu.', 'success');
   };
 
   // Logic Inti Penyelesaian Pesanan (Dipisah biar bisa dipanggil Auto-Update)
@@ -834,7 +758,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
                 )}
 
                 {order.status === 'completed' && order.settlementStatus === 'completed' && !order.isReviewed && (
-                    <button onClick={() => handleOpenReviewModal(order)} className={`px-4 py-2 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 ${isDarkMode ? 'bg-yellow-600 hover:bg-yellow-700 shadow-none' : 'bg-yellow-500 hover:bg-yellow-600 shadow-sm shadow-yellow-200'}`}>
+                    <button disabled={!isReviewWindowOpen(order)} title={!isReviewWindowOpen(order) ? 'Batas ulasan 14 hari atau tanggal selesai belum tersedia' : 'Beri ulasan'} onClick={() => handleOpenReviewModal(order)} className={`px-4 py-2 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 ${isDarkMode ? 'bg-yellow-600 hover:bg-yellow-700 shadow-none' : 'bg-yellow-500 hover:bg-yellow-600 shadow-sm shadow-yellow-200'}`}>
                         <Star size={14} /> Beri Ulasan
                     </button>
                 )}
@@ -870,69 +794,12 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
         )}
       </div>
 
-      {/* Modal Beri Ulasan */}
-      {isReviewModalOpen && (
-        <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
-                <button onClick={() => setIsReviewModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><X size={24} /></button>
-                
-                <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100 mb-1 text-center">Beri Ulasan Produk</h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 text-center mb-6">Bagikan pengalamanmu dan dapatkan poin!</p>
-
-                {/* Star Rating */}
-                <div className="flex justify-center gap-2 mb-6">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                        <button 
-                            key={star} 
-                            onClick={() => setReviewForm({ ...reviewForm, rating: star })}
-                            className="transition-transform hover:scale-110 focus:outline-none"
-                        >
-                            <Star 
-                                size={32} 
-                                className={`${star <= reviewForm.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 dark:text-slate-600'} transition-colors`} 
-                            />
-                        </button>
-                    ))}
-                </div>
-
-                {/* Comment */}
-                <div className="mb-4">
-                    <label className="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">Komentar</label>
-                    <textarea 
-                        value={reviewForm.comment}
-                        onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-slate-600 bg-transparent dark:text-gray-100 focus:border-sky-500 outline-none text-sm resize-none"
-                        rows="3"
-                        placeholder="Barangnya bagus, pengiriman cepat..."
-                    ></textarea>
-                </div>
-
-                {/* Video Upload */}
-                <div className="mb-6">
-                    <label className="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2 flex justify-between">
-                        <span>Video Unboxing (Opsional)</span>
-                        <span className="text-green-600 text-xs bg-green-50 px-2 py-0.5 rounded-full">+5 Poin</span>
-                    </label>
-                    <div className="border-2 border-dashed border-gray-300 dark:border-slate-600 rounded-xl p-4 flex flex-col items-center justify-center text-gray-400 hover:border-sky-500 hover:bg-sky-50 dark:hover:bg-slate-700 transition-all cursor-pointer relative h-32 bg-gray-50 dark:bg-slate-700/50">
-                        <input type="file" accept="video/*" onChange={(e) => {
-                            if(e.target.files[0]) setReviewForm({...reviewForm, videoFile: e.target.files[0], videoPreview: URL.createObjectURL(e.target.files[0])});
-                        }} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
-                        {reviewForm.videoPreview ? (
-                            <video src={reviewForm.videoPreview} className="w-full h-full object-cover rounded-lg" controls />
-                        ) : (
-                            <div className="flex flex-col items-center">
-                                <Video size={24} className="mb-2 text-sky-600" />
-                                <span className="text-xs font-bold">Upload Video</span>
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                <button onClick={handleSubmitReview} disabled={isSubmittingReview} className="w-full py-3 rounded-xl font-bold text-white bg-sky-600 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-600 shadow-lg shadow-sky-200 dark:shadow-none transition-all flex items-center justify-center gap-2">
-                    {isSubmittingReview ? 'Mengirim...' : 'Kirim Ulasan'}
-                </button>
-            </div>
-        </div>
+      {isReviewModalOpen && selectedOrderForReview && (
+        <ProductReviewEditor
+          items={Array.isArray(selectedOrderForReview.items) ? selectedOrderForReview.items : Object.values(selectedOrderForReview.items || {})}
+          onClose={() => setIsReviewModalOpen(false)}
+          onSubmit={handleSubmitReview}
+        />
       )}
     </div>
   );

@@ -81,6 +81,10 @@ const getCachedHomeProduct = (product) => ({
   storeAddress: product.storeAddress || '',
   location: product.location || '',
   rating: product.rating || '',
+  reviewCount: product.reviewCount || 0,
+  isRecommended: product.isRecommended,
+  reviewSearchWeight: product.reviewSearchWeight,
+  reviewRecommendationEligible: product.reviewRecommendationEligible,
   sold: product.sold || product.soldCount || 0,
   stock: product.stock,
   createdAt: product.createdAt,
@@ -259,6 +263,17 @@ const Home = ({ initialView = 'home' }) => {
   const [historyTab, setHistoryTab] = useState('waiting_payment');
   const [historyMainTab, setHistoryMainTab] = useState('products');
   const [highlightOrderId, setHighlightOrderId] = useState(null);
+  const [sellerReviewAction, setSellerReviewAction] = useState(null);
+  useEffect(() => {
+    if (!user?.uid) return;
+    const url = new URL(window.location.href);
+    const tab = url.searchParams.get('sellerReviewTab');
+    if (!['reviews', 'product_list'].includes(tab)) return;
+    setSellerReviewAction({ tab, productId: url.searchParams.get('productId'), reviewId: url.searchParams.get('reviewId') });
+    setCurrentViewState('dashboard-seller');
+    ['sellerReviewTab', 'productId', 'reviewId'].forEach(key => url.searchParams.delete(key));
+    window.history.replaceState(window.history.state, '', url.toString());
+  }, [user?.uid]);
   const [bannerImages, setBannerImages] = useState(readCachedBanners); // State buat nampung URL banner dari database
   const [hasLoadedBanners, setHasLoadedBanners] = useState(() => Object.keys(readCachedBanners()).length > 0);
   const niagaGoMascotUrl = optimizeCloudinaryImage(bannerImages?.niagago_mascot);
@@ -1123,6 +1138,21 @@ const Home = ({ initialView = 'home' }) => {
       update(ref(db, `notifications/${notif.id}`), { status: 'read' });
     }
 
+    if (notif.type === 'product-review') {
+      setIsNotificationOpen(false);
+      Swal.fire({
+        title: notif.title, text: notif.message, confirmButtonText: notif.actionLabel || 'Buka dashboard',
+        showCancelButton: true, cancelButtonText: 'Tutup',
+        didOpen: () => { const content = Swal.getHtmlContainer(); if (content) content.style.whiteSpace = 'pre-line'; }
+      }).then(result => {
+        if (result.isConfirmed) {
+          setSellerReviewAction({ tab: notif.targetTab, productId: notif.productId, reviewId: notif.reviewId });
+          startTransition(() => setCurrentView('dashboard-seller'));
+        }
+      });
+      return;
+    }
+
     if (notif.adminTab) {
       try { localStorage.setItem('adminDashboardInitialTab', notif.adminTab); } catch (error) { /* tab selection is a convenience only */ }
     }
@@ -1352,7 +1382,7 @@ const Home = ({ initialView = 'home' }) => {
         />
       );
       case 'address': return <Address user={user} onBack={() => startTransition(() => setCurrentView(previousView && previousView !== 'address' ? previousView : 'home'))} />;
-      case 'dashboard-seller': return user?.uid ? <DashboardSeller user={user} onBack={() => startTransition(() => setCurrentView('home'))} playCustomNotificationSound={playCustomNotificationSound} onViewInbox={() => startTransition(() => setCurrentView('seller-inbox'))} /> : null;
+      case 'dashboard-seller': return user?.uid ? <DashboardSeller reviewAction={sellerReviewAction} user={user} onBack={() => startTransition(() => { setSellerReviewAction(null); setCurrentView('home'); })} playCustomNotificationSound={playCustomNotificationSound} onViewInbox={() => startTransition(() => setCurrentView('seller-inbox'))} /> : null;
       case 'search-page': return (
         <SearchPage 
           onBack={() => startTransition(() => setCurrentView('home'))} 

@@ -10,6 +10,7 @@
     "cropperjs": "^1.7.0",
     "file-type": "^16.5.4",
     "firebase": "^10.8.0",
+    "firebase-admin": "^13.10.0",
     "html-to-image": "^1.11.13",
     "html5-qrcode": "^2.3.8",
     "leaflet": "^1.9.4",

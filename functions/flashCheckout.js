@@ -2,6 +2,8 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onValueWritten } = require('firebase-functions/v2/database');
 const { getDatabase } = require('firebase-admin/database');
 const { getFlashPrice, reservedFlashStock } = require('./flashSalePricing');
+const isAvailableProduct = product => Boolean(product) && product.isActive !== false &&
+  !product.reviewSuspended && (!product.moderationStatus || product.moderationStatus === 'approved');
 
 const region = 'asia-southeast1';
 
@@ -26,7 +28,7 @@ async function releaseFlashReservations(database, orderId, items) {
 
 const createFlashAwareOrder = onCall({ region }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Silakan masuk terlebih dahulu.');
-  const { cartIds, voucherCode, deliveryAddress, note, expectedTotal } = request.data || {};
+  const { cartIds, voucherCode, deliveryAddress, note, expectedTotal, deliverySlot, batchId, deliveryLocation, foodDeliveryAddress } = request.data || {};
   if (!Array.isArray(cartIds) || !cartIds.length || cartIds.length > 100 ||
       cartIds.some(id => typeof id !== 'string' || !id || /[.#$\[\]\/]/.test(id)) ||
       new Set(cartIds).size !== cartIds.length) {
@@ -55,12 +57,12 @@ const createFlashAwareOrder = onCall({ region }, async request => {
       const productRef = database.ref('products/' + id);
       const productSnapshot = await productRef.get();
       const product = productSnapshot.val();
-      if (!product || !product.sellerId || product.sellerId === uid) {
+      if (!isAvailableProduct(product) || !product.sellerId || product.sellerId === uid) {
         throw new HttpsError('failed-precondition', 'Produk tidak tersedia untuk checkout.');
       }
       const quote = getFlashPrice({ ...product, id }, event);
       const result = await productRef.transaction(current => {
-          if (!current) return;
+          if (!isAvailableProduct(current)) return;
           const currentQuote = getFlashPrice({ ...current, id }, event);
           const stock = Number(current.stock);
           if (!Number.isSafeInteger(stock) || stock < quantity ||
@@ -104,6 +106,11 @@ const createFlashAwareOrder = onCall({ region }, async request => {
     const sellerIds = [...new Set(items.map(i => i.sellerId))];
     await orderRef.set({
       buyerId: uid, buyerName: request.auth.token.name || '', items, deliveryFee,
+      orderType: items.some(i => i.category === 'Niaga Food') ? 'food' : 'product',
+      ...(items.some(i => i.category === 'Niaga Food') ? {
+        deliverySlot: deliverySlot || null, batchId: batchId || null,
+        deliveryLocation: deliveryLocation || null, foodDeliveryAddress: foodDeliveryAddress || null
+      } : {}),
       deliveryAddress: deliveryAddress || null, note: note || '', totalPrice,
       appliedVoucher: voucherAmount ? { code: voucherCode, amount: voucherAmount, itemId: voucherItem.id } : null,
       involvedSellerIds: sellerIds, sellerAccess: Object.fromEntries(sellerIds.map(id => [id, true])),
@@ -118,6 +125,29 @@ const createFlashAwareOrder = onCall({ region }, async request => {
   }
 });
 
+const checkOrderProductAvailability = onCall({ region }, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Silakan masuk terlebih dahulu.');
+  const orderId = request.data?.orderId;
+  if (typeof orderId !== 'string' || !orderId || /[.#$\[\]\/]/.test(orderId)) {
+    throw new HttpsError('invalid-argument', 'Pesanan tidak valid.');
+  }
+  const database = getDatabase();
+  const order = (await database.ref('orders/' + orderId).get()).val();
+  if (!order || order.buyerId !== request.auth.uid) throw new HttpsError('not-found', 'Pesanan tidak ditemukan.');
+  const items = Array.isArray(order.items) ? order.items : Object.values(order.items || {});
+  for (const item of items) {
+    const id = item.productId || item.id;
+    if (typeof id !== 'string' || !id || /[.#$\[\]\/]/.test(id)) {
+      throw new HttpsError('failed-precondition', 'Produk pada pesanan tidak tersedia.');
+    }
+    const product = (await database.ref('products/' + id).get()).val();
+    if (!isAvailableProduct(product)) {
+      throw new HttpsError('failed-precondition', (item.name || 'Produk') + ' sedang tidak tersedia untuk pembayaran.');
+    }
+  }
+  return { available: true };
+});
+
 const releaseCancelledFlashOrder = onValueWritten({ ref: '/orders/{orderId}', region, retry: true }, async event => {
   const before = event.data.before.val();
   const after = event.data.after.val();
@@ -127,4 +157,4 @@ const releaseCancelledFlashOrder = onValueWritten({ ref: '/orders/{orderId}', re
   await releaseFlashReservations(getDatabase(), event.params.orderId, items);
 });
 
-module.exports = { createFlashAwareOrder, releaseCancelledFlashOrder };
+module.exports = { createFlashAwareOrder, releaseCancelledFlashOrder, checkOrderProductAvailability };

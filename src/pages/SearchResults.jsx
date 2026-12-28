@@ -210,7 +210,7 @@ const FilterPanel = ({
 
 const DEFAULT_FILTERS = {
   selectedLocation: '', minimumRating: false, selectedBrand: '', discountOnly: false,
-  condition: '', minPrice: '', maxPrice: '', sortOrder: 'price-asc',
+  condition: '', minPrice: '', maxPrice: '', sortOrder: 'relevance',
 };
 
 const SearchResults = ({ products = [], query, onProductClick }) => {
@@ -240,6 +240,7 @@ const SearchResults = ({ products = [], query, onProductClick }) => {
 
   const searchTerms = (query || '').toLowerCase().split(' ').filter(Boolean);
   const searchMatches = isBlockedQuery ? [] : (products || []).filter((product) => {
+    if (product.moderationStatus === 'suspended' || product.reviewSuspended || product.isActive === false) return false;
     const productName = (product.name || '').toLowerCase();
     return searchTerms.some((term) => productName.includes(term));
   });
@@ -262,6 +263,7 @@ const SearchResults = ({ products = [], query, onProductClick }) => {
     });
     if (filters.sortOrder === 'price-asc') result.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
     if (filters.sortOrder === 'price-desc') result.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+    if (filters.sortOrder === 'relevance') result.sort((a, b) => (Number(b.reviewSearchWeight) || 1) - (Number(a.reviewSearchWeight) || 1));
     return result;
   }, [searchMatches, sellerLocations, filters]);
 

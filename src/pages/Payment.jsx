@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, CreditCard, Upload, CheckCircle, Loader2, Copy, Clock, ShieldCheck, ZoomIn, X, Banknote, Timer, ShieldAlert, Download, Sparkles, Wallet, AlertCircle, Truck, Instagram, MessageCircle } from 'lucide-react';
 import { db, auth } from '../config/firebase';
+import { marketplaceApi } from '../utils/marketplaceApi';
 import { ref, get, update, onValue, push, serverTimestamp, runTransaction } from 'firebase/database';
 import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
@@ -207,6 +208,15 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
   };
 
   const handleConfirmPayment = async () => {
+    setIsUploading(true);
+    try {
+      await marketplaceApi('checkOrderAvailability', { orderId: order.id });
+    } catch (error) {
+      setIsUploading(false);
+      Swal.fire('Pembayaran belum tersedia', error.message || 'Periksa ketersediaan produk.', 'warning');
+      return;
+    }
+    setIsUploading(false);
     // --- LOGIKA PEMBAYARAN VIA SALDO (INSTAN) ---
     if (paymentMethod === 'saldo') {
       const totalToPay = parseInt(orderData?.totalPrice || 0);
@@ -316,6 +326,7 @@ const Payment = ({ order, onBack, onPaymentSuccess }) => {
 
       // 2. Update Status ke 'waiting_verification'
       proofStage = 'menyimpan bukti ke pesanan';
+      await marketplaceApi('checkOrderAvailability', { orderId: order.id });
       await update(ref(db, `orders/${order.id}`), {
         status: 'waiting_verification',
         proofUrl: proofUrl,

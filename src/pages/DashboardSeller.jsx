@@ -10,6 +10,8 @@ import confetti from 'canvas-confetti';
 import SellerVerification from './SellerVerification';
 import FlashSaleSeller from '../components/FlashSaleSeller';
 import NiagaLiveStudio from '../components/NiagaLiveStudio';
+import SellerProductReviews from '../components/SellerProductReviews';
+import { marketplaceApi } from '../utils/marketplaceApi';
 import Swal from 'sweetalert2';
 import { Line } from 'react-chartjs-2';
 import { normalizeCompetitionSettings, isCompetitionVisible } from '../utils/competitionUtils';
@@ -39,7 +41,7 @@ const isFoodOrderGroup = (items = []) => items.some((item) =>
   ['niaga food', 'trengdi food'].includes(String(item?.category || '').trim().toLowerCase())
 );
 
-const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbox }) => {
+const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbox, reviewAction }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const [isVerifiedSeller, setIsVerifiedSeller] = useState(false);
@@ -600,6 +602,10 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
       if (editingProductId) {
         // Mode Update
         await update(ref(db, `products/${editingProductId}`), productData);
+        if (products.find(item => item.id === editingProductId)?.reviewSuspended) {
+          try { await marketplaceApi('requestReviewReactivation', { productId: editingProductId }); }
+          catch (error) { Swal.fire('Produk tersimpan', 'Permintaan peninjauan ulang belum berhasil. Coba simpan kembali.', 'warning'); }
+        }
         Swal.fire({ icon: 'success', title: 'Produk Diperbarui!', timer: 1500, showConfirmButton: false });
         setEditingProductId(null);
       } else {
@@ -670,6 +676,24 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     // Scroll ke atas biar user sadar form sudah terisi
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const noticeHandled = useRef(false);
+  const noticeEdit = useRef(handleEditClick);
+  noticeEdit.current = handleEditClick;
+  useEffect(() => {
+    if (!reviewAction || noticeHandled.current) return;
+    if (reviewAction.tab === 'reviews') {
+      noticeHandled.current = true;
+      setActiveTab('reviews');
+      setMobileView('reviews');
+    } else if (reviewAction.tab === 'product_list') {
+      const product = products.find(item => String(item.id) === String(reviewAction.productId));
+      if (product) {
+        noticeHandled.current = true;
+        noticeEdit.current(product);
+      }
+    }
+  }, [reviewAction, products]);
 
   // Handle Batal Edit
   const handleCancelEdit = () => {
@@ -1773,6 +1797,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
     { id: 'add_product', label: 'Tambah Produk', icon: <PlusSquare size={20} /> },
     { id: 'promotions', label: 'Promosi / Flash Sale', icon: <Megaphone size={20} /> },
     { id: 'product_list', label: 'Produk Saya', icon: <Package size={20} /> },
+    { id: 'reviews', label: 'Ulasan Produk', icon: <MessageCircle size={20} /> },
     { id: 'orders', label: 'Pesanan Masuk', icon: <ShoppingBag size={20} />, badge: incomingOrdersCount },
     { id: 'finance', label: 'Rekening Pencairan', icon: <CreditCard size={20} /> },
     { id: 'withdrawals', label: 'Riwayat Penarikan', icon: <Wallet size={20} /> },
@@ -2154,6 +2179,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
               )}
 
               {/* 3. PRODUK ANDA VIEW */}
+              {activeTab === 'reviews' && <SellerProductReviews sellerId={user?.uid} products={products} focusProductId={reviewAction?.productId} focusReviewId={reviewAction?.reviewId} />}
               {activeTab === 'promotions' && <FlashSaleSeller products={products} user={user} />}
               {activeTab === 'product_list' && (
                 <div className="animate-in slide-in-from-right-4 duration-300">
@@ -2753,6 +2779,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                             setMobileView('add_product');
                         }} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300 group-active:scale-95 transition-transform"><PlusSquare size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Tambah Produk</span></button>
                         <button onClick={() => setMobileView('product_list')} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300 group-active:scale-95 transition-transform"><Package size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Produk Saya</span></button>
+                        <button onClick={() => setMobileView('reviews')} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300"><MessageCircle size={20}/></div><span className="text-[10px] font-medium text-center">Ulasan Produk</span></button>
                         <button onClick={() => setMobileView('finance')} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300 group-active:scale-95 transition-transform"><Wallet size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Keuangan</span></button>
                         <button onClick={() => setMobileView('stats')} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300 group-active:scale-95 transition-transform"><BarChart2 size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Statistik</span></button>
                         <button onClick={() => setMobileView('store_settings')} className="flex flex-col items-center gap-2 group"><div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-gray-300 group-active:scale-95 transition-transform"><Store size={20}/></div><span className="text-[10px] font-medium text-center leading-tight">Profil Toko</span></button>
@@ -2766,6 +2793,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                     </div>
                 </div>
           </div>
+          {mobileView === 'reviews' && <SellerProductReviews sellerId={user?.uid} products={products} focusProductId={reviewAction?.productId} focusReviewId={reviewAction?.reviewId} />}
           {mobileView === "promotions" && <FlashSaleSeller products={products} user={user} />}
           {/* Konten Mobile Dinamis (Bukan Menu Utama) */}
             {/* --- MOBILE STORE EDIT VIEW --- */}
@@ -3317,6 +3345,7 @@ const DashboardSeller = ({ user, onBack, playCustomNotificationSound, onViewInbo
                         <p className={`font-price font-bold text-xs tracking-wide ${isDarkMode ? 'text-orange-400' : 'text-sky-600'}`}>Rp {parseInt(prod.price).toLocaleString('id-ID')}</p>
                         <p className="text-xs text-gray-500">Stok: {prod.stock}</p>
                         {!prod.isActive && <span className="text-[10px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-bold">Diarsipkan</span>}
+                         {prod.reviewSuspended && <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">Suspended · Perbarui deskripsi atau stok</span>}
                         {prod.moderationStatus === 'pending' && <span className="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-bold">Menunggu Moderasi Admin</span>}
                         {prod.moderationStatus === 'hidden' && <span className="text-[10px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-bold">Disembunyikan Admin</span>}
                         {prod.moderationStatus === 'blocked' && <span className="text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-bold">Diblokir</span>}

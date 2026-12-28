@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { X, Star, ShoppingCart, MessageCircle, Loader2, Store, User, ShoppingBag, Check, Heart, Bookmark, Copy, Flag, ZoomIn, Send, ChevronRight, BadgeCheck, ArrowLeft, Share2 } from 'lucide-react';
 import { db, dbFirestore, auth } from '../config/firebase';
+import { marketplaceApi } from '../utils/marketplaceApi';
+import ProductReviewEditor from '../components/ProductReviewEditor';
 import { ref, get, push, set, remove, onValue } from 'firebase/database';
 import { doc, onSnapshot, writeBatch, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -10,6 +12,7 @@ import Swal from 'sweetalert2';
 import { useTheme } from '../context/ThemeContext';
 import { useFlashSale } from '../hooks/useFlashSale';
 import { getFlashPrice } from '../utils/flashSalePricing';
+import { summarizeProductReviews, formatProductScore } from '../utils/productReviewSummary';
 
 const PRODUCT_SHARE_ORIGIN = 'https://trengdi.vercel.app';
 
@@ -90,6 +93,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
   const [reviews, setReviews] = useState([]);
+  const [editingReview, setEditingReview] = useState(null);
   const [reviewError, setReviewError] = useState('');
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isZoomOpen, setIsZoomOpen] = useState(false);
@@ -411,6 +415,10 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   };
 
   const handleAddToCart = async (redirect = false) => {
+    if (product?.reviewSuspended || product?.moderationStatus === 'suspended') {
+      Swal.fire('Produk ditangguhkan', 'Penjual perlu memperbarui deskripsi atau stok.', 'info');
+      return;
+    }
     if (!user) {
       if (onRequireLogin) {
         onRequireLogin();
@@ -501,23 +509,14 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
     && product.sellerId !== user?.uid
     && user?.email !== 'pushmate.id@gmail.com'
   );
-  const reviewCount = Number(product?.reviewCount || reviews.length);
-  const reviewAverage = Number(product?.rating) > 0
-    ? Number(product.rating)
-    : reviews.length
-      ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length
-      : 0;
-  const ratingDistribution = [5, 4, 3, 2, 1].map((rating) => ({
-    rating,
-    count: reviews.filter((review) => Number(review.rating) === rating).length
-  }));
+  const { count: reviewCount, average: reviewAverage, distribution: ratingDistribution, label: reviewLabel } = summarizeProductReviews(reviews);
   const sellerRating = Number(sellerProfile?.sellerInfo?.rating || sellerProfile?.storeRating || sellerProfile?.rating || product?.sellerRating || 0);
   const sellerVerified = sellerProfile?.sellerInfo?.isVerifiedSeller === true ||
     sellerProfile?.isVerifiedSeller === true ||
     product?.sellerInfo?.isVerifiedSeller === true ||
     product?.isVerifiedSeller === true;
   const soldCount = Number(product?.sold ?? product?.soldCount ?? product?.totalSold ?? 0);
-  const hasProductRating = Number(product?.rating) > 0 || reviews.length > 0;
+  const hasProductRating = reviewCount > 0;
   const categoryLabel = product?.category || 'Produk';
   const displayCategoryLabel = categoryLabel.replace(/niaga[\s-]*food/ig, 'Trengdi Food');
   const categoryTrail = /niaga[\s-]*food/i.test(categoryLabel) ? ['GoFood', displayCategoryLabel] : [displayCategoryLabel];
@@ -662,7 +661,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                 {hasProductRating && (
                   <button type="button" onClick={() => { setActiveTab('review'); document.getElementById('product-detail-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} aria-label="Lihat ulasan produk" className="inline-flex items-center gap-1.5 rounded-md border border-amber-300/80 bg-amber-50/40 px-2 py-1 font-semibold text-[#EE4D2D] dark:border-amber-400/30 dark:bg-amber-400/5">
                     <Star size={16} fill="currentColor" />
-                    <span>{Number(product?.rating || (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length)).toFixed(1)}</span>
+                    <span>{formatProductScore(reviewAverage)}</span>
                     <span className="font-normal text-slate-500 underline underline-offset-2">({formatReviewCount(reviewCount)} Ulasan)</span>
                   </button>
                 )}
@@ -809,16 +808,21 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                   <>
                     <section className={`flex scroll-mt-32 flex-col gap-4 rounded-xl p-4 sm:flex-row sm:items-center ${isDarkMode ? 'bg-slate-950' : 'bg-slate-50'}`}>
                       <div className="min-w-32 text-center">
-                        <p className="text-3xl font-black">{reviewAverage > 0 ? reviewAverage.toFixed(1) : '—'}</p>
+                        <p className="flex items-center justify-center gap-1 text-3xl font-black"><Star size={20} className="fill-amber-400 text-amber-400" /> {reviewAverage > 0 ? formatProductScore(reviewAverage) : '—'} <span className="text-sm font-semibold text-slate-500">/ 5,0</span></p>
+                        {reviewCount > 0 && <p className="text-sm font-bold text-amber-600">{reviewLabel}</p>}
                         <div className="my-1 flex justify-center text-amber-400">{[1, 2, 3, 4, 5].map((star) => <Star key={star} size={14} fill={star <= Math.round(reviewAverage) ? 'currentColor' : 'none'} />)}</div>
-                        <p className="text-xs text-slate-500">{reviewCount.toLocaleString('id-ID')} ulasan</p>
+                        <p className="text-xs text-slate-500">dari {reviewCount.toLocaleString('id-ID')} ulasan</p>
+                        <details className="mt-2 text-xs text-slate-500">
+                          <summary className="cursor-pointer">Arti skor</summary>
+                          <p className="mt-1">5,0 Sempurna · 4,5–4,9 Sangat Baik · 4,0–4,4 Baik · 3,0–3,9 Cukup / Perlu Dicek · 1,0–2,9 Buruk / Bermasalah</p>
+                        </details>
                       </div>
                       <div className="flex-1 space-y-1">
                         {reviews.length > 0 && ratingDistribution.map(({ rating, count }) => (
                           <div key={rating} className="flex items-center gap-2 text-xs">
                             <span className="w-8 text-slate-500">{rating} ★</span>
                             <div className={`h-2 flex-1 overflow-hidden rounded-full ${isDarkMode ? 'bg-slate-700' : 'bg-slate-200'}`}>
-                              <div className="h-full rounded-full bg-amber-400" style={{ width: `${reviews.length ? (count / reviews.length) * 100 : 0}%` }} />
+                              <div className="h-full rounded-full bg-amber-400" style={{ width: `${reviewCount ? (count / reviewCount) * 100 : 0}%` }} />
                             </div>
                             <span className="w-6 text-right text-slate-500">{count}</span>
                           </div>
@@ -845,6 +849,11 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
                           </div>
                           {review.comment && <p className="mt-3 whitespace-pre-line text-sm leading-5 text-slate-500">{review.comment}</p>}
                           {reviewImages.length > 0 && <div className="mt-3 flex gap-2">{reviewImages.map((imageUrl, index) => <img key={`${imageUrl}-${index}`} src={imageUrl} alt="Foto ulasan" className="h-16 w-16 rounded-lg object-cover" />)}</div>}
+                          {review.videoUrl && <video className="mt-3 max-h-64 w-full rounded-lg" src={review.videoUrl} controls preload="metadata" />}
+                          {review.reply && <p className="mt-3 rounded-lg bg-slate-500/10 p-3 text-sm"><strong>Balasan penjual</strong><br />{review.reply}</p>}
+                          {review.buyerId === user?.uid && !review.editCount && (
+                            <button type="button" className="mt-3 text-sm font-bold text-sky-500" onClick={() => setEditingReview(review)}>Edit ulasan (1 kali)</button>
+                          )}
                         </article>
                       );
                     }) : (
@@ -909,6 +918,11 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
           <button type="button" onClick={() => handleAddToCart(true)} disabled={isAdding} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 text-center text-xs font-black leading-tight text-slate-950 transition-all active:scale-95 disabled:opacity-60">{isAdding ? 'Memproses…' : 'Pesan Sekarang'}</button>
         </div>
       </div>}
+      {editingReview && <ProductReviewEditor items={[{ name: product?.name }]} initialReview={editingReview}
+        onClose={() => setEditingReview(null)} onSubmit={async (reviews) => {
+          await marketplaceApi('updateProductReview', { reviewId: editingReview.id, mode: 'edit', review: reviews[0] });
+          setEditingReview(null);
+        }} />}
     </div>
   );
   const shareModal = isShareOpen && createPortal(

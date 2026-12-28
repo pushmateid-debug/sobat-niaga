@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Trash2, Minus, Plus, ShoppingBag, TicketPercent, Loader2, ChevronLeft, ChevronRight, MapPin, NotebookPen } from 'lucide-react';
 import { db } from '../config/firebase';
+import { marketplaceApi } from '../utils/marketplaceApi';
 import { useFlashSale } from '../hooks/useFlashSale';
 import { getFlashPrice } from '../utils/flashSalePricing';
 import { buildBatchKey, getDeliverySlot, getUpcomingDeliverySlots } from '../utils/foodBatching';
@@ -186,6 +187,10 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   }, [productIds]);
   const pricedItems = cartItems.map(item => {
     const product = liveProducts[item.productId];
+    const loaded = Object.prototype.hasOwnProperty.call(liveProducts, item.productId);
+    const unavailable = loaded && (!product || product.isActive === false || product.reviewSuspended ||
+      (product.moderationStatus && product.moderationStatus !== 'approved'));
+    if (unavailable) return { ...item, unavailable: true, selected: false };
     if (!product) return item;
     const quote = getFlashPrice(product, flashEvent, flashNow);
     return { ...item, price: quote.price, originalPrice: quote.sale ? quote.basePrice : Number(product.originalPrice) || 0,
@@ -193,7 +198,6 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   });
   const [checkoutStep, setCheckoutStep] = useState(1); // 1: List, 2: Summary
   const [isLoading, setIsLoading] = useState(true);
-  const [selectAll, setSelectAll] = useState(false);
   const [promoCode, setPromoCode] = useState('');
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [orderNote, setOrderNote] = useState('');
@@ -220,7 +224,6 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
         selected: data[key].selected !== undefined ? data[key].selected : true,
       })) : [];
       setCartItems(loadedItems.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-      setSelectAll(loadedItems.length > 0 && loadedItems.every(item => item.selected));
       setIsLoading(false);
     });
 
@@ -264,9 +267,10 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
 
   // Handle Select All
   const handleSelectAll = () => {
-    const newSelectAll = !selectAll;
+    const available = pricedItems.filter(item => !item.unavailable);
+    const newSelectAll = !(available.length && available.every(item => item.selected));
     const updates = {};
-    cartItems.forEach(item => {
+    available.forEach(item => {
       updates[`users/${user.uid}/cart/${item.id}/selected`] = newSelectAll;
     });
     if (Object.keys(updates).length > 0) {
@@ -441,6 +445,10 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   const handleFinalCheckout = async () => {
     if (checkingOut) return;
     const selectedItems = pricedItems.filter(item => item?.selected);
+    if (!selectedItems.length) {
+      Swal.fire('Keranjang', 'Pilih produk yang masih tersedia.', 'info');
+      return;
+    }
     const checkoutGuardHit = findInputPatternHit([
       ['Catatan Pesanan', orderNote],
       ['Alamat Pengiriman', deliveryAddress]
@@ -499,67 +507,31 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
     setCheckingOut(true);
     let newOrderRef;
     try {
-      const involvedSellerIds = [...new Set(selectedItems.map(item => item.sellerId).filter(Boolean))];
-      const orderItems = selectedItems.map(item => ({
-        id: item.id,
-        productId: item.productId || item.id,
-        sellerId: item.sellerId,
-        name: item.name || '',
-        category: item.category || '',
-        image: item.image || item.mediaUrl || item.imageUrl || (Array.isArray(item.images) ? item.images[0] : '') || '',
-        quantity: Number(item.quantity) || 1,
-        price: Number(item.price) || 0,
-        originalPrice: Number(item.originalPrice) || Number(item.price) || 0,
-        sellerUnitPrice: Number(item.flashQuote?.sellerPrice) || Number(item.price) || 0,
-        platformSubsidy: (Number(item.flashQuote?.subsidy) || 0) * (Number(item.quantity) || 1),
-        voucherCode: item.voucherCode || '',
-        voucherAmount: Number(item.voucherAmount) || 0,
-        flashSaleId: item.flashQuote?.sale?.id || null,
-        discountSource: item.flashQuote?.sale?.type || null,
-        inventoryReserved: false,
-      }));
+      const sellerIds = [...new Set(selectedItems.map(item => item.sellerId).filter(Boolean))];
       const hasFoodItem = isNiagaFoodInCart;
-      const primarySellerId = involvedSellerIds.length === 1 ? involvedSellerIds[0] : (involvedSellerIds[0] || null);
       const deliverySlot = hasFoodItem ? foodDeliverySlot : null;
-      const batchId = hasFoodItem && primarySellerId ? buildBatchKey(primarySellerId, deliverySlot) : null;
+      const batchId = hasFoodItem && sellerIds.length === 1 ? buildBatchKey(sellerIds[0], deliverySlot) : null;
       const resolvedFoodAddress = (foodDeliveryAddress || '').trim();
-      const deliveryLocation = hasFoodItem
-        ? {
-            detail: resolvedFoodAddress,
-            ...(foodCoords ? { lat: foodCoords.lat, lng: foodCoords.lng } : {}),
-          }
-        : null;
+      const deliveryLocation = hasFoodItem ? {
+        detail: resolvedFoodAddress,
+        ...(foodCoords ? { lat: foodCoords.lat, lng: foodCoords.lng } : {})
+      } : null;
       if (hasFoodItem && resolvedFoodAddress && user?.uid) {
-        update(ref(db, `users/${user.uid}/savedFoodAddress`), {
-          detail: resolvedFoodAddress,
-          ...(foodCoords ? { lat: foodCoords.lat, lng: foodCoords.lng } : {}),
-          updatedAt: new Date().toISOString(),
+        update(ref(db, 'users/' + user.uid + '/savedFoodAddress'), {
+          detail: resolvedFoodAddress, ...(foodCoords || {}), updatedAt: new Date().toISOString()
         }).catch(() => {});
       }
-      const orderData = {
-        buyerId: user.uid,
-        buyerName: user.displayName || 'Pembeli',
-        orderType: hasFoodItem ? 'food' : 'product',
-        ...(hasFoodItem ? { deliverySlot, batchId, deliveryLocation, foodDeliveryAddress: resolvedFoodAddress || null } : {}),
-        items: orderItems,
-        deliveryFee,
-        deliveryAddress: (hasFoodItem ? resolvedFoodAddress : deliveryAddress) || null,
-        note: orderNote || '',
-        totalPrice,
-        appliedVoucher: appliedVoucher && selectedItems.some(item => item.id === appliedVoucher.itemId)
-          ? { code: appliedVoucher.code, amount: Number(appliedVoucher.amount) || 0, itemId: appliedVoucher.itemId }
-          : null,
-        involvedSellerIds,
-        sellerAccess: Object.fromEntries(involvedSellerIds.map(id => [id, true])),
-        sellerId: involvedSellerIds.length === 1 ? involvedSellerIds[0] : null,
-        platformSubsidy: orderItems.reduce((sum, item) => sum + item.platformSubsidy, 0),
-        status: 'waiting_payment',
-        createdAt: new Date().toISOString(),
-      };
-      newOrderRef = await push(ref(db, 'orders'), orderData);
+      const response = await marketplaceApi('createOrder', {
+        cartIds: selectedItems.map(item => item.id),
+        voucherCode: appliedVoucher?.code || '',
+        deliveryAddress: hasFoodItem ? resolvedFoodAddress : deliveryAddress,
+        note: orderNote || '', expectedTotal: totalPrice,
+        deliverySlot, batchId, deliveryLocation, foodDeliveryAddress: resolvedFoodAddress || null
+      });
+      newOrderRef = { key: response.orderId };
     } catch (error) {
       console.error('Gagal membuat pesanan di Realtime Database:', error);
-      Swal.fire('Checkout belum berhasil', 'Pesanan belum tersimpan. Periksa koneksi internet dan coba lagi.', 'warning');
+      Swal.fire('Checkout belum berhasil', error.message || 'Periksa ketersediaan produk dan coba lagi.', 'warning');
       setCheckingOut(false);
       return;
     }
@@ -646,7 +618,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                     <div className="flex items-center gap-3">
                         <input
                             type="checkbox"
-                            checked={selectAll}
+                            checked={pricedItems.some(item => !item.unavailable) && pricedItems.filter(item => !item.unavailable).every(item => item.selected)}
                             onChange={handleSelectAll}
                             className={`w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer ${isDarkMode ? 'bg-slate-700 border-slate-600' : 'border-gray-300'}`}
                         />
@@ -678,6 +650,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                                 <input
                                     type="checkbox"
                                     checked={item.selected}
+                                    disabled={item.unavailable}
                                     onChange={() => handleSelect(item.id, item.selected)}
                                     className={`w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer ${isDarkMode ? 'bg-slate-700 border-slate-600' : 'border-gray-300'}`}
                                 />
@@ -691,6 +664,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                             {/* Product Details */}
                             <div className="flex-1">
                                 <h3 className={`text-sm font-medium line-clamp-2 mb-1 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</h3>
+                                {item.unavailable && <p className="mb-2 text-xs font-bold text-red-500">Produk sedang tidak tersedia</p>}
                                 {item.variant && <p className={`text-xs mb-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Varian: {item.variant}</p>}
                                 <div className="flex items-center gap-2 mb-2">
                                     <span className={`font-price font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {parseInt(item.price || 0).toLocaleString('id-ID')}</span>

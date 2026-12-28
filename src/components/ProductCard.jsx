@@ -60,6 +60,9 @@ const ProductCard = ({ product, onClick, onPrefetch, className, home = false }) 
     >
       <div className={`relative aspect-square overflow-hidden flex items-center justify-center ${isDarkMode ? 'bg-slate-700' : 'bg-gray-100'}`}>
         {discountPercent > 0 && <span className="trengdi-discount absolute left-2 top-2 z-10 rounded-md px-1.5 py-1 text-[10px] font-bold">-{discountPercent}%</span>}
+        {product.isRecommended && product.reviewRecommendationEligible !== false && (
+          <span className="absolute right-2 top-2 z-10 rounded-md bg-sky-600 px-1.5 py-1 text-[10px] font-bold text-white">Rekomendasi</span>
+        )}
         {!isLoaded && !imageError && (
           <div className="absolute inset-0 bg-gray-200/50 dark:bg-slate-700 animate-pulse pointer-events-none" />
         )}
@@ -92,7 +95,7 @@ const ProductCard = ({ product, onClick, onPrefetch, className, home = false }) 
         <div className="mb-2 flex items-center">
           <span className={`inline-flex items-center gap-1 rounded border border-amber-300/80 px-1.5 py-0.5 text-[10px] font-semibold dark:border-amber-400/40 ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>
             <Star size={11} className="fill-yellow-400 text-yellow-400" />
-            {product.rating || '4.8'}
+            {Number(product.reviewCount) > 0 && Number(product.rating) > 0 ? Number(product.rating).toFixed(1).replace('.', ',') : '—'}
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
