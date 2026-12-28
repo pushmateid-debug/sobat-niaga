@@ -1,7 +1,8 @@
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { ReactComponent as Home } from '../assets/navigation/home.svg';
 import { ReactComponent as PlayCircle } from '../assets/navigation/video.svg';
-import { MessageSquareText as MessageCircle, UserRound as User } from 'lucide-react';
+import { ReactComponent as MessageCircle } from '../assets/trengdi-icons/chat-bubble.svg';
+import { UserRound as User } from 'lucide-react';
 import './BottomNavigation.css';
 
 const tabs = [
