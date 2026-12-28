@@ -7,7 +7,7 @@
   left: 50%;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   width: min(calc(100% - 24px), 32rem);
-  height: 74px;
+  height: 64px;
   transform: translateX(-50%);
   isolation: isolate;
 }
@@ -56,15 +56,15 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.trengdi-dock-icon { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; height: 24px; }
+.trengdi-dock-icon { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; height: 24px; }
 .trengdi-dock-white-icon { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
-.trengdi-dock-label { position: absolute; bottom: 9px; left: 0; right: 0; text-align: center; font-size: 11px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
+.trengdi-dock-label { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
 .trengdi-dock-button[aria-current="page"] .trengdi-dock-label { color: #c2410c; }
 .trengdi-bottom-nav--dark .trengdi-dock-button[aria-current="page"] .trengdi-dock-label { color: #fdba74; }
 .trengdi-dock-button:focus-visible { outline: 2px solid var(--dock-ball); outline-offset: -4px; border-radius: 16px; }
 @media (max-width: 767px) {
   .trengdi-chat-with-dock.trengdi-chat-with-dock {
-    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
     height: auto;
   }
 }

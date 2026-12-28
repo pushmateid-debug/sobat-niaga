@@ -8,9 +8,10 @@ const tabs = [
   { id: 'chat', label: 'Chat', Icon: MessageCircle },
   { id: 'profile', label: 'Profil', Icon: User }
 ];
-const REST_Y = 27;
+const REST_Y = 14;
 const BALL_RADIUS = 20;
-const NOTCH = 5;
+const NOTCH = 38;
+const DOCK_HEIGHT = 64;
 const clamp = value => Math.max(0, Math.min(1, value));
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
@@ -34,17 +35,17 @@ export default function BottomNavigation({ activeTab, onChange, dark = false }) 
     const s = motion.current;
     const w = width.current;
     const x = Math.max(0, Math.min(w, w * s.slot / 4));
-    const r = Math.min(22, w / 12);
-    const left = Math.max(r, x - 38);
-    const right = Math.min(w - r, x + 38);
+    const r = Math.min(20, w / 14);
+    const left = Math.max(r, x - 44);
+    const right = Math.min(w - r, x + 44);
     const d = Math.max(0, s.depth);
     const path = 'M ' + r + ' 0 H ' + left
       + ' C ' + mix(left, x, .48) + ' 0 ' + mix(left, x, .54) + ' ' + d + ' ' + x + ' ' + d
       + ' C ' + mix(x, right, .46) + ' ' + d + ' ' + mix(x, right, .52) + ' 0 ' + right + ' 0'
       + ' H ' + (w - r) + ' Q ' + w + ' 0 ' + w + ' ' + r
-      + ' V ' + (74 - r) + ' Q ' + w + ' 74 ' + (w - r) + ' 74'
-      + ' H ' + r + ' Q 0 74 0 ' + (74 - r) + ' V ' + r + ' Q 0 0 ' + r + ' 0 Z';
-    svg.current?.setAttribute('viewBox', '0 0 ' + w + ' 74');
+      + ' V ' + (DOCK_HEIGHT - r) + ' Q ' + w + ' ' + DOCK_HEIGHT + ' ' + (w - r) + ' ' + DOCK_HEIGHT
+      + ' H ' + r + ' Q 0 ' + DOCK_HEIGHT + ' 0 ' + (DOCK_HEIGHT - r) + ' V ' + r + ' Q 0 0 ' + r + ' 0 Z';
+    svg.current?.setAttribute('viewBox', '0 0 ' + w + ' ' + DOCK_HEIGHT);
     shape.current?.setAttribute('d', path);
     buttons.current.forEach((button, i) => {
       const icon = button?.firstElementChild;
