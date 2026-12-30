@@ -217,6 +217,7 @@ function App() {
           <Route path="/about" element={<Home initialView="about" />} />
           <Route path="/terms" element={<Home initialView="terms" />} />
           <Route path="/privacy" element={<Home initialView="privacy" />} />
+          <Route path="/refund" element={<Home initialView="refund" />} />
           <Route path="/help" element={<Home initialView="help" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

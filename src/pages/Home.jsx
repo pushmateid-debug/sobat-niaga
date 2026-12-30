@@ -24,6 +24,9 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { getToken, onMessage } from 'firebase/messaging';
 import { useTheme } from '../context/ThemeContext'; // Import Context
 import ImageWithFallback from '../components/ImageWithFallback';
+import TrengdiRichText, { extractRichTextHeadings } from '../utils/trengdiRichText';
+import { DEFAULT_GLOSSARY, mergeGlossary } from '../utils/trengdiGlossary';
+import { DEFAULT_INFO_PAGES } from '../utils/defaultInfoPages';
 
 // Lazy Load Pages untuk Optimasi Bundle Size
 const TopUp = React.lazy(() => import('./TopUp'));
@@ -313,6 +316,7 @@ const Home = ({ initialView = 'home' }) => {
     ...product, flashQuote: getFlashPrice(product, flashDeal)
   })).filter(product => product.flashQuote.sale), [products, flashDeal, flashRevision]);
   const [pagesContent, setPagesContent] = useState({}); // Konten Halaman Statis
+  const [glossaryMap, setGlossaryMap] = useState(DEFAULT_GLOSSARY);
   const [chatTab, setChatTab] = useState('admin'); // 'admin' | 'seller'
   const [isChatMenuOpen, setIsChatMenuOpen] = useState(false); // State menu titik tiga di chat
   const [isDesktopChatOpen, setIsDesktopChatOpen] = useState(false); // State Pop-up Chat Desktop (Floating)
@@ -396,7 +400,7 @@ const Home = ({ initialView = 'home' }) => {
         });
       }
     });
-    return () => unsubscribe();
+    return () => { unsubscribe(); unsubGlossary(); };
   }, [currentView]);
 
   const [pendingProduct, setPendingProduct] = useState(null); // Produk yang akan ditanyakan
@@ -705,10 +709,14 @@ const Home = ({ initialView = 'home' }) => {
   // Fetch Pages Content (Tentang Kami, dll)
   useEffect(() => {
     const pagesRef = ref(db, 'admin/pages');
+    const glossaryRef = ref(db, 'admin/glossary');
+    const unsubGlossary = onValue(glossaryRef, (snap) => {
+      setGlossaryMap(mergeGlossary(snap.exists() ? snap.val() : null));
+    });
     const unsubscribe = onValue(pagesRef, (snap) => {
       if (snap.exists()) setPagesContent(snap.val());
     });
-    return () => unsubscribe();
+    return () => { unsubscribe(); unsubGlossary(); };
   }, []);
 
   // Refresh the catalogue only when a sale starts or ends. Its visible
@@ -1225,7 +1233,12 @@ const Home = ({ initialView = 'home' }) => {
 
   // Render Halaman Statis (Tentang Kami, dll)
   const renderStaticPage = (pageKey, title) => {
-    const content = pagesContent[pageKey] || '<div class="flex flex-col items-center justify-center py-20 text-gray-400"><p class="text-lg font-medium">Konten belum tersedia.</p><p class="text-sm">Admin sedang menyusun halaman ini.</p></div>';
+    const content = (pagesContent[pageKey] && String(pagesContent[pageKey]).trim()) || DEFAULT_INFO_PAGES[pageKey] || '';
+    const headings = extractRichTextHeadings(content);
+    const jumpToHeading = (id) => {
+      const target = document.getElementById(id);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     
     return (
         <div className={`min-h-screen pb-20 transition-colors duration-300 ${isDarkMode ? 'bg-slate-900' : 'bg-slate-50'}`}>
@@ -1240,7 +1253,7 @@ const Home = ({ initialView = 'home' }) => {
             </div>
 
             {/* Content Container */}
-            <div className="max-w-4xl mx-auto px-4 py-8 md:py-12">
+            <div className="max-w-6xl mx-auto px-4 py-6 md:py-10">
                 <div className={`rounded-3xl shadow-xl overflow-hidden border transition-colors ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-100'}`}>
                     
                     {/* Decorative Header inside Card */}
@@ -1254,20 +1267,34 @@ const Home = ({ initialView = 'home' }) => {
                              <div className={`h-1.5 w-20 mt-4 rounded-full ${
                                  pageKey === 'about' ? 'bg-sky-500' :
                                  pageKey === 'terms' ? 'bg-orange-500' :
-                                 pageKey === 'privacy' ? 'bg-green-500' : 'bg-purple-500'
+                                 pageKey === 'privacy' ? 'bg-green-500' : pageKey === 'refund' ? 'bg-rose-500' : 'bg-purple-500'
                              }`}></div>
                         </div>
                     </div>
 
                     {/* Body Content */}
-                    <div className="p-8 md:p-12">
-                        <article className={`prose prose-lg max-w-none 
-                            ${isDarkMode ? 'prose-invert prose-p:text-slate-300 prose-headings:text-white prose-strong:text-white' : 'prose-slate prose-p:text-slate-600 prose-headings:text-slate-800 prose-strong:text-slate-800'}
-                            prose-headings:font-bold prose-h1:text-3xl prose-h2:text-2xl prose-h3:text-xl
-                            prose-a:text-sky-600 hover:prose-a:text-sky-500
-                            prose-img:rounded-2xl prose-img:shadow-lg
-                        `}>
-                            <div dangerouslySetInnerHTML={{ __html: content }} />
+                    <div className="p-6 md:p-10 flex flex-col lg:flex-row gap-8 items-start">
+                        {headings.length > 0 && (
+                          <aside className={`w-full lg:w-72 shrink-0 rounded-2xl border p-4 lg:sticky lg:top-24 ${isDarkMode ? 'bg-slate-900/70 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+                            <p className="text-xs font-extrabold uppercase tracking-wider text-sky-500 mb-3">Daftar Isi</p>
+                            <nav aria-label="Daftar isi halaman">
+                              <ul className="space-y-1.5 text-xs md:text-sm">
+                                {headings.map((h) => (
+                                  <li key={h.id} className={h.level === 3 ? 'pl-3' : ''}>
+                                    <button type="button" onClick={() => jumpToHeading(h.id)} className={`w-full text-left rounded-lg px-2.5 py-1.5 font-medium transition-colors ${isDarkMode ? 'text-slate-300 hover:bg-slate-800 hover:text-sky-400' : 'text-slate-700 hover:bg-white hover:text-sky-600'}`}>{h.text}</button>
+                                  </li>
+                                ))}
+                              </ul>
+                            </nav>
+                          </aside>
+                        )}
+                        <article className={`flex-1 min-w-0 ${isDarkMode ? 'text-slate-200' : 'text-slate-700'}`}>
+
+
+
+
+
+                            {content ? <TrengdiRichText content={content} glossary={glossaryMap} variant="article" isDarkMode={isDarkMode} onNavigate={(view) => { startTransition(() => setCurrentView(view)); window.scrollTo(0, 0); }} /> : <p className="text-sm text-slate-400">Konten belum tersedia.</p>}
                         </article>
                     </div>
 
@@ -1433,6 +1460,7 @@ const Home = ({ initialView = 'home' }) => {
       case 'about': return renderStaticPage('about', 'Tentang Kami');
       case 'terms': return renderStaticPage('terms', 'Syarat & Ketentuan');
       case 'privacy': return renderStaticPage('privacy', 'Kebijakan Privasi');
+      case 'refund': return renderStaticPage('refund', 'Kebijakan Pengembalian Dana & Komplain');
       case 'help': return renderStaticPage('help', 'Pusat Bantuan');
       case 'niagago': return <NiagaGo user={user} onBack={() => startTransition(() => setCurrentView('home'))} onOpenProfile={() => startTransition(() => setCurrentView('profile'))} playCustomNotificationSound={playCustomNotificationSound} />;
       case 'all-categories': return <AllCategories onBack={() => startTransition(() => setCurrentView('home'))} onNavigate={(view) => startTransition(() => setCurrentView(view))} />;
@@ -1995,6 +2023,7 @@ const Home = ({ initialView = 'home' }) => {
                 <li><button onClick={() => { startTransition(() => setCurrentView('about')); window.scrollTo(0,0); }} className="hover:text-sky-300 transition-colors text-left">Tentang Kami</button></li>
                 <li><button onClick={() => { startTransition(() => setCurrentView('terms')); window.scrollTo(0,0); }} className="hover:text-sky-300 transition-colors text-left">Syarat & Ketentuan</button></li>
                 <li><button onClick={() => { startTransition(() => setCurrentView('privacy')); window.scrollTo(0,0); }} className="hover:text-sky-300 transition-colors text-left">Kebijakan Privasi</button></li>
+                <li><button onClick={() => { startTransition(() => setCurrentView('refund')); window.scrollTo(0,0); }} className="hover:text-sky-300 transition-colors text-left">Kebijakan Pengembalian Dana</button></li>
                 <li><button onClick={() => { startTransition(() => setCurrentView('help')); window.scrollTo(0,0); }} className="hover:text-sky-300 transition-colors text-left">Pusat Bantuan</button></li>
               </ul>
             </div>

@@ -7,6 +7,7 @@ import Loader2 from './LoadingIndicator';
 import { db } from '../config/firebase';
 import { ref, push, onValue, serverTimestamp, update, remove } from 'firebase/database';
 import { useTheme } from '../context/ThemeContext';
+import TrengdiRichText from '../utils/trengdiRichText';
 
 export const ChatWidget = ({ user, customIcon }) => {
   const { theme } = useTheme();
@@ -332,7 +333,7 @@ export const ChatWidget = ({ user, customIcon }) => {
                             : (isDarkMode ? 'bg-slate-800 text-sky-100 border-slate-700' : 'bg-sky-50 text-slate-800 border-sky-100') + ' border rounded-tl-none'
                         }`}>
                           {msg.imageUrl && <img src={msg.imageUrl} alt="Lampiran chat" className="max-h-64 rounded-lg object-contain" />}
-                          {msg.text && <div className={msg.imageUrl ? 'mt-2 border-t border-current/25 pt-2' : ''}>{msg.text}</div>}
+                          {msg.text && <div className={msg.imageUrl ? 'mt-2 border-t border-current/25 pt-2' : ''}><TrengdiRichText content={msg.text} variant="chat" isDarkMode={isDarkMode} isUserMessage={msg.sender === 'user'} /></div>}
                           <div className={`text-[9px] mt-1 text-right flex items-center justify-end gap-1 ${msg.sender === 'user' ? 'text-sky-200' : 'text-gray-400'}`}>
                             <span>{new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
                             {msg.sender === 'user' && (
@@ -393,13 +394,29 @@ export const ChatWidget = ({ user, customIcon }) => {
               <ChatAttachmentMenu dark={isDarkMode} disabled={sendingImage} onFile={file => {
                 if (['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024) imageDraft.select(file);
               }} />
-              <input 
-                type="text" 
+              <textarea
+                rows={1}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Tulis pesan..." 
-                className={`flex-1 border-none rounded-full px-4 py-2 text-xs focus:ring-2 focus:ring-sky-500 outline-none ${isDarkMode ? 'bg-slate-900 text-white' : 'bg-gray-100 text-gray-800'}`}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  e.target.style.height = 'auto';
+                  e.target.style.height = Math.min(e.target.scrollHeight, 112) + 'px';
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                placeholder="Tulis pesan..."
+                className={`flex-1 max-h-28 min-h-[34px] resize-none overflow-y-auto border-none rounded-2xl px-4 py-2 text-xs leading-4 focus:ring-2 focus:ring-sky-500 outline-none ${isDarkMode ? 'bg-slate-900 text-white' : 'bg-gray-100 text-gray-800'}`}
               />
+
+
+
+
+
+
               <button type="submit" aria-label="Kirim pesan" disabled={(!message.trim() && !imageDraft.file) || sendingImage} className="bg-sky-600 text-white p-2 rounded-full hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
                 <ChatSendIcon size={16} />
               </button>

@@ -5,7 +5,9 @@ import { LayoutDashboard, Users, DollarSign,
   LogOut, TrendingUp, CreditCard, ZoomIn, User, ArrowLeft, Search,
   Info, FileText, Lock, HelpCircle, Trophy, Crown, Target, ChevronDown, ChevronRight, Clock,
   Eye, Mail, Copy, HeartHandshake, UtensilsCrossed, Music, Volume2, Upload, Film, Calendar as CalendarIcon, Brain, Bot, Database,
-  AlertTriangle, RefreshCw, CheckCircle2, Ticket } from 'lucide-react';
+  AlertTriangle, RefreshCw, CheckCircle2, Ticket, BookOpen, RotateCcw } from 'lucide-react';
+import { DEFAULT_INFO_PAGES } from '../utils/defaultInfoPages';
+import { DEFAULT_GLOSSARY } from '../utils/trengdiGlossary';
 import Loader2 from '../components/LoadingIndicator';
 import { dbFirestore, db as realDb, auth, storage } from '../config/firebase';
 import AdminTicketQueue from '../components/AdminTicketQueue';
@@ -266,6 +268,8 @@ const AdminDashboard = ({ onBack, user }) => {
   
   // State Global Sound Settings
   const [globalSoundUrl, setGlobalSoundUrl] = useState('');
+  const [glossaryEntries, setGlossaryEntries] = useState({});
+  const [glossaryDraft, setGlossaryDraft] = useState({ term: '', category: 'Layanan Trengdi', definition: '', actionLabel: '', actionView: '' });
   const [isUploadingAudio, setIsUploadingAudio] = useState(false);
 
   // Fetch Global Sound Configuration
@@ -591,6 +595,15 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
       }
     });
     return () => unsubscribe();
+  }, []);
+
+  // Fetch Glossary (Kamus Istilah Wikipedia Links)
+  useEffect(() => {
+    const glossaryRef = ref(realDb, 'admin/glossary');
+    const unsubGlossary = onValue(glossaryRef, (snapshot) => {
+      setGlossaryEntries(snapshot.exists() ? snapshot.val() : DEFAULT_GLOSSARY);
+    });
+    return () => unsubGlossary();
   }, []);
 
   // Fetch Pages Content (Tentang Kami, dll)
@@ -4872,6 +4885,8 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                     { id: 'about', label: 'Tentang Kami', Icon: Info, color: 'text-blue-500' },
                     { id: 'terms', label: 'Syarat & Ketentuan', Icon: FileText, color: 'text-orange-500' },
                     { id: 'privacy', label: 'Kebijakan Privasi', Icon: Lock, color: 'text-green-500' },
+                    { id: 'refund', label: 'Kebijakan Pengembalian Dana', Icon: RotateCcw, color: 'text-rose-500' },
+                    { id: 'glossary', label: 'Kamus Istilah (Wikipedia Links)', Icon: BookOpen, color: 'text-sky-500' },
                     { id: 'help', label: 'Pusat Bantuan', Icon: HelpCircle, color: 'text-purple-500' }
                   ].map(({ id, label, Icon, color }) => (
                     <button
@@ -5145,20 +5160,69 @@ Jika informasi tidak tersedia, katakan belum bisa dipastikan dan sarankan Custom
                 )}
 
                 {/* Editor Halaman Statis (CMS) */}
-                {['about', 'terms', 'privacy', 'help'].includes(settingsView) && (
+                {settingsView === 'glossary' && (
+                <div className={`p-6 rounded-2xl border animate-in fade-in slide-in-from-bottom-4 duration-300 space-y-6 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
+                    <div>
+                        <h3 className="font-bold text-lg flex items-center gap-2"><BookOpen size={20} className="text-sky-500"/> Kamus Istilah Trengdi ([[Kata Kunci]])</h3>
+                        <p className="text-xs opacity-70 mt-1">Kata kunci di dalam kurung siku ganda seperti [[TrengdiGo]] atau [[Sistem Rating]] akan otomatis menampilkan kartu definisi mengambang.</p>
+                    </div>
+                    <form onSubmit={async (e) => {
+                        e.preventDefault();
+                        const term = glossaryDraft.term.trim();
+                        const definition = glossaryDraft.definition.trim();
+                        if (!term || !definition) return;
+                        const safeKey = term.replace(/[.#$\[\]/]/g, '_');
+                        await update(ref(realDb, 'admin/glossary/' + safeKey), {
+                            term,
+                            category: glossaryDraft.category.trim() || 'Layanan Trengdi',
+                            definition,
+                            actionLabel: glossaryDraft.actionLabel.trim(),
+                            actionView: glossaryDraft.actionView.trim()
+                        });
+                        setGlossaryDraft({ term: '', category: 'Layanan Trengdi', definition: '', actionLabel: '', actionView: '' });
+                        Swal.fire({ icon: 'success', title: 'Istilah tersimpan', timer: 1400, showConfirmButton: false });
+                    }} className="space-y-3 border-b pb-5 dark:border-slate-700">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input type="text" required placeholder="Kata Kunci (contoh: TrengdiGo)" value={glossaryDraft.term} onChange={(e) => setGlossaryDraft({ ...glossaryDraft, term: e.target.value })} className={inputClass} />
+                            <input type="text" placeholder="Kategori (contoh: Layanan Transportasi)" value={glossaryDraft.category} onChange={(e) => setGlossaryDraft({ ...glossaryDraft, category: e.target.value })} className={inputClass} />
+                        </div>
+                        <textarea required rows={3} placeholder="Definisi singkat istilah..." value={glossaryDraft.definition} onChange={(e) => setGlossaryDraft({ ...glossaryDraft, definition: e.target.value })} className={inputClass} />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input type="text" placeholder="Label Tombol Aksi (opsional, misal: Buka TrengdiGo)" value={glossaryDraft.actionLabel} onChange={(e) => setGlossaryDraft({ ...glossaryDraft, actionLabel: e.target.value })} className={inputClass} />
+                            <input type="text" placeholder="Tujuan View (opsional: niagago, food, terms, refund, flash-sale)" value={glossaryDraft.actionView} onChange={(e) => setGlossaryDraft({ ...glossaryDraft, actionView: e.target.value })} className={inputClass} />
+                        </div>
+                        <button type="submit" className="w-full py-2.5 bg-sky-600 text-white font-bold rounded-xl hover:bg-sky-700 transition-colors text-sm">Simpan / Perbarui Istilah</button>
+                    </form>
+                    <div className="space-y-2.5">
+                        {Object.entries(glossaryEntries || {}).map(([key, item]) => (
+                            <div key={key} className={`flex items-start justify-between gap-3 rounded-xl border p-3 ${isDarkMode ? 'border-slate-700 bg-slate-900/50' : 'border-slate-200 bg-slate-50'}`}>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-bold">[[{item.term || key}]] <span className="ml-1 text-[10px] font-semibold text-sky-500">{item.category}</span></p>
+                                    <p className="text-xs opacity-80 mt-0.5">{item.definition}</p>
+                                </div>
+                                <button type="button" onClick={() => remove(ref(realDb, 'admin/glossary/' + key))} className="text-rose-500 hover:text-rose-600 p-1" aria-label="Hapus istilah"><Trash2 size={15} /></button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                )}
+
+                {['about', 'terms', 'privacy', 'refund', 'help'].includes(settingsView) && (
                 <div className={`p-6 rounded-2xl border animate-in fade-in slide-in-from-bottom-4 duration-300 ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-100'}`}>
                     <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
                         {settingsView === 'about' && <><Info size={20} className="text-sky-500"/> Edit Tentang Kami</>}
                         {settingsView === 'terms' && <><FileText size={20} className="text-orange-500"/> Edit Syarat & Ketentuan</>}
                         {settingsView === 'privacy' && <><Lock size={20} className="text-green-500"/> Edit Kebijakan Privasi</>}
+                        {settingsView === 'refund' && <><RotateCcw size={20} className="text-rose-500"/> Edit Kebijakan Pengembalian Dana</>}
                         {settingsView === 'help' && <><HelpCircle size={20} className="text-purple-500"/> Edit Pusat Bantuan</>}
                     </h3>
                     <form onSubmit={(e) => { e.preventDefault(); handleSavePage(settingsView, e.target.elements.content.value); }} className="space-y-4">
                         <div>
-                            <label className={labelClass}>Konten Halaman (Support HTML)</label>
+                            <label className={labelClass}>Konten Halaman (Support Teks WhatsApp, Wikipedia [[Kata Kunci]], & HTML Lama)</label>
+                            <p className="mb-2 text-[11px] opacity-70">Format: *bold*, _italic_, • poin, --- garis pemisah, 1. SUBJUDUL (Daftar Isi otomatis), [[Kata Kunci]] (popover info), [img: url | caption]</p>
                             <textarea 
                                 name="content"
-                                defaultValue={pagesContent[settingsView] || ''}
+                                defaultValue={pagesContent[settingsView] || DEFAULT_INFO_PAGES[settingsView] || ''}
                                 className={`w-full p-4 rounded-xl border outline-none text-sm transition-all min-h-[300px] font-mono ${isDarkMode ? 'bg-slate-900 border-slate-600 text-white focus:border-sky-500' : 'bg-gray-50 border-gray-200 focus:border-sky-500'}`}
                                 placeholder="Tulis konten di sini... Gunakan tag <p>, <b>, <br> untuk format."
                             ></textarea>
