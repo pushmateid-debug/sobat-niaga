@@ -15,25 +15,41 @@ const FALLBACK_FAVICON = '/favicon.png';
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorMessage: '' };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMessage: String(error?.message || '').slice(0, 180) };
   }
 
   componentDidCatch(error) {
     console.error('Trengdi rendering error:', error);
+    const msg = String(error?.message || '');
+    const isChunkError = error?.name === 'ChunkLoadError' || /Loading chunk .* failed|Failed to fetch dynamically imported module/i.test(msg);
+    if (isChunkError && typeof window !== 'undefined') {
+      const key = 'trengdi_chunk_reload_at';
+      const lastReload = Number(window.sessionStorage.getItem(key) || 0);
+      if (Date.now() - lastReload > 15000) {
+        window.sessionStorage.setItem(key, String(Date.now()));
+        window.location.reload();
+      }
+    }
   }
 
   render() {
     if (this.state.hasError) {
       return (
         <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: '#f8fafc', color: '#334155', fontFamily: 'sans-serif' }}>
-          <div style={{ maxWidth: 420, textAlign: 'center' }}>
+          <div style={{ maxWidth: 440, textAlign: 'center' }}>
             <h2 style={{ marginBottom: 8 }}>Halaman tidak dapat ditampilkan</h2>
-            <p style={{ marginBottom: 20, color: '#64748b' }}>Terjadi kendala saat memuat tampilan. Silakan kembali atau muat ulang halaman.</p>
-            <button type="button" onClick={() => window.location.assign('/')} style={{ border: 0, borderRadius: 12, padding: '12px 18px', background: '#0284c7', color: 'white', fontWeight: 700 }}>Ke Beranda</button>
+            <p style={{ marginBottom: 12, color: '#64748b' }}>Terjadi kendala saat memuat tampilan. Silakan muat ulang halaman atau kembali ke beranda.</p>
+            {this.state.errorMessage && (
+              <p style={{ marginBottom: 18, fontSize: 12, color: '#94a3b8', wordBreak: 'break-word' }}>{this.state.errorMessage}</p>
+            )}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+              <button type="button" onClick={() => window.location.reload()} style={{ border: '1px solid #cbd5e1', borderRadius: 12, padding: '12px 18px', background: 'white', color: '#334155', fontWeight: 700, cursor: 'pointer' }}>Muat Ulang</button>
+              <button type="button" onClick={() => window.location.assign('/')} style={{ border: 0, borderRadius: 12, padding: '12px 18px', background: '#0284c7', color: 'white', fontWeight: 700, cursor: 'pointer' }}>Ke Beranda</button>
+            </div>
           </div>
         </div>
       );
