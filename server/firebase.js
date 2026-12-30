@@ -68,8 +68,9 @@ async function handleApi(req, res, action) {
     };
     const code = String(error?.code || '');
     const status = statuses[code] || (code.startsWith('auth/') ? 401 : 500);
-    if (status === 500) console.error('API request failed:', error?.message || error);
-    return res.status(status).json({ error: status === 500 ? 'Layanan belum tersedia. Coba lagi.' : error.message });
+    if (status === 500) console.error('API request failed:', code, error?.message || error);
+    const detail = code ? ` [${code}]` : (error?.message ? `: ${String(error.message).slice(0, 120)}` : '');
+    return res.status(status).json({ error: status === 500 ? `Layanan belum tersedia${detail}. Coba lagi.` : error.message });
   }
 }
 
