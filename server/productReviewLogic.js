@@ -1,5 +1,17 @@
 const validRating = value => Number.isInteger(value) && value >= 1 && value <= 5;
 
+function hasRecentBuyerReview(reviews, buyerId, currentOrderId, now = Date.now(), windowMs = 30 * 24 * 60 * 60 * 1000) {
+  if (!buyerId || !Array.isArray(reviews)) return false;
+  return reviews.some(review => {
+    if (!review || review.buyerId !== buyerId) return false;
+    if (currentOrderId && review.orderId === currentOrderId) return false;
+    const createdAt = typeof review.createdAt === 'number'
+      ? review.createdAt
+      : new Date(review.createdAt || '').getTime();
+    return Number.isFinite(createdAt) && createdAt > 0 && now - createdAt < windowMs;
+  });
+}
+
 function withRating(stats, deltaSum, deltaCount) {
   const count = stats.count + deltaCount;
   const sum = stats.sum + deltaSum;
@@ -11,4 +23,4 @@ function withRating(stats, deltaSum, deltaCount) {
     shouldSuspend: count >= 10 && rawAverage < 3 };
 }
 
-module.exports = { validRating, withRating };
+module.exports = { validRating, withRating, hasRecentBuyerReview };

@@ -1,26 +1,35 @@
 const { getDatabase } = require('firebase-admin/database');
 const { getFirestore } = require('firebase-admin/firestore');
 const { AppError: HttpsError } = require('./firebase');
-const { validRating, withRating } = require('./productReviewLogic');
+const { validRating, withRating, hasRecentBuyerReview } = require('./productReviewLogic');
 const { writeReviewNotice } = require('./reviewNotices');
 const productFingerprint = product => JSON.stringify(['description', 'stock', 'image', 'mediaUrl', 'images', 'gallery', 'variants', 'variations'].map(field => product[field] ?? null));
 async function notifyReview(id, review) {
-  if (review.revision === 1 && !review.editedAt && !review.repliedAt && review.rating <= 3) {
-    await writeReviewNotice('low', id, review);
+  try {
+    if (review.revision === 1 && !review.editedAt && !review.repliedAt && review.rating <= 3) {
+      await writeReviewNotice('low', id, review);
+    }
+  } catch (error) {
+    console.error('Review notice failed:', error?.message || error);
   }
 }
 async function notifyStats(stats) {
-  const crossed = threshold => stats.count >= 10 && stats.rawAverage < threshold &&
-    (stats.previousCount < 10 || stats.previousRawAverage >= threshold);
-  const data = { productId: stats.productId, rawAverageScore: stats.rawAverage, reviewCount: stats.count };
-  const unique = stats.productId + '_' + stats.version;
-  if (crossed(4)) await writeReviewNotice('below4', unique, data);
-  if (crossed(3)) {
-    const product = (await getDatabase().ref('products/' + stats.productId).get()).val();
-    if (product?.reviewSuspended) await writeReviewNotice('suspended', unique, data);
+  try {
+    const crossed = threshold => stats.count >= 10 && stats.rawAverage < threshold &&
+      (stats.previousCount < 10 || stats.previousRawAverage >= threshold);
+    const data = { productId: stats.productId, rawAverageScore: stats.rawAverage, reviewCount: stats.count };
+    const unique = stats.productId + '_' + stats.version;
+    if (crossed(4)) await writeReviewNotice('below4', unique, data);
+    if (crossed(3)) {
+      const product = (await getDatabase().ref('products/' + stats.productId).get()).val();
+      if (product?.reviewSuspended) await writeReviewNotice('suspended', unique, data);
+    }
+  } catch (error) {
+    console.error('Stats notice failed:', error?.message || error);
   }
 }
 const WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 const db = () => getDatabase();
 const store = () => getFirestore();
 const key = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -34,8 +43,9 @@ const idValue = value => typeof value === 'string' && value.length > 0 && value.
 
 async function legacyStats(productId) {
   const snap = await db().ref('reviews').orderByChild('productId').equalTo(productId).get();
-  const ratings = Object.values(snap.val() || {}).map(r => Number(r.rating)).filter(validRating);
-  return { count: ratings.length, sum: ratings.reduce((a, b) => a + b, 0), version: 0 };
+  const rows = Object.values(snap.val() || {});
+  const ratings = rows.map(r => Number(r.rating)).filter(validRating);
+  return { count: ratings.length, sum: ratings.reduce((a, b) => a + b, 0), version: 0, rows };
 }
 
 function readInput(input) {
@@ -132,6 +142,11 @@ const submitProductReviews = async request => {
   if (!validRating(courierRating)) throw new HttpsError('invalid-argument', 'Rating kurir harus 1–5.');
   const productIds = [...new Set(entries.map(e => e.productId))];
   const seeds = new Map(await Promise.all(productIds.map(async id => [id, await legacyStats(id)])));
+  for (const id of productIds) {
+    if (hasRecentBuyerReview(seeds.get(id)?.rows, uid, orderId, now, COOLDOWN_MS)) {
+      fail('Anda hanya dapat mengirim maksimal 1 ulasan per produk dalam rentang 30 hari.');
+    }
+  }
   const dbStore = store();
   const manifest = dbStore.collection('order_review_submissions').doc(key(orderId));
   const statRefs = productIds.map(id => dbStore.collection('product_review_stats').doc(id));
@@ -146,7 +161,8 @@ const submitProductReviews = async request => {
     }
     if (order.isReviewed) fail('Pesanan sudah diulas.');
     const stats = productIds.map((id, i) => {
-      const prior = snapshots[i + 1].exists ? snapshots[i + 1].data() : seeds.get(id);
+      const seed = seeds.get(id);
+      const prior = snapshots[i + 1].exists ? snapshots[i + 1].data() : { count: seed.count, sum: seed.sum, version: seed.version };
       const group = entries.filter(e => e.productId === id);
       return { productId: id, ...withRating(prior, group.reduce((n, e) => n + e.rating, 0), group.length) };
     });
@@ -171,8 +187,10 @@ const submitProductReviews = async request => {
         reviewVideoBonusOrders: { ...(user.reviewVideoBonusOrders || {}), [orderId]: true } };
     });
   }
-  await Promise.all(result.stats.map(notifyStats));
-  await Promise.all(result.reviews.map((review, i) => notifyReview(result.existingIds?.[i] || entries[i].id, review)));
+  await Promise.allSettled([
+    ...result.stats.map(notifyStats),
+    ...result.reviews.map((review, i) => notifyReview(result.existingIds?.[i] || entries[i].id, review))
+  ]);
   return { reviewIds: result.existingIds || entries.map(e => e.id) };
 };
 
@@ -199,7 +217,8 @@ const updateProductReview = async request => {
       evidenceUrl: legacy.evidenceUrl || legacy.imageUrl || legacy.videoUrl || '',
       evidenceType: legacy.evidenceType || (legacy.videoUrl ? 'video' : 'image'),
       editCount: Number(legacy.editCount) || 0, revision: Number(legacy.revision) || 0 };
-    seed = await legacyStats(productId);
+    const rawSeed = await legacyStats(productId);
+    seed = { count: rawSeed.count, sum: rawSeed.sum, version: rawSeed.version };
   }
   const result = await dbStore.runTransaction(async tx => {
     const snapshot = await tx.get(reviewRef);
@@ -227,7 +246,7 @@ const updateProductReview = async request => {
     return { review, stats };
   });
   await publishReview(reviewId, result.review);
-  if (result.stats) { await publishStats(result.stats); await notifyStats(result.stats); }
+  if (result.stats) { await publishStats(result.stats); await Promise.allSettled([notifyStats(result.stats)]); }
   return { ok: true }
 };
 

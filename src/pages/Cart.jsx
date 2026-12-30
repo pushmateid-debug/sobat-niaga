@@ -176,9 +176,11 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
   const isDarkMode = theme === 'dark';
   const [cartItems, setCartItems] = useState([]);
   const [liveProducts, setLiveProducts] = useState({});
+  const [serverUnavailableMap, setServerUnavailableMap] = useState({});
   const [checkingOut, setCheckingOut] = useState(false);
   const { event: flashEvent, now: flashNow } = useFlashSale();
   const productIds = [...new Set(cartItems.map(item => item.productId).filter(Boolean))].sort().join('|');
+  const cartValidationKey = cartItems.map(item => `${item.id}:${item.productId}:${item.quantity}`).sort().join('|');
   useEffect(() => {
     const ids = productIds ? productIds.split('|') : [];
     const subscriptions = ids.map(id => onValue(ref(db, 'products/' + id), snapshot => {
@@ -186,12 +188,47 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
     }));
     return () => subscriptions.forEach(unsubscribe => unsubscribe());
   }, [productIds]);
+  useEffect(() => {
+    if (!user?.uid || !cartItems.length) {
+      setServerUnavailableMap({});
+      return undefined;
+    }
+    let active = true;
+    marketplaceApi('checkCartAvailability', { cartIds: cartItems.map(item => item.id) })
+      .then((res) => {
+        if (!active) return;
+        const map = {};
+        (res?.unavailableItems || []).forEach((entry) => {
+          if (entry?.cartId) map[entry.cartId] = entry;
+        });
+        setServerUnavailableMap(map);
+      })
+      .catch(() => {
+        // Fallback ke validasi realtime RTDB jika API sementara tidak terjangkau.
+      });
+    return () => { active = false; };
+  }, [user?.uid, cartValidationKey]);
   const pricedItems = cartItems.map(item => {
     const product = liveProducts[item.productId];
     const loaded = Object.prototype.hasOwnProperty.call(liveProducts, item.productId);
-    const unavailable = loaded && (!product || product.isActive === false || product.reviewSuspended ||
-      (product.moderationStatus && product.moderationStatus !== 'approved'));
-    if (unavailable) return { ...item, unavailable: true, selected: false };
+    const serverBlock = serverUnavailableMap[item.id];
+    const isSuspended = Boolean(
+      serverBlock?.status === 'suspended' ||
+      product?.reviewSuspended ||
+      product?.moderationStatus === 'suspended'
+    );
+    const isOutOfStock = Boolean(
+      serverBlock?.status === 'out-of-stock' ||
+      (loaded && product && Number(product.stock) < Number(item.quantity || 1))
+    );
+    const unavailable = Boolean(serverBlock) || (loaded && (!product || product.isActive === false || isSuspended || isOutOfStock ||
+      (product.moderationStatus && product.moderationStatus !== 'approved')));
+    if (unavailable) {
+      const unavailableReason = serverBlock?.message ||
+        (isSuspended ? 'Produk ditangguhkan (suspended) dan tidak dapat dibeli' :
+          isOutOfStock ? 'Stok produk habis atau tidak mencukupi' : 'Produk sedang tidak tersedia');
+      return { ...item, unavailable: true, unavailableReason, selected: false };
+    }
     if (!product) return item;
     const quote = getFlashPrice(product, flashEvent, flashNow);
     return { ...item, price: quote.price, originalPrice: quote.sale ? quote.basePrice : Number(product.originalPrice) || 0,
@@ -548,7 +585,8 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
       message: 'Checkout baru untuk pesanan #' + newOrderRef.key.slice(-6) + '.',
       status: 'unread', createdAt: serverTimestamp(), type: 'warning'
     }));
-    await Promise.allSettled(notifications);
+    // Pesanan sudah dibuat. Pengiriman notifikasi tidak menahan halaman pembayaran.
+    void Promise.allSettled(notifications);
 
     // Pindah ke halaman pembayaran
     setCheckingOut(false);
@@ -665,7 +703,7 @@ const Cart = ({ onBack, user, onCheckout, onGoToAddress }) => {
                             {/* Product Details */}
                             <div className="flex-1">
                                 <h3 className={`text-sm font-medium line-clamp-2 mb-1 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</h3>
-                                {item.unavailable && <p className="mb-2 text-xs font-bold text-red-500">Produk sedang tidak tersedia</p>}
+                                {item.unavailable && <p className="mb-2 text-xs font-bold text-red-500">{item.unavailableReason || 'Produk sedang tidak tersedia'}</p>}
                                 {item.variant && <p className={`text-xs mb-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Varian: {item.variant}</p>}
                                 <div className="flex items-center gap-2 mb-2">
                                     <span className={`font-price font-black tracking-tight ${isDarkMode ? 'text-orange-400' : 'text-orange-500'}`}>Rp {parseInt(item.price || 0).toLocaleString('id-ID')}</span>

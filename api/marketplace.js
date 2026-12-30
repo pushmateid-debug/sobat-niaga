@@ -5,6 +5,7 @@ const { retryReviewNotices } = require('../server/reviewNotices');
 
 const actions = {
   createOrder: checkout.createFlashAwareOrder,
+  checkCartAvailability: checkout.checkCartProductAvailability,
   checkOrderAvailability: checkout.checkOrderProductAvailability,
   submitProductReviews: reviews.submitProductReviews,
   updateProductReview: reviews.updateProductReview,
