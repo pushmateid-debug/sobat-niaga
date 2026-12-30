@@ -422,6 +422,10 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
       Swal.fire('Produk ditangguhkan', 'Penjual perlu memperbarui deskripsi atau stok.', 'info');
       return;
     }
+    if (Number.isFinite(Number(product?.stock)) && Number(product?.stock) <= 0) {
+      Swal.fire('Stok Habis', 'Maaf, stok produk ini sedang habis.', 'info');
+      return;
+    }
     if (!user) {
       if (onRequireLogin) {
         onRequireLogin();
@@ -491,6 +495,10 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
 
   // 6. Fungsi Chat Langsung Bawa Produk
   const handleInternalChat = () => {
+    if (Number.isFinite(Number(product?.stock)) && Number(product?.stock) <= 0) {
+      Swal.fire('Stok Habis', 'Maaf, stok produk ini sedang habis.', 'info');
+      return;
+    }
     if (!user) {
       onRequireLogin?.();
       return;
@@ -525,6 +533,10 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
   const categoryTrail = /niaga[\s-]*food/i.test(categoryLabel) ? ['GoFood', displayCategoryLabel] : [displayCategoryLabel];
   const productHighlights = [product?.highlights, product?.advantages, product?.features].find(Array.isArray) || [];
   const availableStock = Number(product?.stock);
+  const isSuspendedProduct = Boolean(product?.reviewSuspended || product?.moderationStatus === 'suspended');
+  const isOutOfStock = Number.isFinite(availableStock) && availableStock <= 0;
+  const isPurchaseDisabled = isAdding || isSuspendedProduct || isOutOfStock;
+  const disabledPurchaseLabel = isSuspendedProduct ? 'Produk Ditangguhkan' : isOutOfStock ? 'Stok Habis' : '';
   const modalOverlay = (children) => (
     <div
       className="fixed inset-0 z-[1500] flex items-center justify-center bg-slate-950/65 p-2 backdrop-blur-md sm:p-4"
@@ -742,17 +754,17 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 max-md:hidden">
               <button 
                 onClick={() => handleAddToCart(false)}
-                disabled={isAdding}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold transition ${isDarkMode ? 'border-slate-700 bg-slate-900 hover:bg-slate-800' : 'border-slate-300 bg-white hover:bg-slate-50'}`}
+                disabled={isPurchaseDisabled}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${isDarkMode ? 'border-slate-700 bg-slate-900 hover:bg-slate-800' : 'border-slate-300 bg-white hover:bg-slate-50'}`}
               >
-                {isAdding ? <Loader2 className="animate-spin" /> : <><ShoppingCart size={20} /> Tambah ke Keranjang</>}
+                {isAdding ? <Loader2 className="animate-spin" /> : (disabledPurchaseLabel || <><ShoppingCart size={20} /> Tambah ke Keranjang</>)}
               </button>
               <button 
                 onClick={() => handleAddToCart(true)}
-                disabled={isAdding}
-                className="flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-3 text-sm font-black text-white transition hover:bg-sky-700"
+                disabled={isPurchaseDisabled}
+                className="flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-3 text-sm font-black text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-500 disabled:opacity-60"
               >
-                Pesan Sekarang
+                {disabledPurchaseLabel || 'Pesan Sekarang'}
               </button>
             </div>
           </div>
@@ -917,8 +929,8 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
       </div>
             {!isModal && <div className={`fixed inset-x-0 bottom-0 z-40 border-t px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:hidden ${isDarkMode ? 'border-slate-800 bg-slate-950/95' : 'border-slate-200 bg-white/95'}`}>
         <div className="flex items-stretch gap-2">
-          <button type="button" onClick={() => handleAddToCart(false)} disabled={isAdding} className={`flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-cyan-400 px-2 text-center text-xs font-bold leading-tight disabled:opacity-60 ${isDarkMode ? 'text-cyan-300' : 'text-cyan-700'}`}>{isAdding ? 'Memproses…' : <>Tambah<br />Keranjang</>}</button>
-          <button type="button" onClick={() => handleAddToCart(true)} disabled={isAdding} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 text-center text-xs font-black leading-tight text-slate-950 transition-all active:scale-95 disabled:opacity-60">{isAdding ? 'Memproses…' : 'Pesan Sekarang'}</button>
+          <button type="button" onClick={() => handleAddToCart(false)} disabled={isPurchaseDisabled} className={`flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-cyan-400 px-2 text-center text-xs font-bold leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${isDarkMode ? 'text-cyan-300' : 'text-cyan-700'}`}>{isAdding ? 'Memproses…' : (disabledPurchaseLabel || <>Tambah<br />Keranjang</>)}</button>
+          <button type="button" onClick={() => handleAddToCart(true)} disabled={isPurchaseDisabled} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 text-center text-xs font-black leading-tight text-slate-950 transition-all active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-500 disabled:text-white disabled:opacity-60">{isAdding ? 'Memproses…' : (disabledPurchaseLabel || 'Pesan Sekarang')}</button>
         </div>
       </div>}
       {editingReview && <ProductReviewEditor items={[{ name: product?.name }]} initialReview={editingReview}

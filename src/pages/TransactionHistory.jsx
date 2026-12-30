@@ -162,7 +162,10 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
           const currentOrder = orderSnap.val();
           if (currentOrder.buyerId !== user.uid) throw new Error('Hanya pembeli pesanan ini yang dapat mengonfirmasi penerimaan.');
           if (currentOrder.status === 'completed' && currentOrder.settlementStatus === 'completed') {
-            return { success: true, notificationWarnings: [] };
+            const completedAt = currentOrder.completedAt || new Date().toISOString();
+            const completedOrder = { ...currentOrder, id: order.id, completedAt };
+            setOrders(prev => prev.map(item => item.id === order.id ? { ...item, ...completedOrder } : item));
+            return { success: true, notificationWarnings: [], completedOrder };
           }
           const canComplete = ['shipped', 'delivering'].includes(currentOrder.status) ||
             (currentOrder.status === 'completed' && currentOrder.settlementStatus === 'pending');
@@ -208,13 +211,17 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
               }
             }
           }
-          await update(orderRef, {
+          const completedAt = currentOrder.completedAt || timestamp;
+          const completedPatch = {
             status: 'completed',
             fundsReleased: true,
             settlementStatus: 'completed',
-            completedAt: currentOrder.completedAt || timestamp,
-          });
-          return { success: true, notificationWarnings };
+            completedAt,
+          };
+          await update(orderRef, completedPatch);
+          const completedOrder = { ...currentOrder, id: order.id, ...completedPatch };
+          setOrders(prev => prev.map(item => item.id === order.id ? { ...item, ...completedPatch } : item));
+          return { success: true, notificationWarnings, completedOrder };
       } catch (error) {
           console.error("Error completing order:", error);
           const errorCode = String(error.code || '');
@@ -274,7 +281,7 @@ const TransactionHistory = ({ user, onBack, onPay, initialTab, initialMainTab = 
           timer: 2000,
           showConfirmButton: false
         }).then(() => {
-          if (!hasNotificationWarning) handleOpenReviewModal(order);
+          if (!hasNotificationWarning) handleOpenReviewModal(result.value?.completedOrder || order);
         });
       }
     });
