@@ -400,7 +400,7 @@ const Home = ({ initialView = 'home' }) => {
         });
       }
     });
-    return () => { unsubscribe(); unsubGlossary(); };
+    return () => unsubscribe();
   }, [currentView]);
 
   const [pendingProduct, setPendingProduct] = useState(null); // Produk yang akan ditanyakan
