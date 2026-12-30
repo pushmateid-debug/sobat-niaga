@@ -18,10 +18,14 @@ import { ReactComponent as Motor } from '../assets/trengdi-icons/motor.svg';
 import { ReactComponent as Car } from '../assets/trengdi-icons/car.svg';
 import { ReactComponent as Report } from '../assets/trengdi-icons/report.svg';
 import { ReactComponent as Settings } from '../assets/trengdi-icons/settings.svg';
+import { ReactComponent as VideoShare } from '../assets/trengdi-icons/video-share.svg';
+import { ReactComponent as VideoLike } from '../assets/trengdi-icons/video-like.svg';
+import { ReactComponent as VideoComment } from '../assets/trengdi-icons/video-comment.svg';
 
 const icons = { chat: Chat, support: Support, store: Store, orders: Orders, location: Location, basket: Basket,
   ai: Ai, camera: Camera, gallery: Gallery, admin: Admin, call: Call, share: Share, sellerChat: SellerChat,
-  download: Download, payment: Payment, motor: Motor, car: Car, report: Report, settings: Settings };
+  download: Download, payment: Payment, motor: Motor, car: Car, report: Report, settings: Settings,
+  videoShare: VideoShare, videoLike: VideoLike, videoComment: VideoComment };
 
 export default function TrengdiIcon({ name, size = 20, ...props }) {
   const Icon = icons[name];

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, memo, useMemo, useCallback } from 'react';
-import { Heart, MessageCircle, Share2, Store, Search, X, Radio, Volume2, VolumeX, Play, UserPlus, Send, ArrowLeft, Users, Sparkles, ShoppingBag, ChevronRight, Check } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Store, Search, X, Radio, Volume2, VolumeX, Play, UserPlus, Send, ArrowLeft, Users, Sparkles, ShoppingBag, ChevronRight, Check, Maximize2 } from 'lucide-react';
 import Loader2 from '../components/LoadingIndicator';
+import TrengdiIcon from '../components/TrengdiIcons';
 import { useTheme } from '../context/ThemeContext';
 import { dbFirestore, db, auth } from '../config/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, increment, addDoc, serverTimestamp, setDoc, where, getDoc, writeBatch, arrayUnion, arrayRemove } from 'firebase/firestore';
@@ -343,7 +344,10 @@ const TaggedProductSheet = ({ productIds, onClose, isDarkMode, onProductClick })
 
 const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, isGlobalMuted, setIsGlobalMuted, hasInteracted, setHasInteracted, isFollowing }) => {
   const videoRef = useRef(null);
+  const touchStartYRef = useRef(null);
+  const didSwipeRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
   const [isLiked, setIsLiked] = useState(false);
   const [showHeartAnim, setShowHeartAnim] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
@@ -380,25 +384,47 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
       (entries) => {
         entries.forEach(async (entry) => {
           setIsVisible(entry.isIntersecting);
-          if (entry.isIntersecting && videoRef.current) {            
+          if (entry.isIntersecting && videoRef.current) {
             try {
-              if (video.videoUrl && videoRef.current.readyState >= 2) {
-                await videoRef.current.play();
-              }
+              videoRef.current.muted = isGlobalMutedRef.current;
+              await videoRef.current.play();
             } catch (err) {
-              // Autoplay error umum terjadi jika koneksi lambat, abaikan lognya
+              // Autoplay error umum terjadi jika koneksi lambat, ditangani ulang di onCanPlay
             }
           } else if (videoRef.current) {
             videoRef.current.pause();
           }
         });
       },
-      { threshold: 0.6 } // Video harus terlihat 60% baru putar
+      { threshold: 0.55 }
     );
 
     if (videoRef.current) observer.observe(videoRef.current);
     return () => observer.disconnect();
   }, [video.videoUrl]);
+
+  const handleLoadedMetadata = useCallback((e) => {
+    const { videoWidth, videoHeight } = e.currentTarget;
+    if (videoWidth && videoHeight) {
+      setIsLandscape(videoWidth > videoHeight);
+    }
+  }, []);
+
+  const handleCanPlay = useCallback(() => {
+    if (isVisible && videoRef.current && videoRef.current.paused) {
+      videoRef.current.muted = isGlobalMutedRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [isVisible]);
+
+  const handleFullscreen = useCallback((e) => {
+    e.stopPropagation();
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else if (el.webkitEnterFullscreen) el.webkitEnterFullscreen();
+  }, []);
 
   const togglePlayMute = useCallback(async () => {
     if (videoRef.current) {
@@ -532,21 +558,52 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
   };
 
   return (
-    <div className="h-screen w-screen video-slide relative bg-black flex items-center justify-center overflow-hidden" onClick={togglePlayMute}>
+    <div
+      className="h-[100dvh] w-screen video-slide relative bg-black flex flex-col items-center justify-center overflow-hidden"
+      onTouchStart={(e) => {
+        touchStartYRef.current = e.touches?.[0]?.clientY ?? null;
+        didSwipeRef.current = false;
+      }}
+      onTouchMove={(e) => {
+        if (touchStartYRef.current !== null && e.touches?.[0]) {
+          if (Math.abs(e.touches[0].clientY - touchStartYRef.current) > 10) {
+            didSwipeRef.current = true;
+          }
+        }
+      }}
+      onClick={() => {
+        if (didSwipeRef.current) {
+          didSwipeRef.current = false;
+          return;
+        }
+        togglePlayMute();
+      }}
+    >
       <video 
         ref={videoRef}
         src={video.videoUrl} 
-        className="absolute inset-0 w-full h-full object-cover" 
+        className={isLandscape ? 'w-full max-h-[68dvh] object-contain bg-black' : 'absolute inset-0 w-full h-full object-cover'}
         loop
         muted={isGlobalMuted} // Panggil variabel isGlobalMuted yang benar
         playsInline // WAJIB untuk iOS Safari
         autoPlay // Tambahkan autoPlay eksplisit biar browser yakin ini video background
+        onLoadedMetadata={handleLoadedMetadata}
+        onCanPlay={handleCanPlay}
         // ⚡ SYNC SOURCE OF TRUTH: Sinkronkan ikon Play dengan status asli video
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onError={handleVideoError}
         onEnded={() => { if(videoRef.current) videoRef.current.play(); }} // Smooth Loop Fallback
       />
+      {isLandscape && (
+        <button
+          type="button"
+          onClick={handleFullscreen}
+          className="relative z-10 mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95"
+        >
+          <Maximize2 size={13} /> Layar penuh
+        </button>
+      )}
       
       {/* Status Indicators Overlay */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -561,7 +618,7 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
       {video.taggedProducts && video.taggedProducts.length > 0 && (
         <button 
           onClick={(e) => { e.stopPropagation(); setIsProductSheetOpen(true); }}
-          className="absolute left-4 bottom-36 z-10 w-12 h-12 bg-[#FFD700] backdrop-blur-sm rounded-full shadow-xl flex items-center justify-center border-2 border-white/20 active:scale-95 transition-all"
+          className="absolute left-4 bottom-44 z-10 w-11 h-11 bg-[#FFD700] backdrop-blur-sm rounded-full shadow-xl flex items-center justify-center border-2 border-white/20 active:scale-95 transition-all"
         >
           {/* Ikon Tas Belanja Emoji 🛍️ sesuai request user */}
           <span className="text-2xl drop-shadow-sm">🛍️</span>
@@ -586,39 +643,35 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
       )}
 
       {/* Side Action Buttons (Kanan) */}
-      <div className="absolute right-4 bottom-6 flex flex-col items-center gap-6 z-10 animate-in fade-in slide-in-from-right-4 duration-500">
-        <button onClick={handleLike} className="flex flex-col items-center gap-1 group">
-          <div className="p-3 bg-black/30 backdrop-blur-md rounded-full text-white transition-all active:scale-150">
-            <Heart size={28} className={isLiked ? 'fill-red-500 text-red-500' : 'text-white'} />
-          </div>
-          <span className="text-white text-xs font-bold drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">{(video.likes || 0).toLocaleString()}</span>
+      <div className="absolute right-3.5 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] flex flex-col items-center gap-5 z-10 animate-in fade-in slide-in-from-right-4 duration-500">
+        <button onClick={handleLike} aria-label="Suka" className="flex flex-col items-center gap-1 group text-white transition-transform active:scale-125">
+          <TrengdiIcon name="videoLike" size={30} className={`drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${isLiked ? 'text-red-500' : 'text-white'}`} />
+          <span className="text-white text-xs font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">{(video.likes || 0).toLocaleString()}</span>
         </button>
-        <button onClick={(e) => { e.stopPropagation(); setIsCommentOpen(true); }} className="flex flex-col items-center gap-1">
-          <div className="p-3 bg-black/30 backdrop-blur-md rounded-full text-white"><MessageCircle size={28} /></div>
-          <span className="text-white text-xs font-bold drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">{video.commentsCount || video.comments || '0'}</span>
+        <button onClick={(e) => { e.stopPropagation(); setIsCommentOpen(true); }} aria-label="Komentar" className="flex flex-col items-center gap-1 text-white transition-transform active:scale-110">
+          <TrengdiIcon name="videoComment" size={30} className="text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]" />
+          <span className="text-white text-xs font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">{video.commentsCount || video.comments || '0'}</span>
         </button>
-        <button onClick={handleShare} className="flex flex-col items-center gap-1">
-          <div className="p-3 bg-black/30 backdrop-blur-md rounded-full text-white"><Share2 size={28} /></div>
-          <span className="text-white text-xs font-bold drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">{video.shares || '0'}</span>
+        <button onClick={handleShare} aria-label="Bagikan" className="flex flex-col items-center gap-1 text-white transition-transform active:scale-110">
+          <TrengdiIcon name="videoShare" size={30} className="text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]" />
+          <span className="text-white text-xs font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">{video.shares || '0'}</span>
         </button>
-        <button onClick={(e) => { e.stopPropagation(); onStoreClick(video.userId); }} className="flex flex-col items-center gap-1">
-          <div className="p-3 bg-black/30 backdrop-blur-md rounded-full text-white border-2 border-white overflow-hidden w-12 h-12 shadow-lg">
-            <Store size={24} />
-          </div>
-          <span className="text-[10px] text-white font-black uppercase drop-shadow-md mt-1">Toko</span>
+        <button onClick={(e) => { e.stopPropagation(); onStoreClick(video.userId); }} aria-label="Kunjungi Toko" className="flex flex-col items-center gap-1 text-white transition-transform active:scale-110">
+          <TrengdiIcon name="store" size={28} className="text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]" />
+          <span className="text-[11px] text-white font-extrabold drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">Toko</span>
         </button>
       </div>
 
       {/* Video Info Section (Kiri Bawah) */}
-      <div className="absolute left-4 bottom-6 z-10 max-w-[75%] pointer-events-none animate-in fade-in slide-in-from-left-4 duration-500 pb-2">
+      <div className="absolute left-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 max-w-[74%] pointer-events-none animate-in fade-in slide-in-from-left-4 duration-500">
         <div 
-          className="flex items-center gap-3 mb-3 pointer-events-auto cursor-pointer"
+          className="flex items-center gap-2.5 mb-2 pointer-events-auto cursor-pointer"
           onClick={(e) => { e.stopPropagation(); onProfileClick(video.userId); }}
         >
-          <div className="w-10 h-10 rounded-full border-2 border-white overflow-hidden shadow-xl">
+          <div className="w-10 h-10 rounded-full border-2 border-white overflow-hidden shadow-xl shrink-0">
             <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(video.sellerName || 'S')}&background=random`} alt="" className="w-full h-full object-cover" />
           </div>
-          <h3 className="text-white font-bold text-sm drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">@{String(video.sellerName || 'seller').replace(/\s+/g, '').toLowerCase()}</h3>
+          <h3 className="text-white font-bold text-sm truncate drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">@{String(video.sellerName || 'seller').replace(/\s+/g, '').toLowerCase()}</h3>
           
           {auth.currentUser?.uid !== video.userId && (
             <button 
@@ -655,9 +708,10 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
           if (videoRef.current) videoRef.current.muted = nextMuteState;
           setHasInteracted(true); 
         }}
-        className="absolute top-24 right-4 z-10 p-3 bg-black/40 backdrop-blur-md rounded-full text-white border border-white/20 active:scale-90 transition-all"
+        aria-label={isGlobalMuted ? 'Aktifkan suara' : 'Bisukan suara'}
+        className="absolute top-24 right-4 z-10 p-1 text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] active:scale-90 transition-all"
       >
-        {isGlobalMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        {isGlobalMuted ? <VolumeX size={22} /> : <Volume2 size={22} />}
       </button>
     </div>
   );
@@ -775,8 +829,8 @@ const NiagaVideo = ({ onBack, onProfileClick, onStoreClick, onProductClick, init
       <style>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .video-container { scroll-snap-type: y mandatory; height: 100vh; width: 100vw; }
-        .video-slide { scroll-snap-align: start; scroll-snap-stop: always; height: 100vh; width: 100vw; }
+        .video-container { scroll-snap-type: y mandatory; height: 100dvh; width: 100vw; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+        .video-slide { scroll-snap-align: start; scroll-snap-stop: always; height: 100dvh; width: 100vw; }
       `}</style>
 
       {/* User Interaction Bridge Overlay */}
