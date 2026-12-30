@@ -13,6 +13,8 @@ import TrengdiIcon from './TrengdiIcons';
 import ChatAttachmentMenu from './ChatAttachmentMenu';
 import { ChatImagePreview, ChatSendIcon, useChatImageDraft } from './ChatImageDraft';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload';
+import TrengdiRichText from '../utils/trengdiRichText';
+import { DEFAULT_GLOSSARY, mergeGlossary } from '../utils/trengdiGlossary';
 
 const numberWords = {
   satu: 1,
@@ -91,6 +93,13 @@ export const ChatLayout = ({
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [handoffNotice, setHandoffNotice] = useState('');
   const [inputText, setInputText] = useState('');
+  const [glossaryMap, setGlossaryMap] = useState(DEFAULT_GLOSSARY);
+  useEffect(() => {
+    const unsubGlossary = onValue(ref(db, 'admin/glossary'), (snap) => {
+      setGlossaryMap(mergeGlossary(snap.exists() ? snap.val() : null));
+    });
+    return () => unsubGlossary();
+  }, []);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const imageDraft = useChatImageDraft();
   useEffect(() => { imageDraft.clear(); }, [chatTab, chatSellerId, chatBuyerId, imageDraft.clear]);
@@ -1285,19 +1294,12 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
                       </button>
                     )}
                     {msg.imageUrl && <img src={msg.imageUrl} alt="Lampiran chat" loading="lazy" className="max-h-64 max-w-full rounded-lg object-contain" />}
-                    {msg.imageUrl && msg.text && msg.text !== '[Gambar]' && <div className="mt-2 border-t border-current/25 pt-2 text-sm whitespace-pre-wrap">{msg.text}</div>}
-                    <div className="text-[13px] leading-6 break-words">
-                      {cleanAIText(msg.imageUrl ? '' : msg.text).split(/\n\n+/).filter(Boolean).map((paragraph, index) => (
-                        <p key={`${msg.id}-paragraph-${index}`} className="mb-2 last:mb-0">
-                          {paragraph.split('\n').map((line, lineIndex) => (
-                            <React.Fragment key={`${msg.id}-${index}-${lineIndex}`}>
-                              {line.trim()}
-                              {lineIndex < paragraph.split('\n').length - 1 && <br />}
-                            </React.Fragment>
-                          ))}
-                        </p>
-                      ))}
-                    </div>
+                    {msg.imageUrl && msg.text && msg.text !== '[Gambar]' && <div className="mt-2 border-t border-current/25 pt-2"><TrengdiRichText content={msg.text} glossary={glossaryMap} variant="chat" isDarkMode={isDarkMode} isUserMessage={isUserMessage} /></div>}
+                    {!msg.imageUrl && (
+                      <div className="text-[13px] leading-6 break-words">
+                        <TrengdiRichText content={cleanAIText(msg.text)} glossary={glossaryMap} variant="chat" isDarkMode={isDarkMode} isUserMessage={isUserMessage} />
+                      </div>
+                    )}
                     {Array.isArray(msg.recommendedProducts) && msg.recommendedProducts.length > 0 && (
                       <div className="mt-3 w-full min-w-0 space-y-3">
                         {msg.recommendedProducts.map((product, index) => {
@@ -1469,11 +1471,22 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
           <ChatImagePreview draft={imageDraft} disabled={uploadingAttachment} />
           <div className="flex gap-2 w-full">
           {chatTab !== 'admin' && <ChatAttachmentMenu onFile={selectChatAttachment} disabled={uploadingAttachment} dark={isDarkMode} />}
-          <input 
+          <textarea
+            rows={1}
             value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
+            onChange={(e) => {
+              setInputText(e.target.value);
+              e.target.style.height = 'auto';
+              e.target.style.height = Math.min(e.target.scrollHeight, 128) + 'px';
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             placeholder={chatTab === 'admin' ? (aiQuota.used >= aiQuota.limit && aiQuota.resetAt > quotaNow ? "Limit Trengdi AI sedang habis..." : "Tanyakan apa saja kepada Trengdi AI...") : chatTab === 'human' ? 'Tulis pesan ke tim Admin Trengdi...' : (isSellerView ? "Ketik balasan untuk pelanggan..." : "Ketik pesan untuk Penjual...")}
-            className={`flex-1 px-4 py-2 rounded-full text-sm outline-none ${isDarkMode ? 'bg-slate-700 text-white' : 'bg-gray-100 text-gray-800'}`}
+            className={`flex-1 max-h-32 min-h-[38px] resize-none overflow-y-auto px-4 py-2 rounded-2xl text-sm leading-5 outline-none ${isDarkMode ? 'bg-slate-700 text-white' : 'bg-gray-100 text-gray-800'}`}
           />
           <button type="submit" aria-label="Kirim pesan" disabled={(!inputText.trim() && !imageDraft.file) || uploadingAttachment || aiThinking || (chatTab === 'admin' && aiQuota.used >= aiQuota.limit && aiQuota.resetAt > quotaNow)} className="p-2 bg-sky-500 text-white rounded-full hover:bg-sky-600 transition-colors shadow-md shadow-sky-200 disabled:opacity-50"><ChatSendIcon /></button>
           </div>
