@@ -5,12 +5,13 @@ import TrengdiIcon from '../components/TrengdiIcons';
 import { useTheme } from '../context/ThemeContext';
 import { dbFirestore, db, auth } from '../config/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, increment, addDoc, serverTimestamp, setDoc, where, getDoc, writeBatch, arrayUnion, arrayRemove } from 'firebase/firestore';
-import { ref, get } from 'firebase/database';
+import { ref, get, push } from 'firebase/database';
 import Swal from 'sweetalert2';
 
 const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
+  const [replyTarget, setReplyTarget] = useState(null);
   const [isSending, setIsSubmitting] = useState(false);
   const scrollRef = useRef(null);
   const user = auth.currentUser;
@@ -57,14 +58,34 @@ const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
     setIsSubmitting(true);
     try {
       // 1. Simpan komentar ke sub-koleksi 'comments' di dalam dokumen video
-      await addDoc(collection(dbFirestore, 'niaga_reels', videoId, 'comments'), {
+      const savedComment = await addDoc(collection(dbFirestore, 'niaga_reels', videoId, 'comments'), {
         videoId: videoId, // Tambahin videoId sesuai request
         userId: user.uid,
         userName: user.displayName || 'User',
         userPhoto: user.photoURL || '', // Ini userProfile/foto
         text: commentText,
+        replyToUserId: replyTarget?.userId || '',
+        replyToUserName: replyTarget?.userName || '',
         createdAt: serverTimestamp()
       });
+
+      if (replyTarget?.userId && replyTarget.userId !== user.uid) {
+        try {
+          await push(ref(db, 'notifications'), {
+            recipientId: replyTarget.userId,
+            userId: replyTarget.userId,
+            type: 'comment-reply',
+            title: 'Komentar dibalas',
+            message: `${user.displayName || 'Seseorang'} membalas komentarmu di Niaga Video: ${commentText.slice(0, 140)}`,
+            status: 'unread',
+            createdAt: Date.now(),
+            videoId,
+            commentId: savedComment.id
+          });
+        } catch (notificationError) {
+          console.warn('Komentar tersimpan, tetapi notifikasi balasan gagal dikirim:', notificationError);
+        }
+      }
 
       // 2. Update counter (Gunakan setDoc merge agar aman jika videoId adalah placeholder)
       const videoRef = doc(dbFirestore, 'niaga_reels', videoId);
@@ -74,6 +95,7 @@ const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
 
       // 3. Reset input field
       setNewComment('');
+      setReplyTarget(null);
     } catch (err) { 
       console.error("Gagal kirim komentar:", err);
       Swal.fire({
@@ -110,7 +132,15 @@ const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
               <img src={c.userPhoto || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.userName || 'U')}&background=random`} alt="" className="w-full h-full object-cover" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className={`text-[11px] font-bold mb-0.5 ${isDarkMode ? 'text-slate-400' : 'text-gray-500'}`}>@{c.userName?.replace(/\s+/g, '').toLowerCase() || 'user'}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className={`text-[11px] font-bold mb-0.5 ${isDarkMode ? 'text-slate-400' : 'text-gray-500'}`}>@{c.userName?.replace(/\s+/g, '').toLowerCase() || 'user'}</p>
+                {user && c.userId !== user.uid && <button type="button" onClick={() => {
+                  const name = (c.userName || 'user').replace(/\s+/g, '').toLowerCase();
+                  setReplyTarget({ userId: c.userId, userName: c.userName || 'User' });
+                  setNewComment((current) => current.startsWith('@') ? `@${name} ` : `@${name} ${current}`);
+                  inputRef.current?.focus();
+                }} className={`text-[11px] font-semibold ${isDarkMode ? 'text-sky-400' : 'text-sky-600'}`}>Balas</button>}
+              </div>
               <p className="text-xs leading-relaxed break-words">{c.text}</p>
             </div>
           </div>
