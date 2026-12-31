@@ -13,7 +13,6 @@ const CommentSheet = ({ videoId, onClose, isDarkMode, focusCommentId }) => {
   const [newComment, setNewComment] = useState('');
   const [replyTarget, setReplyTarget] = useState(null);
   const [expandedReplies, setExpandedReplies] = useState({});
-  const focusedCommentRef = useRef(null);
   const commentElementsRef = useRef({});
   const [isSending, setIsSubmitting] = useState(false);
   const scrollRef = useRef(null);
@@ -56,7 +55,6 @@ const CommentSheet = ({ videoId, onClose, isDarkMode, focusCommentId }) => {
       current = comments.find((comment) => comment.id === current.parentCommentId);
     }
     setExpandedReplies((previous) => ({ ...previous, ...Object.fromEntries([...ancestors].map((id) => [id, true])) }));
-    focusedCommentRef.current = focusCommentId;
     const timer = setTimeout(() => commentElementsRef.current[focusCommentId]?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
     return () => clearTimeout(timer);
   }, [comments, focusCommentId]);
@@ -134,11 +132,9 @@ const CommentSheet = ({ videoId, onClose, isDarkMode, focusCommentId }) => {
   const inputRef = useRef(null);
   const avatarUrl = user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.displayName || 'U')}&background=0284c7&color=fff`;
 
-  const renderComment = (c, depth = 0) => {
-    const replies = repliesByParent[c.id] || [];
-    const visibleReplies = expandedReplies[c.id] ? replies : replies.slice(0, 1);
+  const renderComment = (c, isReply = false) => {
     const mentionMatch = c.text?.match(/^(@[^\s]+)(\s*)/);
-    return <div key={c.id} ref={(element) => { commentElementsRef.current[c.id] = element; }} className={`${depth ? 'ml-9 border-l-2 pl-3' : ''} ${focusedCommentRef.current === c.id ? 'rounded-lg ring-2 ring-sky-500/60' : ''} ${depth ? (isDarkMode ? 'border-slate-700' : 'border-slate-200') : ''}`}>
+    return <div key={c.id} ref={(element) => { commentElementsRef.current[c.id] = element; }} className={isReply ? `ml-9 border-l-2 pl-3 ${isDarkMode ? 'border-slate-700' : 'border-slate-200'}` : ''}>
       <div className="flex gap-3 animate-in slide-in-from-bottom-2">
         <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-200 flex-shrink-0">
           <img src={c.userPhoto || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.userName || 'U')}&background=random`} alt="" className="w-full h-full object-cover" />
@@ -156,10 +152,6 @@ const CommentSheet = ({ videoId, onClose, isDarkMode, focusCommentId }) => {
           <p className="text-xs leading-relaxed break-words">{mentionMatch ? <><span className="font-semibold text-sky-500">{mentionMatch[1]}</span>{mentionMatch[2]}{c.text.slice(mentionMatch[0].length)}</> : c.text}</p>
         </div>
       </div>
-      {replies.length > 1 && <button type="button" onClick={() => setExpandedReplies((previous) => ({ ...previous, [c.id]: !previous[c.id] }))} className={`ml-11 mt-2 text-[11px] font-bold ${isDarkMode ? 'text-sky-400' : 'text-sky-600'}`}>
-        {expandedReplies[c.id] ? 'Sembunyikan balasan' : `Lihat ${replies.length - 1} balasan lainnya`}
-      </button>}
-      {visibleReplies.length > 0 && <div className="mt-3 space-y-3">{visibleReplies.map((reply) => renderComment(reply, depth + 1))}</div>}
     </div>;
   };
 
@@ -178,7 +170,22 @@ const CommentSheet = ({ videoId, onClose, isDarkMode, focusCommentId }) => {
 
       {/* List Komentar */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-4 scroll-smooth">
-        {rootComments.map((comment) => renderComment(comment))}
+        {rootComments.map((rootComment) => {
+          const allReplies = [];
+          const collectReplies = (parentId) => (repliesByParent[parentId] || []).forEach((reply) => {
+            allReplies.push(reply);
+            collectReplies(reply.id);
+          });
+          collectReplies(rootComment.id);
+          const visibleReplies = expandedReplies[rootComment.id] ? allReplies : allReplies.slice(0, 1);
+          return <div key={rootComment.id} className="space-y-3">
+            {renderComment(rootComment)}
+            {visibleReplies.map((reply) => renderComment(reply, true))}
+            {allReplies.length > 1 && <button type="button" onClick={() => setExpandedReplies((previous) => ({ ...previous, [rootComment.id]: !previous[rootComment.id] }))} className={`ml-11 text-[11px] font-bold ${isDarkMode ? 'text-sky-400' : 'text-sky-600'}`}>
+              {expandedReplies[rootComment.id] ? 'Sembunyikan balasan' : `Lihat ${allReplies.length - 1} balasan lainnya`}
+            </button>}
+          </div>;
+        })}
         {comments.length === 0 && (
           <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-center px-6">
             <MessageCircle size={40} className={`mb-2.5 ${isDarkMode ? 'text-slate-600' : 'text-slate-300'}`} />
