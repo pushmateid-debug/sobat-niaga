@@ -8,10 +8,13 @@ import { collection, onSnapshot, query, orderBy, doc, updateDoc, increment, addD
 import { ref, get, push } from 'firebase/database';
 import Swal from 'sweetalert2';
 
-const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
+const CommentSheet = ({ videoId, onClose, isDarkMode, focusCommentId }) => {
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
   const [replyTarget, setReplyTarget] = useState(null);
+  const [expandedReplies, setExpandedReplies] = useState({});
+  const focusedCommentRef = useRef(null);
+  const commentElementsRef = useRef({});
   const [isSending, setIsSubmitting] = useState(false);
   const scrollRef = useRef(null);
   const user = auth.currentUser;
@@ -44,6 +47,20 @@ const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
     }
   }, [comments]);
 
+  useEffect(() => {
+    if (!focusCommentId || !comments.length) return;
+    const ancestors = new Set();
+    let current = comments.find((comment) => comment.id === focusCommentId);
+    while (current?.parentCommentId) {
+      ancestors.add(current.parentCommentId);
+      current = comments.find((comment) => comment.id === current.parentCommentId);
+    }
+    setExpandedReplies((previous) => ({ ...previous, ...Object.fromEntries([...ancestors].map((id) => [id, true])) }));
+    focusedCommentRef.current = focusCommentId;
+    const timer = setTimeout(() => commentElementsRef.current[focusCommentId]?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    return () => clearTimeout(timer);
+  }, [comments, focusCommentId]);
+
   const handleSend = async (e) => {
     e.preventDefault();
     
@@ -66,6 +83,7 @@ const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
         text: commentText,
         replyToUserId: replyTarget?.userId || '',
         replyToUserName: replyTarget?.userName || '',
+        parentCommentId: replyTarget?.commentId || '',
         createdAt: serverTimestamp()
       });
 
@@ -107,9 +125,43 @@ const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
     finally { setIsSubmitting(false); }
   };
 
+  const repliesByParent = useMemo(() => comments.reduce((groups, comment) => {
+    if (comment.parentCommentId) (groups[comment.parentCommentId] ||= []).push(comment);
+    return groups;
+  }, {}), [comments]);
+  const rootComments = comments.filter((comment) => !comment.parentCommentId);
   const quickEmojis = ['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮', '😂'];
   const inputRef = useRef(null);
   const avatarUrl = user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.displayName || 'U')}&background=0284c7&color=fff`;
+
+  const renderComment = (c, depth = 0) => {
+    const replies = repliesByParent[c.id] || [];
+    const visibleReplies = expandedReplies[c.id] ? replies : replies.slice(0, 1);
+    const mentionMatch = c.text?.match(/^(@[^\s]+)(\s*)/);
+    return <div key={c.id} ref={(element) => { commentElementsRef.current[c.id] = element; }} className={`${depth ? 'ml-9 border-l-2 pl-3' : ''} ${focusedCommentRef.current === c.id ? 'rounded-lg ring-2 ring-sky-500/60' : ''} ${depth ? (isDarkMode ? 'border-slate-700' : 'border-slate-200') : ''}`}>
+      <div className="flex gap-3 animate-in slide-in-from-bottom-2">
+        <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-200 flex-shrink-0">
+          <img src={c.userPhoto || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.userName || 'U')}&background=random`} alt="" className="w-full h-full object-cover" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <p className={`text-[11px] font-bold mb-0.5 ${isDarkMode ? 'text-slate-400' : 'text-gray-500'}`}>@{c.userName?.replace(/\s+/g, '').toLowerCase() || 'user'}</p>
+            {user && c.userId !== user.uid && <button type="button" onClick={() => {
+              const name = (c.userName || 'user').replace(/\s+/g, '').toLowerCase();
+              setReplyTarget({ userId: c.userId, userName: c.userName || 'User', commentId: c.id });
+              setNewComment((current) => current.startsWith('@') ? `@${name} ` : `@${name} ${current}`);
+              inputRef.current?.focus();
+            }} className={`text-[11px] font-semibold ${isDarkMode ? 'text-sky-400' : 'text-sky-600'}`}>Balas</button>}
+          </div>
+          <p className="text-xs leading-relaxed break-words">{mentionMatch ? <><span className="font-semibold text-sky-500">{mentionMatch[1]}</span>{mentionMatch[2]}{c.text.slice(mentionMatch[0].length)}</> : c.text}</p>
+        </div>
+      </div>
+      {replies.length > 1 && <button type="button" onClick={() => setExpandedReplies((previous) => ({ ...previous, [c.id]: !previous[c.id] }))} className={`ml-11 mt-2 text-[11px] font-bold ${isDarkMode ? 'text-sky-400' : 'text-sky-600'}`}>
+        {expandedReplies[c.id] ? 'Sembunyikan balasan' : `Lihat ${replies.length - 1} balasan lainnya`}
+      </button>}
+      {visibleReplies.length > 0 && <div className="mt-3 space-y-3">{visibleReplies.map((reply) => renderComment(reply, depth + 1))}</div>}
+    </div>;
+  };
 
   return (
     <div
@@ -126,25 +178,7 @@ const CommentSheet = ({ videoId, onClose, isDarkMode }) => {
 
       {/* List Komentar */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-4 scroll-smooth">
-        {comments.map((c) => (
-          <div key={c.id} className="flex gap-3 animate-in slide-in-from-bottom-2">
-            <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-200 flex-shrink-0">
-              <img src={c.userPhoto || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.userName || 'U')}&background=random`} alt="" className="w-full h-full object-cover" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <p className={`text-[11px] font-bold mb-0.5 ${isDarkMode ? 'text-slate-400' : 'text-gray-500'}`}>@{c.userName?.replace(/\s+/g, '').toLowerCase() || 'user'}</p>
-                {user && c.userId !== user.uid && <button type="button" onClick={() => {
-                  const name = (c.userName || 'user').replace(/\s+/g, '').toLowerCase();
-                  setReplyTarget({ userId: c.userId, userName: c.userName || 'User' });
-                  setNewComment((current) => current.startsWith('@') ? `@${name} ` : `@${name} ${current}`);
-                  inputRef.current?.focus();
-                }} className={`text-[11px] font-semibold ${isDarkMode ? 'text-sky-400' : 'text-sky-600'}`}>Balas</button>}
-              </div>
-              <p className="text-xs leading-relaxed break-words">{c.text}</p>
-            </div>
-          </div>
-        ))}
+        {rootComments.map((comment) => renderComment(comment))}
         {comments.length === 0 && (
           <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-center px-6">
             <MessageCircle size={40} className={`mb-2.5 ${isDarkMode ? 'text-slate-600' : 'text-slate-300'}`} />
@@ -401,7 +435,7 @@ const TaggedProductSheet = ({ productIds, onClose, isDarkMode, onProductClick })
   );
 };
 
-const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, isGlobalMuted, setIsGlobalMuted, hasInteracted, setHasInteracted, isFollowing, onCommentOpenChange }) => {
+const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, isGlobalMuted, setIsGlobalMuted, hasInteracted, setHasInteracted, isFollowing, onCommentOpenChange, commentTarget }) => {
   const videoRef = useRef(null);
   const touchStartYRef = useRef(null);
   const didSwipeRef = useRef(false);
@@ -417,6 +451,10 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
   const [isProductSheetOpen, setIsProductSheetOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const { theme } = useTheme();
+
+  useEffect(() => {
+    if (commentTarget?.videoId === video.id) setIsCommentOpen(true);
+  }, [commentTarget?.videoId, video.id]);
 
   // Sinkronkan refs untuk menghindari stale closure di Intersection Observer
   const isGlobalMutedRef = useRef(isGlobalMuted);
@@ -621,6 +659,7 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
 
   return (
     <div
+      data-video-id={video.id}
       className={`h-[100dvh] w-screen video-slide relative bg-black flex flex-col overflow-hidden ${isCommentOpen ? 'justify-start pt-2' : 'items-center justify-center'}`}
       onTouchStart={(e) => {
         touchStartYRef.current = e.touches?.[0]?.clientY ?? null;
@@ -700,7 +739,7 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
       )}
 
       {/* Bottom Sheet Komentar (Instagram Reels style) */}
-      {isCommentOpen && <CommentSheet videoId={video.id} onClose={() => setIsCommentOpen(false)} isDarkMode={theme === 'dark'} />}
+      {isCommentOpen && <CommentSheet videoId={video.id} onClose={() => setIsCommentOpen(false)} isDarkMode={theme === 'dark'} focusCommentId={commentTarget?.videoId === video.id ? commentTarget.commentId : null} />}
 
       {/* Keranjang Kuning (Rounded Shopping Bag - Modern Style) */}
       {!isCommentOpen && video.taggedProducts && video.taggedProducts.length > 0 && (
@@ -807,7 +846,7 @@ const VideoItem = memo(({ video, onProfileClick, onStoreClick, onProductClick, i
   );
 });
 
-const NiagaVideo = ({ onBack, onProfileClick, onStoreClick, onProductClick, initialVideos = null, initialIndex = 0 }) => {
+const NiagaVideo = ({ onBack, onProfileClick, onStoreClick, onProductClick, initialVideos = null, initialIndex = 0, commentTarget = null }) => {
   const [activeTab, setActiveTab] = useState('foryou'); // 'foryou' | 'reels' | 'live'
   const [videos, setVideos] = useState(initialVideos || []);
   const [liveStreams, setLiveStreams] = useState([]);
@@ -840,6 +879,15 @@ const NiagaVideo = ({ onBack, onProfileClick, onStoreClick, onProductClick, init
   };
 
   const videoContainerRef = useRef(null);
+
+  useEffect(() => {
+    if (!commentTarget?.videoId || loading) return;
+    setActiveTab('foryou');
+    const timer = setTimeout(() => {
+      videoContainerRef.current?.querySelector(`[data-video-id="${commentTarget.videoId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [commentTarget?.videoId, loading, forYouFeed]);
 
   // Fetch Videos from Firestore secara Real-time
   useEffect(() => {
@@ -985,6 +1033,7 @@ const NiagaVideo = ({ onBack, onProfileClick, onStoreClick, onProductClick, init
                   setHasInteracted={setHasInteracted}
                   isFollowing={Array.isArray(followingList) && item.userId ? followingList.includes(item.userId) : false}
                   onCommentOpenChange={setAnyCommentOpen}
+                  commentTarget={commentTarget}
                 />
               )
             ))
@@ -1008,6 +1057,7 @@ const NiagaVideo = ({ onBack, onProfileClick, onStoreClick, onProductClick, init
                 setHasInteracted={setHasInteracted} 
                 isFollowing={Array.isArray(followingList) && video.userId ? followingList.includes(video.userId) : false}
                 onCommentOpenChange={setAnyCommentOpen}
+                commentTarget={commentTarget}
               />
             ))
           ) : (

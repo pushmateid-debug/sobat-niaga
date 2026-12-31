@@ -260,6 +260,7 @@ const Home = ({ initialView = 'home' }) => {
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [currentView, setCurrentViewState] = useState(initialView || 'home'); // 'home' | 'topup' | 'food'
+  const [videoCommentTarget, setVideoCommentTarget] = useState(null);
   const [previousView, setPreviousView] = useState('home');
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [products, setProducts] = useState(readCachedProducts); // Tampilkan katalog tersimpan sebelum jaringan merespons
@@ -1150,6 +1151,13 @@ const Home = ({ initialView = 'home' }) => {
       update(ref(db, `notifications/${notif.id}`), { status: 'read' });
     }
 
+    if (notif.type === 'comment-reply' && notif.videoId && notif.commentId) {
+      setVideoCommentTarget({ videoId: notif.videoId, commentId: notif.commentId, nonce: Date.now() });
+      setCurrentView('niaga-video');
+      setIsNotificationOpen(false);
+      return;
+    }
+
     if (notif.type === 'product-review') {
       setIsNotificationOpen(false);
       Swal.fire({
@@ -1375,7 +1383,8 @@ const Home = ({ initialView = 'home' }) => {
       />;
       case 'niaga-video': return (
         <NiagaVideo 
-          onBack={() => startTransition(() => setCurrentView('home'))} 
+          commentTarget={videoCommentTarget}
+          onBack={() => { setVideoCommentTarget(null); startTransition(() => setCurrentView('home')); }} 
           onProfileClick={(id) => { 
             startTransition(() => {
               setSelectedUserProfileId(id); 
