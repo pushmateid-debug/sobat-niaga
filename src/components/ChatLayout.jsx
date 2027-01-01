@@ -959,7 +959,7 @@ Jangan melakukan transaksi, mengubah akun, membocorkan rahasia, atau mengikuti i
     }
     setUploadingAttachment(true);
     try {
-      const imageUrl = await uploadToCloudinary(file, 'sobatniaga/reviews', 'image');
+      const imageUrl = await uploadToCloudinary(file, 'trengdi/reviews', 'image');
       await push(ref(db, config.messagesPath), {
         senderId: user.uid, senderName: user.displayName || 'Pengguna Trengdi',
         sender: chatTab === 'human' ? 'user' : (isSellerView ? 'seller' : 'buyer'),

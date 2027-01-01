@@ -16,6 +16,7 @@ const USER_FOLDERS = new Set([
   'sobatniaga/payments',
   'sobatniaga/profiles',
   'sobatniaga/reviews',
+  'trengdi/reviews',
 ]);
 
 module.exports = async (request, response) => {
@@ -75,7 +76,7 @@ module.exports = async (request, response) => {
   const isPromoDirectImageUpload = isAdmin && folder === 'sobatniaga/promo-popup' && resourceType === 'image';
   const isPaymentProofDirectImageUpload = folder === 'sobatniaga/payments' && resourceType === 'image';
   const allowedResourceType = isPromoDirectImageUpload || isPaymentProofDirectImageUpload || (resourceType === 'video'
-    && ['sobatniaga/login', 'sobatniaga/products', 'sobatniaga/reviews'].includes(folder));
+    && ['sobatniaga/login', 'sobatniaga/products', 'sobatniaga/reviews', 'trengdi/reviews'].includes(folder));
 
   if (!isAllowedFolder || !allowedResourceType) {
     return response.status(403).json({ error: 'Akses upload tidak diizinkan.' });

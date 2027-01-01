@@ -431,7 +431,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
         onRequireLogin();
         return;
       }
-      Swal.fire({ icon: 'warning', title: 'Login Dulu', text: 'Silakan login untuk belanja, Bro!', confirmButtonColor: '#0ea5e9' });
+      Swal.fire({ icon: 'warning', title: 'Login Dulu', text: 'Silakan login untuk mulai berbelanja.', confirmButtonColor: '#0ea5e9' });
       return;
     }
 
@@ -447,7 +447,7 @@ const ProductDetail = ({ product: suppliedProduct, productId, isModal = false, i
         if (existingItemKey) {
           Swal.fire({
             title: 'Sudah di Keranjang',
-            text: 'Produk ini sudah ada di keranjangmu, Bro!',
+            text: 'Produk ini sudah ada di keranjang kamu.',
             icon: 'info',
             showCancelButton: true,
             confirmButtonText: 'Lihat Keranjang',

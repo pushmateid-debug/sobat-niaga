@@ -112,7 +112,7 @@ export const ChatWidget = ({ user, customIcon }) => {
     if (imageDraft.file) setSendingImage(true);
 
     try {
-      const imageUrl = imageDraft.file ? await uploadToCloudinary(imageDraft.file, 'sobatniaga/reviews', 'image') : null;
+      const imageUrl = imageDraft.file ? await uploadToCloudinary(imageDraft.file, 'trengdi/reviews', 'image') : null;
       await push(ref(db, `chats/${user.uid}/messages`), {
         text: message.trim(),
         ...(imageUrl ? { imageUrl } : {}),

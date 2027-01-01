@@ -32,7 +32,7 @@ export default function ProductReviewEditor({ items, initialReview, onClose, onS
         let { evidenceUrl, evidenceType } = form;
         if (form.file) {
           evidenceType = form.file.type.startsWith('video/') ? 'video' : 'image';
-          evidenceUrl = await uploadToCloudinary(form.file, 'sobatniaga/reviews', evidenceType);
+          evidenceUrl = await uploadToCloudinary(form.file, 'trengdi/reviews', evidenceType);
         }
         return { rating: form.rating, comment: form.comment.trim(), evidenceUrl, evidenceType };
       }));

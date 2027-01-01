@@ -190,7 +190,7 @@ const NiagaGoChat = ({ orderId, currentUser, partner, canSend, onClose }) => {
       const messageRef = push(ref(db, `${roomPath}/messages`));
 
       // All new chat images go through malware scanning and WebP conversion.
-      const uploadedUrl = await uploadToCloudinary(file, 'sobatniaga/reviews', 'image', { onOptimizing: setIsOptimizingImage });
+      const uploadedUrl = await uploadToCloudinary(file, 'trengdi/reviews', 'image', { onOptimizing: setIsOptimizingImage });
 
       await set(messageRef, {
         senderId: currentUser.uid,

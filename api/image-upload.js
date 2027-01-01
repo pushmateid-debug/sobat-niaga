@@ -11,7 +11,7 @@ const ADMIN_FOLDERS = new Set([
 ]);
 const USER_FOLDERS = new Set([
   'sobatniaga/drivers', 'sobatniaga/payment_proofs', 'sobatniaga/products',
-  'sobatniaga/payments', 'sobatniaga/profiles', 'sobatniaga/reviews',
+  'sobatniaga/payments', 'sobatniaga/profiles', 'sobatniaga/reviews', 'trengdi/reviews',
 ]);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const SUPPORTED_MAGIC_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/apng']);
